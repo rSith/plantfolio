@@ -36,6 +36,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $result = attempt_login(mb_strtolower($login_value), $password);
         if ($result['ok']) {
             log_in($result['user_id']);
+            if (post_text('remember') === '1') {
+                remember_me_set($result['user_id']);   // stay logged in on this browser for 30 days
+            }
             header('Location: ' . url($after_login));
             exit;
         }
@@ -86,7 +89,7 @@ include __DIR__ . '/../includes/header.php';
 
         <div class="auth-row">
           <label class="check">
-            <input type="checkbox" name="remember" value="1">
+            <input type="checkbox" name="remember" value="1"<?= post_text('remember') === '1' ? ' checked' : '' ?>>
             <span>Remember me</span>
           </label>
           <?php // No reset page exists yet (it is not in the page list), so members are sent to Contact for now ?>

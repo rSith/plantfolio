@@ -71,6 +71,9 @@ function current_user(): ?array
     if ($user === false) {
         start_session();
         $user = null;
+        if (empty($_SESSION['user_id'])) {
+            remember_me_log_in();   // a "Remember me" cookie from an earlier visit starts a new session
+        }
         if (!empty($_SESSION['user_id'])) {
             $stmt = db()->prepare(
                 'SELECT u.id, u.username, u.full_name, u.email, u.phone, u.bio, u.town_id, t.name AS location,
@@ -174,10 +177,82 @@ function log_in(int $user_id): void
     unset($_SESSION['csrf_token']);   // a fresh token for the logged-in session
 }
 
-/** Log out: empty the session, delete its cookie and destroy it on the server. */
+// ── "Remember me" (CORE-09, DES-07 decision 5) ───────────────────────────────
+// PHP deletes an idle session on the server after about 24 minutes, so a long session cookie alone cannot keep a member
+// logged in for days. Instead the browser keeps a second cookie, "selector:validator":
+//   selector  — 24 random hex characters, stored as is, used to find the row (like a username)
+//   validator — 64 random hex characters, stored only as hash('sha256', …) (like a password)
+// A stolen copy of the database therefore cannot log anyone in. Each token works once: using it replaces it.
+
+const REMEMBER_COOKIE = 'plantfolio_remember';
+const REMEMBER_DAYS   = 30;
+
+/** Give this browser a new "Remember me" token for the member, valid for 30 days. */
+function remember_me_set(int $user_id): void
+{
+    $selector  = bin2hex(random_bytes(12));
+    $validator = bin2hex(random_bytes(32));
+
+    // Expired tokens of this member are no use to anyone: clear them while we are here
+    db()->prepare('DELETE FROM remember_tokens WHERE user_id = :id AND expires_at < NOW()')->execute(['id' => $user_id]);
+    db()->prepare(
+        'INSERT INTO remember_tokens (user_id, selector, token_hash, expires_at)
+         VALUES (:user_id, :selector, :token_hash, NOW() + INTERVAL ' . REMEMBER_DAYS . ' DAY)'
+    )->execute(['user_id' => $user_id, 'selector' => $selector, 'token_hash' => hash('sha256', $validator)]);
+
+    remember_cookie($selector . ':' . $validator, time() + REMEMBER_DAYS * 86400);
+}
+
+/** Log in from the "Remember me" cookie, if it holds a valid token. Called by current_user() when there is no session login. */
+function remember_me_log_in(): void
+{
+    $cookie = $_COOKIE[REMEMBER_COOKIE] ?? '';
+    if (!is_string($cookie) || !preg_match('/^([0-9a-f]{24}):([0-9a-f]{64})\z/', $cookie, $parts)) {
+        if ($cookie !== '') {
+            remember_cookie('', time() - 3600);   // a broken cookie: delete it
+        }
+        return;
+    }
+    [, $selector, $validator] = $parts;
+
+    $stmt = db()->prepare('SELECT id, user_id, token_hash, expires_at > NOW() AS valid FROM remember_tokens WHERE selector = :selector');
+    $stmt->execute(['selector' => $selector]);
+    $token = $stmt->fetch();
+
+    // The token is used up either way: a right one is replaced below, a wrong or expired one must not be tried again
+    if ($token) {
+        db()->prepare('DELETE FROM remember_tokens WHERE id = :id')->execute(['id' => $token['id']]);
+    }
+    if (!$token || !$token['valid'] || !hash_equals($token['token_hash'], hash('sha256', $validator))) {
+        remember_cookie('', time() - 3600);
+        return;
+    }
+
+    log_in($token['user_id']);
+    remember_me_set($token['user_id']);   // a fresh token for next time
+}
+
+/** Set or delete the "Remember me" cookie, with the same safe flags as the session cookie. */
+function remember_cookie(string $value, int $expires): void
+{
+    setcookie(REMEMBER_COOKIE, $value, [
+        'expires'  => $expires,
+        'path'     => '/',
+        'secure'   => !empty($_SERVER['HTTPS']),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
+/** Log out: forget this browser's "Remember me" token, empty the session, delete its cookie and destroy it. */
 function log_out(): void
 {
     start_session();
+    $cookie = $_COOKIE[REMEMBER_COOKIE] ?? '';
+    if (is_string($cookie) && preg_match('/^([0-9a-f]{24}):/', $cookie, $parts)) {
+        db()->prepare('DELETE FROM remember_tokens WHERE selector = :selector')->execute(['selector' => $parts[1]]);
+    }
+    remember_cookie('', time() - 3600);
     $_SESSION = [];
     $cookie = session_get_cookie_params();
     setcookie(session_name(), '', [
