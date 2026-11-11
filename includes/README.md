@@ -11,7 +11,7 @@ Shared PHP logic loaded with `require_once`. Not web-accessible (`.htaccess` den
 | `header.php` / `footer.php` | Public and logged-in top navigation, mobile bottom bar, footer; active page highlight. Session check added in stage B | CORE-06 · MOD-01 | F → B |
 | `flash.php` | Toast messages (with Undo) and inline form errors | CORE-05 · MOD-01 | F → B |
 | `db.php` | One shared PDO connection from `config/config.php` (exceptions on, emulated prepares off) | CORE-03 · MOD-01 | B (week 8) |
-| `auth.php` | `require_login()` for private pages, ownership checks, CSRF token helpers | CORE-10, CORE-11 · MOD-03 | B (week 8) |
+| `auth.php` | Sessions (`start_session()`), CSRF tokens, `current_user()`, `attempt_login()` with the lockout, `log_in()` / `log_out()`, `require_login()`. Ownership checks come with each page | CORE-09 – CORE-12 · MOD-03 | B |
 | `upload.php` | Secure image upload: `finfo` MIME check, 5 MB limit, random names, resize to 1600 px | CORE-17 · MOD-05 | B (week 9) |
 | `ml-client.php` | cURL client for the Flask service (multipart image, 10 s timeout, offline fallback) and `ml_predictions` logging | ML-02, ML-11 · MOD-11 | M (week 11+) |
 
@@ -27,16 +27,13 @@ include __DIR__ . '/../includes/header.php';
 <?php include __DIR__ . '/../includes/footer.php'; ?>
 ```
 
-## Previewing in stage F
+## Logging in to preview the site
 
-The preview works like a real login, kept in the session: a new browser starts as a **visitor**. Press **Log in**
-(no checks yet) to become Nimali (`@nimali.grows`), **Create account** to become a brand-new member with no plants,
-and **Log out** (account menu) to be a visitor again. A logged-in member who opens the Landing page, Log in or
-Sign up is sent to the Dashboard, as on the real site. Shortcuts, added to any address:
+Since CORE-09 the login is real (`auth.php`): a new browser is a **visitor**. Log in as Nimali with `nimali.grows` and
+the demo password from [`database/README.md`](../database/README.md) to see her full mock garden, or **Create account**
+to see the site as a brand-new member with no plants. **Log out** (account menu) makes the browser a visitor again.
+The old `?member` and `?guest` shortcuts are gone: they let anyone see a member's pages without a password.
 
-| Add | You see | Lasts |
-|---|---|---|
-| `?member` | Nimali, logged in | Until Log out or `?guest` |
-| `?guest` | The site as a visitor who is not logged in | Until Log in or `?member` |
-| `?empty` | Nimali as a brand-new member with no plants yet (state S1) | Until `?member` or Log in. Create account turns it on |
-In stage B the session holds the real login and these switches are deleted with `mock-data.php`.
+| Add | You see |
+|---|---|
+| `?empty` | While logged in as Nimali: her pages as a brand-new member with no plants yet (state S1) |

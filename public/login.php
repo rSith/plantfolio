@@ -12,7 +12,7 @@ require_once __DIR__ . '/../includes/mock-data.php';   // header data and the co
 $next = return_path($_SERVER['REQUEST_METHOD'] === 'POST' ? post_text('next') : get_text('next'));
 // #summary is added only after return_path() has checked the plain address. On a phone it scrolls past the photos to
 // the listing's title and the I'm interested button (listing.php).
-$after_login = $next !== '' ? $next . '#summary' : 'dashboard.php';
+$after_login = $next === '' ? 'dashboard.php' : $next . (str_starts_with($next, 'listing.php') ? '#summary' : '');
 
 // A logged-in member does not need this page: they go to their Dashboard (or back to the listing) (wireframe p8).
 if ($current_user) {

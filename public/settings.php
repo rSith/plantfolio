@@ -10,11 +10,8 @@ require_once __DIR__ . '/../includes/mock-data.php';
 $town_names = array_keys($mock_towns);
 sort($town_names);
 
-// Stage F stand-in for require_login(): a visitor (?guest) is sent to Log in, exactly as stage B will do.
-if (!$current_user) {
-    header('Location: ' . url('login.php'));
-    exit;
-}
+// Members only: a visitor is sent to Log in and comes back here afterwards (includes/auth.php, CORE-10)
+require_login();
 
 // ── Saving a card ───────────────────────────────────────
 // Every form sends a hidden field "form" naming its card. Stage F stores nothing: a card that passes its checks

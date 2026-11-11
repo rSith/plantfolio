@@ -14,11 +14,8 @@
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';
 
-// Stage F stand-in for require_login(): a visitor (?guest) is sent to Log in, exactly as stage B will do.
-if (!$current_user) {
-    header('Location: ' . url('login.php'));
-    exit;
-}
+// Members only: a visitor is sent to Log in and comes back here afterwards (includes/auth.php, CORE-10)
+require_login();
 
 $my_plants = array_column($mock_plants, null, 'id');
 

@@ -46,49 +46,29 @@ $current_user = [
     'new_interest_count' => 4,   // people newly interested in her listings (p10): the dot on the header bell
 ];
 
-// Who is logged in. The preview works like a real login, kept in the session from page to page:
-// a new browser starts as a visitor; Log in (or Create account) makes it Nimali; Log out makes it a visitor again.
-// Nothing else changes it: opening the Landing page never logs anyone out.
-// Shortcuts for testing: ?member jumps straight to Nimali, ?guest to a visitor.
-// A visitor has no users row, so $current_user is null — exactly what the session will give in stage B.
-start_session();   // auth.php: the same safe cookie settings as stage B
-if (!isset($_SESSION['preview_visitor'])) {
-    $_SESSION['preview_visitor'] = true;   // a new browser has not logged in yet
-}
-if (isset($_GET['guest'])) {
-    $_SESSION['preview_visitor'] = true;
-}
-if (isset($_GET['member'])) {
-    $_SESSION['preview_visitor'] = false;
-    // ?member starts Nimali clean: the interests and listings of the mock data, nothing rated and no reminders added,
-    // in both previews (see mock_send_interest(), mock_mark_exchanged(), mock_rate_exchange(), mock_add_reminder(),
-    // mock_add_collection())
-    foreach (['interests', 'exchanges', 'ratings', 'reminders', 'health_logs', 'collections', 'collection_plants', 'deleted_collections', 'plants', 'deleted_plants'] as $list) {
-        $_SESSION['preview_' . $list]          = [];
-        $_SESSION['preview_' . $list . '_new'] = [];
-    }
-}
-// Stage B bridge (CORE-07), until each page reads the database: a member who really signed up or logged in replaces
-// the preview. Nimali (user 1) keeps her mock garden, with her real row laid over the mock one. Any other real member
-// sees the brand-new-member view (the same as ?empty=1), because their own plants are not read from the database yet.
+// Who is logged in: the real session (includes/auth.php, CORE-09). A visitor has no users row, so $current_user is null.
+// Stage B bridge, until each page reads the database: Nimali (user 1) keeps her mock garden, with her real row laid over
+// the mock one. Any other real member sees the brand-new-member view (the same as ?empty=1), because their own plants
+// are not read from the database yet. (The stage F ?member and ?guest shortcuts were removed with the real login: they
+// would let anyone see Nimali's pages without her password. Log in as nimali.grows, see database/README.md.)
+start_session();
 $real_new_member = false;
 $session_user    = current_user();
-if ($session_user) {
-    if ($session_user['id'] === 1) {
-        $current_user = array_merge($current_user, $session_user);
-    } else {
-        $current_user = $session_user + ['plant_count' => 0, 'collection_count' => 0, 'swap_count' => 0,
-                                          'rating_avg' => 0, 'rating_count' => 0, 'new_interest_count' => 0];
-        $real_new_member = true;
-    }
-} elseif (!empty($_SESSION['preview_visitor'])) {
+if ($session_user === null) {
     $current_user = null;
+} elseif ($session_user['id'] === 1) {
+    $current_user = array_merge($current_user, $session_user);
+} else {
+    $current_user = $session_user + ['plant_count' => 0, 'collection_count' => 0, 'swap_count' => 0,
+                                      'rating_avg' => 0, 'rating_count' => 0, 'new_interest_count' => 0];
+    $real_new_member = true;
 }
 
 // Preview switch: ?empty=1 shows Nimali as a brand-new member, before her first plant (state S1). It belongs to the
 // address, not the session, so each browser tab keeps its own: url() (helpers.php) copies empty=1 onto every link and
 // form of such a page, and a page opened without it shows her full garden. (In a session, a second tab opened as a
-// new member would have turned the first tab's next page empty too.) Create account starts it.
+// new member would have turned the first tab's next page empty too.) A real new member gets the same view from the
+// bridge above, without ?empty=1.
 $preview_empty = isset($_GET['empty']);
 
 /**
@@ -99,33 +79,6 @@ $preview_empty = isset($_GET['empty']);
 function preview_key($list)
 {
     return 'preview_' . $list . (!empty($GLOBALS['preview_empty']) || !empty($GLOBALS['real_new_member']) ? '_new' : '');
-}
-
-/** Mock-only: log out, i.e. switch the preview to visitor mode (logout.php). Returns null for $current_user. */
-function mock_become_visitor()
-{
-    $_SESSION['preview_visitor'] = true;
-    return null;
-}
-
-/**
- * Mock-only: "log in" without checking anything, then open $page. Used by the Log in and Sign up forms, so a demo can
- * walk from the Landing page into the member pages. Stage B replaces it with the real checks and session_regenerate_id().
- * $new_account = true (Sign up) starts the empty-garden preview, because a brand-new account has no plants yet.
- */
-function mock_log_in_and_go($page, $new_account = false)
-{
-    $_SESSION['preview_visitor'] = false;
-    if ($new_account) {
-        // A brand-new account has done nothing yet, and its pages carry empty=1 from here on
-        foreach (['interests', 'exchanges', 'ratings', 'reminders', 'health_logs', 'collections', 'collection_plants', 'deleted_collections', 'plants', 'deleted_plants'] as $list) {
-            $_SESSION['preview_' . $list . '_new'] = [];
-        }
-        header('Location: ' . url($page) . (str_contains($page, '?') ? '&' : '?') . 'empty=1');
-        exit;
-    }
-    header('Location: ' . url($page));
-    exit;
 }
 
 // Nimali's plants — rows of `plants` (wireframe p11), each joined with:

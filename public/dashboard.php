@@ -9,11 +9,8 @@ require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';
 require_once __DIR__ . '/../includes/reminder-form.php';   // Add a reminder: checks, saving, toast
 
-// Stage F stand-in for require_login(): a visitor (?guest) is sent to Log in, exactly as stage B will do.
-if (!$current_user) {
-    header('Location: ' . url('login.php'));
-    exit;
-}
+// Members only: a visitor is sent to Log in and comes back here afterwards (includes/auth.php, CORE-10)
+require_login();
 
 // "Good morning, Nimali": the greeting follows the clock, the name is the first word of full_name.
 $hour       = (int) date('G');   // 0–23

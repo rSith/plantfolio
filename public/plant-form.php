@@ -11,11 +11,8 @@
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';
 
-// Stage F stand-in for require_login(): a visitor (?guest) is sent to Log in, exactly as stage B will do.
-if (!$current_user) {
-    header('Location: ' . url('login.php'));
-    exit;
-}
+// Members only: a visitor is sent to Log in and comes back here afterwards (includes/auth.php, CORE-10)
+require_login();
 
 // Stage B, on POST: check the CSRF token; validate every field again on the server (the browser's checks can be
 // switched off); check the photo with finfo (JPG/PNG, 5 MB) and resize it to 1600 px; save; redirect to plant.php?id=.

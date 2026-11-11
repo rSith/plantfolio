@@ -89,6 +89,20 @@ function current_user(): ?array
     return $user;
 }
 
+/**
+ * First line of every members-only page (CORE-10). A visitor is sent to Log in, with ?next= this page, so they come
+ * straight back after logging in (login.php checks next with return_path()). A member carries on.
+ */
+function require_login(): void
+{
+    if (current_user() !== null) {
+        return;
+    }
+    $here = current_page() . (($_SERVER['QUERY_STRING'] ?? '') !== '' ? '?' . $_SERVER['QUERY_STRING'] : '');
+    header('Location: ' . query_url('login.php', ['next' => return_path($here)]));
+    exit;
+}
+
 // ── Logging in (CORE-09) with the lockout (CORE-12) ──────────────────────────
 
 const LOGIN_MAX_FAILURES = 5;    // wrong passwords in a row before the account locks

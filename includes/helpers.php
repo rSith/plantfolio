@@ -130,14 +130,19 @@ function post_text($name)
 
 /**
  * The page to go back to after logging in, from login.php?next=…, or '' when it is not allowed.
- * Only a few exact local addresses pass (today: listing.php?id=<number>, for "Log in to show interest" on P11).
- * Anything else — https://evil.example, //evil.example, listing.php?id=8&x=… — is refused, so nobody can use our
- * Log in page to send people on to another site after they log in (an "open redirect").
+ * Only our own pages pass: a file name such as garden.php or listing.php?id=8 (from "Log in to show interest" on P11
+ * and from require_login()). Anything else — https://evil.example, //evil.example, /etc/passwd — is refused, so
+ * nobody can use our Log in page to send people on to another site after they log in (an "open redirect").
  * \z means "the very end of the text": a plain $ would also accept a hidden line break at the end.
  */
 function return_path($value)
 {
-    return (is_string($value) && preg_match('/^listing\.php\?id=[1-9][0-9]{0,9}\z/', $value)) ? $value : '';
+    // One of our own pages, by file name only, with an optional plain query string. No "/", ":" or "\" can appear,
+    // so the address can never lead to another site. The account pages themselves are refused (no loop after login).
+    if (!is_string($value) || !preg_match('/^[a-z][a-z-]*\.php(\?[A-Za-z0-9=&._%+-]*)?\z/', $value)) {
+        return '';
+    }
+    return in_array(strtok($value, '?'), ['login.php', 'register.php', 'logout.php'], true) ? '' : $value;
 }
 
 /** The file name of the page the browser asked for, e.g. "garden.php". */
