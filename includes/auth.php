@@ -157,10 +157,26 @@ function attempt_login(string $login, string $password): array
         return ['ok' => false, 'error' => $generic];
     }
 
+    $result = check_password_and_count($user, $password);
+    if ($result === 'locked') {
+        return ['ok' => false, 'error' => locked_message((int) $user['minutes_locked'])];
+    }
+    if ($result === 'wrong') {
+        return ['ok' => false, 'error' => $generic];
+    }
+    return ['ok' => true, 'user_id' => (int) $user['id']];
+}
+
+/**
+ * The lockout rule in one place, for Log in and for the "current password" fields in Settings (CORE-12, CORE-26).
+ * $user needs id, password_hash and minutes_locked (see the SELECTs). Returns 'locked', 'wrong' or 'ok'.
+ * A wrong password counts towards the lock; a right one clears the count.
+ */
+function check_password_and_count(array $user, string $password): string
+{
     // Locked: even the right password is refused until the time is up
     if ($user['minutes_locked'] !== null && $user['minutes_locked'] > 0) {
-        $minutes = (int) $user['minutes_locked'];
-        return ['ok' => false, 'error' => 'Too many attempts. Try again in ' . $minutes . ' minute' . ($minutes === 1 ? '' : 's') . '.'];
+        return 'locked';
     }
 
     if (!password_verify($password, $user['password_hash'])) {
@@ -174,7 +190,7 @@ function attempt_login(string $login, string $password): array
              WHERE id = :id'
         );
         $stmt->execute(['max1' => LOGIN_MAX_FAILURES, 'max2' => LOGIN_MAX_FAILURES, 'id' => $user['id']]);
-        return ['ok' => false, 'error' => $generic];
+        return 'wrong';
     }
 
     // Right password: clear the counter, and store a stronger hash if PHP's default has improved since sign-up
@@ -184,8 +200,37 @@ function attempt_login(string $login, string $password): array
         $stmt = db()->prepare('UPDATE users SET password_hash = :hash WHERE id = :id');
         $stmt->execute(['hash' => password_hash($password, PASSWORD_DEFAULT), 'id' => $user['id']]);
     }
+    return 'ok';
+}
 
-    return ['ok' => true, 'user_id' => (int) $user['id']];
+/** "Too many attempts. Try again in 12 minutes." */
+function locked_message(int $minutes): string
+{
+    return 'Too many attempts. Try again in ' . $minutes . ' minute' . ($minutes === 1 ? '' : 's') . '.';
+}
+
+/**
+ * Check the logged-in member's current password before a sensitive change (new email, new password, delete account).
+ * Returns null when it is right, or the message for the form. Wrong answers count towards the same 5-try lockout as
+ * Log in, so a computer left logged in cannot be used to guess the password here without limit.
+ */
+function current_password_problem(int $user_id, string $password): ?string
+{
+    if ($password === '') {
+        return 'Enter your current password.';
+    }
+    $stmt = db()->prepare(
+        'SELECT id, password_hash, CEIL(TIMESTAMPDIFF(SECOND, NOW(), locked_until) / 60) AS minutes_locked
+         FROM users WHERE id = :id'
+    );
+    $stmt->execute(['id' => $user_id]);
+    $user = $stmt->fetch();
+
+    $result = $user ? check_password_and_count($user, $password) : 'wrong';
+    if ($result === 'locked') {
+        return locked_message((int) $user['minutes_locked']);
+    }
+    return $result === 'wrong' ? 'Current password is incorrect.' : null;
 }
 
 /** Log a member in after their password (or a new registration) has been checked. */

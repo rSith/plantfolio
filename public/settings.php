@@ -123,15 +123,73 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($form === 'reminders') {
         $stmt = db()->prepare('UPDATE users SET dashboard_reminders = :value WHERE id = :id');
         $stmt->execute(['value' => post_text('dashboard_reminders') === '1' ? 1 : 0, 'id' => $me['id']]);
+    } elseif ($form === 'email') {
+        $new_email = mb_strtolower(trim(post_text('email')));   // emails are stored lowercase (register.php)
+
+        if ($new_email === '') {
+            $errors['email'] = 'Enter your new email address.';
+        } elseif (mb_strlen($new_email) > 255 || !filter_var($new_email, FILTER_VALIDATE_EMAIL)) {
+            $errors['email'] = 'Enter an email address like name@example.com.';
+        } elseif ($new_email === $me['email']) {
+            $errors['email'] = 'That is already your email.';
+        } else {
+            $stmt = db()->prepare('SELECT 1 FROM users WHERE email = :email');
+            $stmt->execute(['email' => $new_email]);
+            if ($stmt->fetchColumn()) {
+                $errors['email'] = 'Another account already uses this email.';
+            }
+        }
+
+        // The current password proves it is really the member, not someone at a computer they left logged in.
+        // A wrong one counts towards the lockout, like on Log in.
+        if (!$errors) {
+            $problem = current_password_problem($me['id'], post_text('current_password'));
+            if ($problem !== null) {
+                $errors['email_password'] = $problem;
+            }
+        }
+
+        if (!$errors) {
+            try {
+                $stmt = db()->prepare('UPDATE users SET email = :email WHERE id = :id');
+                $stmt->execute(['email' => $new_email, 'id' => $me['id']]);
+            } catch (PDOException $error) {
+                if ($error->getCode() !== '23000') {
+                    throw $error;
+                }
+                $errors['email'] = 'Another account already uses this email.';
+            }
+        }
     } elseif ($form === 'password') {
-        // Checked but not stored yet: the next step (CORE-26, email and password) saves it
+        // The same rules as Sign up, checked again here: the browser's checks can be switched off
         $new     = post_text('new_password');
         $confirm = post_text('confirm_password');
         if (strlen($new) < 8 || !preg_match('/\d/', $new)) {
             $errors['new_password'] = 'Use at least 8 characters, including a number.';
+        } elseif (strlen($new) > 72) {
+            $errors['new_password'] = 'Use 72 characters or fewer.';   // bcrypt reads only the first 72 bytes
         }
         if ($new !== $confirm) {
             $errors['confirm_password'] = "Passwords don't match";
+        }
+
+        if (!$errors) {
+            $problem = current_password_problem($me['id'], post_text('current_password'));
+            if ($problem !== null) {
+                $errors['current_password'] = $problem;
+            }
+        }
+
+        if (!$errors) {
+            $stmt = db()->prepare('UPDATE users SET password_hash = :hash WHERE id = :id');
+            $stmt->execute(['hash' => password_hash($new, PASSWORD_DEFAULT), 'id' => $me['id']]);
+
+            // A new password should shut out anyone who had the old one: every "Remember me" token of this member
+            // stops working (on every device), and this browser gets a fresh session id. This browser stays logged in.
+            $stmt = db()->prepare('DELETE FROM remember_tokens WHERE user_id = :id');
+            $stmt->execute(['id' => $me['id']]);
+            remember_cookie('', time() - 3600);
+            session_regenerate_id(true);
         }
     }
 
@@ -283,18 +341,27 @@ include __DIR__ . '/../includes/header.php';
           <?= saved_message(['email', 'password'], $saved, $saved_messages) ?>
 
           <?php // "Change email" opens a small form in place: <details> needs no JavaScript ?>
-          <details class="settings-email">
-            <summary class="settings-card-intro"><?= e($current_user['email']) ?> · <span class="settings-link">Change email</span></summary>
+          <?php // After a failed attempt the form stays open, with the typed address (never the password) ?>
+          <?php $email_failed = isset($errors['email']) || isset($errors['email_password']); ?>
+          <details class="settings-email"<?= $email_failed ? ' open' : '' ?>>
+            <summary class="settings-card-intro"><?= e($me['email']) ?> · <span class="settings-link">Change email</span></summary>
             <form method="post" action="<?= e(url('settings.php#account')) ?>" class="settings-email-form">
               <?= csrf_field() ?>
               <input type="hidden" name="form" value="email">
               <div class="field">
                 <label class="field-label" for="new-email">New email</label>
-                <input class="input" type="email" id="new-email" name="email" autocomplete="email" maxlength="255" required>
+                <input class="input" type="email" id="new-email" name="email" autocomplete="email" maxlength="255" required
+                       value="<?= e($email_failed ? post_text('email') : '') ?>"<?= $field_attributes('email') ?>>
+                <?php if (isset($errors['email'])): ?>
+                  <p class="field-error" id="email-error"><?= e($errors['email']) ?></p>
+                <?php endif; ?>
               </div>
               <div class="field">
                 <label class="field-label" for="email-password">Current password</label>
-                <input class="input" type="password" id="email-password" name="current_password" autocomplete="current-password" required>
+                <input class="input" type="password" id="email-password" name="current_password" autocomplete="current-password" required<?= $field_attributes('email_password') ?>>
+                <?php if (isset($errors['email_password'])): ?>
+                  <p class="field-error" id="email_password-error"><?= e($errors['email_password']) ?></p>
+                <?php endif; ?>
               </div>
               <button class="btn btn-secondary settings-save" type="submit">Update email</button>
             </form>
@@ -305,14 +372,17 @@ include __DIR__ . '/../includes/header.php';
             <input type="hidden" name="form" value="password">
             <div class="field">
               <label class="field-label" for="current-password">Current password</label>
-              <input class="input" type="password" id="current-password" name="current_password" autocomplete="current-password" required>
+              <input class="input" type="password" id="current-password" name="current_password" autocomplete="current-password" required<?= $field_attributes('current_password') ?>>
+              <?php if (isset($errors['current_password'])): ?>
+                <p class="field-error" id="current_password-error"><?= e($errors['current_password']) ?></p>
+              <?php endif; ?>
             </div>
             <?php // An error is printed under its field and linked to it with aria-describedby, so a screen reader reads it
                   // with the field. aria-invalid turns the border red. Passwords are never printed back into the form. ?>
             <div class="field">
               <label class="field-label" for="new-password">New password</label>
               <input class="input" type="password" id="new-password" name="new_password" autocomplete="new-password"
-                     minlength="8" pattern="(?=.*\d).{8,}" required
+                     minlength="8" maxlength="72" pattern="(?=.*\d).{8,}" required
                      aria-describedby="new-password-hint<?= isset($errors['new_password']) ? ' new-password-error' : '' ?>"<?= isset($errors['new_password']) ? ' aria-invalid="true"' : '' ?>>
               <span class="field-hint" id="new-password-hint">At least 8 characters, including a number.</span>
               <?php if (isset($errors['new_password'])): ?>
