@@ -47,10 +47,12 @@ $current_user = [
 ];
 
 // Who is logged in: the real session (includes/auth.php, CORE-09). A visitor has no users row, so $current_user is null.
-// Stage B bridge, until each page reads the database: Nimali (user 1) keeps her mock garden, with her real row laid over
-// the mock one. Any other real member sees the brand-new-member view (the same as ?empty=1), because their own plants
-// are not read from the database yet. (The stage F ?member and ?guest shortcuts were removed with the real login: they
-// would let anyone see Nimali's pages without her password. Log in as nimali.grows, see database/README.md.)
+// Stage B bridge: Nimali (user 1) keeps the mock numbers that are not read from the database yet (swaps, ratings,
+// new interests), with her real row laid over the mock one. Any other member starts those at 0, gets a public row in
+// $mock_users below, and keeps their own preview lists in the session ($real_new_member, preview_key()). Their garden
+// itself comes from the database since step 3.1 (see "the garden data comes from the database" further down).
+// (The stage F ?member and ?guest shortcuts were removed with the real login: they would let anyone see Nimali's pages
+// without her password. Log in as nimali.grows, see database/README.md.)
 start_session();
 $real_new_member = false;
 $session_user    = current_user();
@@ -1440,19 +1442,39 @@ $mock_received_interests = [
 // The new-member preview ($preview_empty, set near the top from ?empty=1): every page agrees, because every link of
 // such a page carries empty=1. It empties only her own rows. The Landing page ignores it: its collage borrows Monty
 // as a public sample.
-// A real new member (the bridge near the top) needs a public row and contact details like the sample members have,
-// so their Public Profile and the pages that join the owner can find them.
+// ── Stage B, step 3.1: the garden data comes from the database ─────────────────
+// The arrays above keep their names and shapes, but are refilled from the database here (includes/garden-data.php),
+// for whoever is logged in. Every page that reads them now shows real rows without changing. The preview code below
+// (things added in the session) still lies on top until each form saves for real (steps 3.2 to 3.7).
+require_once __DIR__ . '/garden-data.php';
+$viewer_id             = $current_user['id'] ?? null;
+$mock_species          = species_list();
+$mock_like_counts      = like_counts();
+$mock_community_plants = other_public_plants($viewer_id);
+$mock_plants           = $viewer_id ? garden_plants($viewer_id) : [];
+$mock_collections      = $viewer_id ? garden_collections($viewer_id) : [];
+$mock_plant_reminders  = $viewer_id ? garden_reminders($viewer_id) : [];
+$mock_reminders        = $viewer_id ? due_reminders($viewer_id) : [];
+if ($viewer_id) {
+    // Real totals instead of the typed ones (Nimali's 20 plants and 3 collections become the 12 and 3 she has)
+    $current_user = array_merge($current_user, garden_counts($viewer_id));
+}
+// Every member, so any public plant finds its owner (Community cards, the Plant Profile's owner card). The sample
+// members keep their typed swaps and ratings until Phase 4; everyone else starts at 0.
+$typed_member_numbers = $mock_users;
+$mock_users = [];
+foreach (public_members() as $member_id => $member) {
+    $mock_users[$member_id] = $member + ($typed_member_numbers[$member_id] ?? ['swap_count' => 0, 'rating_avg' => 0, 'rating_count' => 0]);
+}
+
+// A member other than the samples needs contact details like theirs, for Listing Detail's contact reveal (until the
+// exchange reads the database in Phase 4). Their public row in $mock_users comes from the database above.
 if ($real_new_member) {
-    $mock_users[$current_user['id']] = [
-        'id' => $current_user['id'], 'username' => $current_user['username'], 'full_name' => $current_user['full_name'],
-        'avatar' => $current_user['avatar'], 'bio' => $current_user['bio'], 'location' => $current_user['location'],
-        'created_at' => $current_user['created_at'],
-        'plant_count' => 0, 'collection_count' => 0, 'swap_count' => 0, 'rating_avg' => 0, 'rating_count' => 0,
-    ];
     $mock_user_contacts[$current_user['id']] = ['id' => $current_user['id'], 'email' => $current_user['email'], 'phone' => $current_user['phone']];
 }
 
-if (($preview_empty || $real_new_member) && $current_user && current_page() !== 'index.php') {
+// (Since step 3.1 a real member's garden comes from the database, so only the ?empty=1 preview needs emptying.)
+if ($preview_empty && $current_user && current_page() !== 'index.php') {
     $current_user['plant_count']        = 0;
     $current_user['collection_count']   = 0;
     $current_user['new_interest_count'] = 0;
