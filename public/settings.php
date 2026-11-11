@@ -50,11 +50,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // post_text() (helpers.php) accepts only one piece of valid text: a hand-made form[]=x counts as "not given"
     $form = post_text('form');
 
-    // Delete account, after the member confirmed it in the popup (S6). Stage F deletes nothing and says so in a toast.
-    // Stage B: delete the users row (its plants, listings and photos go with it), destroy the session, go to index.php.
+    // Delete account, confirmed in the popup (S6) with the current password: deleting everything is the one action
+    // nobody should be able to do with one click at a computer the member left logged in.
     if ($form === 'delete_account') {
-        header('Location: ' . url('settings.php?deleted=preview#delete'));
-        exit;
+        $problem = current_password_problem($me['id'], post_text('current_password'));
+        if ($problem !== null) {
+            $errors['delete_password'] = $problem;   // the popup opens again with this message
+        } else {
+            // The foreign keys do almost everything (database/data-dictionary.md): their collections, plants, stories,
+            // reminders, likes, AI results, listings, interests and the ratings about them go (CASCADE); reviews they
+            // wrote stay, shown as "Former member" (rater_id SET NULL). Photo files arrive with uploads (CORE-17), and
+            // deleting them joins this step then.
+            // One step is done by hand first. A review the member wrote on their OWN listing would be reached twice in
+            // one DELETE: the listing's cascade sets its listing_id to NULL while its rater_id still points at the
+            // member being deleted, and InnoDB refuses that (error 1452). Clearing rater_id first leaves one path.
+            // The transaction makes the two statements all-or-nothing.
+            db()->beginTransaction();
+            $stmt = db()->prepare('UPDATE user_ratings SET rater_id = NULL WHERE rater_id = :id');
+            $stmt->execute(['id' => $me['id']]);
+            $stmt = db()->prepare('DELETE FROM users WHERE id = :id');
+            $stmt->execute(['id' => $me['id']]);
+            db()->commit();
+            log_out();   // also forgets this browser's Remember me token (already gone with the row)
+            header('Location: ' . url('index.php'));
+            exit;
+        }
     }
 
     if ($form === 'profile') {
@@ -205,8 +225,6 @@ if (!array_key_exists($saved, $saved_messages)) {
     $saved = '';
 }
 
-// Back from Delete account in the preview: the toast at the bottom says nothing was deleted
-$delete_previewed = get_text('deleted') === 'preview';
 
 /** The green "saved" message for one card, or nothing. role="status" makes a screen reader announce it. */
 function saved_message($forms, $saved, $saved_messages)
@@ -449,35 +467,34 @@ include __DIR__ . '/../includes/header.php';
   </div>
 
   <?php // Delete account: destructive, so it is confirmed in a popup that names what goes (S6), like Delete plant on My Garden ?>
-  <dialog class="modal" id="delete-account" aria-labelledby="delete-account-title">
-    <form class="modal-form" method="post" action="<?= e(url('settings.php')) ?>">
+  <?php // A wrong password brings the popup back open, with the message under the field (app.js, data-open-on-load) ?>
+  <dialog class="modal" id="delete-account" aria-labelledby="delete-account-title"<?= isset($errors['delete_password']) ? ' data-open-on-load' : '' ?>>
+    <form class="modal-form" method="post" action="<?= e(url('settings.php#delete')) ?>">
       <?= csrf_field() ?>
       <input type="hidden" name="form" value="delete_account">
 
       <div class="modal-head">
-        <h2 class="modal-title" id="delete-account-title">Delete your account, @<?= e($current_user['username']) ?>?</h2>
-        <button class="icon-btn" formmethod="dialog" aria-label="Close"><?= icon('x') ?></button>
+        <h2 class="modal-title" id="delete-account-title">Delete your account, @<?= e($me['username']) ?>?</h2>
+        <?php // formnovalidate: closing must work while the required password field is still empty ?>
+        <button class="icon-btn" formmethod="dialog" formnovalidate aria-label="Close"><?= icon('x') ?></button>
       </div>
       <div class="modal-body">
         <p>Your plants, stories, listings and ratings are deleted too. This can’t be undone.</p>
+        <div class="field">
+          <label class="field-label" for="delete-password">Your password</label>
+          <input class="input" type="password" id="delete-password" name="current_password" autocomplete="current-password" required<?= $field_attributes('delete_password') ?>>
+          <?php if (isset($errors['delete_password'])): ?>
+            <p class="field-error" id="delete_password-error"><?= e($errors['delete_password']) ?></p>
+          <?php endif; ?>
+        </div>
       </div>
       <div class="modal-foot">
         <?php // Cancel has the focus, so pressing Enter by habit never deletes ?>
-        <button class="btn btn-secondary" formmethod="dialog" autofocus>Cancel</button>
+        <button class="btn btn-secondary" formmethod="dialog" formnovalidate autofocus>Cancel</button>
         <button class="btn btn-danger" type="submit"><?= icon('trash-2') ?> Delete account</button>
       </div>
     </form>
   </dialog>
 
-  <?php if ($delete_previewed): ?>
-    <?php // Without JavaScript the × is a link that loads Settings again, without the toast ?>
-    <div class="toast-region">
-      <div class="toast" role="status">
-        <?= icon('info') ?>
-        <span class="toast-message">Preview: nothing was deleted. Deleting accounts arrives with the database.</span>
-        <a class="toast-close" href="<?= e(url('settings.php#delete')) ?>" data-toast-close aria-label="Close message"><?= icon('x') ?></a>
-      </div>
-    </div>
-  <?php endif; ?>
 </div>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

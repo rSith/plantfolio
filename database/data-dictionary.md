@@ -334,3 +334,7 @@ These span rows or tables, so a column constraint cannot check them.
 - Private plants and collections (`is_public` = 0) are never returned to other members.
 - Contact details appear only after "I'm interested", and only the fields with `share_email` or `share_phone` = 1.
 - An account locks for 15 minutes after 5 failed logins.
+- **Deleting a member** first runs `UPDATE user_ratings SET rater_id = NULL WHERE rater_id = ?`, then `DELETE FROM users`,
+  in one transaction (CORE-26, found 11 Nov 2026). A review written on the member's *own* listing is reached by two
+  foreign-key paths in one DELETE (the listing's CASCADE sets `listing_id` to NULL while `rater_id` still points at the
+  member being deleted), and InnoDB refuses that with error 1452. Clearing `rater_id` first leaves one path.
