@@ -3,6 +3,8 @@
 // Each array is replaced by a PDO query in stage B, then removed from this file.
 // Sample content comes from the wireframes so pages can be compared with the PDF and Figma.
 
+require_once __DIR__ . '/auth.php';   // start_session(), current_user(): stage B, used by the bridge below
+
 /**
  * Mock-only helper: the date N days from today (-2 is two days ago, 0 is today).
  * Reminder and listing dates are counted from today, so "Water today" and "Overdue 2 days"
@@ -49,9 +51,7 @@ $current_user = [
 // Nothing else changes it: opening the Landing page never logs anyone out.
 // Shortcuts for testing: ?member jumps straight to Nimali, ?guest to a visitor.
 // A visitor has no users row, so $current_user is null — exactly what the session will give in stage B.
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+start_session();   // auth.php: the same safe cookie settings as stage B
 if (!isset($_SESSION['preview_visitor'])) {
     $_SESSION['preview_visitor'] = true;   // a new browser has not logged in yet
 }
