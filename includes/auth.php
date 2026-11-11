@@ -106,6 +106,27 @@ function require_login(): void
     exit;
 }
 
+/**
+ * What is wrong with a username, as a message for the form, or null when it is free to take (CORE-07, CORE-08).
+ * The one copy of the rule: Sign up checks it on submit, and api/check-username.php while the visitor types.
+ * Expects the name already trimmed and lowercased.
+ */
+function username_problem(string $username): ?string
+{
+    if ($username === '') {
+        return 'Choose a username.';
+    }
+    if (!preg_match('/^[a-z0-9._]{3,30}\z/', $username)) {
+        return 'Use 3 to 30 lowercase letters, numbers, dots or underscores.';
+    }
+    $stmt = db()->prepare('SELECT 1 FROM users WHERE username = :username');
+    $stmt->execute(['username' => $username]);
+    if ($stmt->fetchColumn()) {
+        return '@' . $username . ' is already taken. Try another username.';
+    }
+    return null;
+}
+
 // ── Logging in (CORE-09) with the lockout (CORE-12) ──────────────────────────
 
 const LOGIN_MAX_FAILURES = 5;    // wrong passwords in a row before the account locks

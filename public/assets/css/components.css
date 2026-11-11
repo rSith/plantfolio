@@ -526,6 +526,18 @@ button.menu-item {
   color: var(--color-danger);
 }
 
+/* A good answer under a field, such as "@kasun is available" on Sign up (CORE-08). Always words, never colour alone. */
+.field-ok {
+  color: var(--status-thriving-text);
+  font-size: var(--text-small);
+}
+
+/* The live username line takes no space until it has something to say. Not display: none, which would take it out of
+   the accessibility tree, so some screen readers would miss its first announcement. */
+.username-status:empty {
+  position: absolute;
+}
+
 /* Text inputs, <select> and <textarea> all use .input */
 .input {
   width: 100%;

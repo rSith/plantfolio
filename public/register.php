@@ -36,10 +36,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['full_name'] = 'Keep your name to 100 characters or fewer.';
     }
 
-    if ($values['username'] === '') {
-        $errors['username'] = 'Choose a username.';
-    } elseif (!preg_match('/^[a-z0-9._]{3,30}\z/', $values['username'])) {
-        $errors['username'] = 'Use 3 to 30 lowercase letters, numbers, dots or underscores.';
+    // Format and "already taken", the same rule the live check uses while typing (includes/auth.php)
+    $username_problem = username_problem($values['username']);
+    if ($username_problem !== null) {
+        $errors['username'] = $username_problem;
     }
 
     if ($values['email'] === '') {
@@ -76,17 +76,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['agree'] = 'Tick the box to agree to the community guidelines.';
     }
 
-    // ── Username and email must be free. One query checks both. ──
-    if (!isset($errors['username']) || !isset($errors['email'])) {
-        $stmt = db()->prepare('SELECT username, email FROM users WHERE username = :username OR email = :email');
-        $stmt->execute(['username' => $values['username'], 'email' => $values['email']]);
-        foreach ($stmt->fetchAll() as $taken) {
-            if (!isset($errors['username']) && $taken['username'] === $values['username']) {
-                $errors['username'] = '@' . $values['username'] . ' is already taken. Try another username.';
-            }
-            if (!isset($errors['email']) && $taken['email'] === $values['email']) {
-                $errors['email'] = 'There is already an account with this email. Log in instead.';
-            }
+    // ── The email must be free too (the username was checked above) ──
+    if (!isset($errors['email'])) {
+        $stmt = db()->prepare('SELECT 1 FROM users WHERE email = :email');
+        $stmt->execute(['email' => $values['email']]);
+        if ($stmt->fetchColumn()) {
+            $errors['email'] = 'There is already an account with this email. Log in instead.';
         }
     }
 
@@ -132,6 +127,7 @@ $field_attributes = function ($field, $hint_id = '') use ($errors) {
 
 $page_title = 'Sign up';
 $page_css   = 'auth.css';
+$page_js    = 'register.js';   // the live username check
 
 include __DIR__ . '/../includes/header.php';
 ?>
@@ -166,9 +162,12 @@ include __DIR__ . '/../includes/header.php';
             <span class="input-prefix" aria-hidden="true">@</span>
             <input class="input" type="text" id="username" name="username" placeholder="nimali.grows"
                    value="<?= e($values['username']) ?>" autocomplete="username" autocapitalize="none" spellcheck="false"
-                   minlength="3" maxlength="30" pattern="[a-z0-9._]+" required<?= $field_attributes('username', 'username-hint') ?>>
+                   minlength="3" maxlength="30" pattern="[a-z0-9._]+" required<?= $field_attributes('username', 'username-hint username-status') ?>>
           </div>
           <span class="field-hint" id="username-hint">Lowercase letters, numbers, dots and underscores. It becomes your profile link.</span>
+          <?php // Filled by register.js while typing (CORE-08). aria-live: a screen reader reads each new answer. ?>
+          <p class="field-hint username-status" id="username-status" aria-live="polite"
+             data-username-status data-check-url="<?= e(url('api/check-username.php')) ?>"></p>
           <?php if (isset($errors['username'])): ?>
             <p class="field-error" id="username-error"><?= e($errors['username']) ?></p>
           <?php endif; ?>
