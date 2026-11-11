@@ -89,6 +89,67 @@ function current_user(): ?array
     return $user;
 }
 
+// ── Logging in (CORE-09) with the lockout (CORE-12) ──────────────────────────
+
+const LOGIN_MAX_FAILURES = 5;    // wrong passwords in a row before the account locks
+const LOGIN_LOCK_MINUTES = 15;
+
+/**
+ * Check a login (username or email) and password. Returns ['ok' => true, 'user_id' => 7] or
+ * ['ok' => false, 'error' => 'message for the form']. Does not start the session: the page calls log_in().
+ */
+function attempt_login(string $login, string $password): array
+{
+    $generic = 'Email or password is incorrect.';
+
+    // Named placeholders can be used once each with real prepared statements, so the same value is sent twice.
+    // minutes_locked is worked out by MySQL, on the same clock as locked_until.
+    $stmt = db()->prepare(
+        'SELECT id, password_hash,
+                CEIL(TIMESTAMPDIFF(SECOND, NOW(), locked_until) / 60) AS minutes_locked
+         FROM users WHERE username = :username OR email = :email'
+    );
+    $stmt->execute(['username' => $login, 'email' => $login]);
+    $user = $stmt->fetch();
+
+    if ($user === false) {
+        // No such member. Check the password against a made-up hash anyway, so this answer takes as long as a
+        // wrong password does: a quick reply would tell an attacker which usernames do not exist.
+        password_verify($password, '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG');
+        return ['ok' => false, 'error' => $generic];
+    }
+
+    // Locked: even the right password is refused until the time is up
+    if ($user['minutes_locked'] !== null && $user['minutes_locked'] > 0) {
+        $minutes = (int) $user['minutes_locked'];
+        return ['ok' => false, 'error' => 'Too many attempts. Try again in ' . $minutes . ' minute' . ($minutes === 1 ? '' : 's') . '.'];
+    }
+
+    if (!password_verify($password, $user['password_hash'])) {
+        // One more failure, counted by MySQL itself, so two attempts at the same moment both count. On the 5th the
+        // account locks and the count starts again. MySQL runs SET from left to right, so locked_until is decided
+        // while failed_logins still holds the old number.
+        $stmt = db()->prepare(
+            'UPDATE users
+             SET locked_until  = IF(failed_logins + 1 >= :max1, NOW() + INTERVAL ' . LOGIN_LOCK_MINUTES . ' MINUTE, locked_until),
+                 failed_logins = IF(failed_logins + 1 >= :max2, 0, failed_logins + 1)
+             WHERE id = :id'
+        );
+        $stmt->execute(['max1' => LOGIN_MAX_FAILURES, 'max2' => LOGIN_MAX_FAILURES, 'id' => $user['id']]);
+        return ['ok' => false, 'error' => $generic];
+    }
+
+    // Right password: clear the counter, and store a stronger hash if PHP's default has improved since sign-up
+    $stmt = db()->prepare('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = :id');
+    $stmt->execute(['id' => $user['id']]);
+    if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
+        $stmt = db()->prepare('UPDATE users SET password_hash = :hash WHERE id = :id');
+        $stmt->execute(['hash' => password_hash($password, PASSWORD_DEFAULT), 'id' => $user['id']]);
+    }
+
+    return ['ok' => true, 'user_id' => (int) $user['id']];
+}
+
 /** Log a member in after their password (or a new registration) has been checked. */
 function log_in(int $user_id): void
 {

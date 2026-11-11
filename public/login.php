@@ -1,14 +1,10 @@
 <?php
-// Log in (P02, wireframe p9, state B): a returning member gets back into their garden (CORE-09, UI half).
-// Public page. Stage F only draws the form; stage B checks the password and starts the session.
+// Log in (P02, wireframe p9, state B): a returning member gets back into their garden (CORE-09, CORE-12).
+// Public page. On POST: checks the CSRF token, then attempt_login() (includes/auth.php) finds the member by email or
+// username and checks the password. Every failure shows the same message; 5 in a row lock the account for 15 minutes.
 
 require_once __DIR__ . '/../includes/helpers.php';
-require_once __DIR__ . '/../includes/mock-data.php';
-
-// Stage B, on POST: check the CSRF token, find the user by email or username, password_verify(),
-//   session_regenerate_id(true), then go to $after_login below (the checked listing, or the Dashboard).
-//   Every failure shows the same message, "Email or password is incorrect", and 5 failures lock the account
-//   for 15 minutes (CORE-12).
+require_once __DIR__ . '/../includes/mock-data.php';   // header data and the community panel; loads auth.php
 
 // Where to go after logging in. "Log in to show interest" on a listing (P11) sends login.php?next=listing.php?id=8,
 // so the member comes back to that listing (p18, UX notes). return_path() (helpers.php) accepts only that kind of local
@@ -18,17 +14,33 @@ $next = return_path($_SERVER['REQUEST_METHOD'] === 'POST' ? post_text('next') : 
 // the listing's title and the I'm interested button (listing.php).
 $after_login = $next !== '' ? $next . '#summary' : 'dashboard.php';
 
-// Stage F: pressing Log in "logs in" as Nimali without checking anything, so a demo can go from the Landing page
-// into the member pages. The browser's own checks (required fields) still run first.
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    mock_log_in_and_go($after_login);
-}
-
-// A logged-in member does not need this page: they go to their Dashboard (or back to the listing), as stage B will do
-// (wireframe p8).
+// A logged-in member does not need this page: they go to their Dashboard (or back to the listing) (wireframe p8).
 if ($current_user) {
     header('Location: ' . url($after_login));
     exit;
+}
+
+$login_value = '';   // what was typed in "Email or username", shown again after a failed attempt (never the password)
+$login_error = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();
+
+    $login_value = trim(post_text('login'));
+    $password    = post_text('password');
+
+    if ($login_value === '' || $password === '') {
+        $login_error = 'Enter your email or username and your password.';
+    } else {
+        // Usernames and emails are stored lowercase (register.php), so the member may type them in any case
+        $result = attempt_login(mb_strtolower($login_value), $password);
+        if ($result['ok']) {
+            log_in($result['user_id']);
+            header('Location: ' . url($after_login));
+            exit;
+        }
+        $login_error = $result['error'];
+    }
 }
 
 $page_title = 'Log in';
@@ -48,7 +60,13 @@ include __DIR__ . '/../includes/header.php';
         <p class="auth-intro">Log in to see what your plants need today.</p>
       <?php endif; ?>
 
+      <?php // One message for every failure, above both fields: it never says which of the two was wrong ?>
+      <?php if ($login_error !== ''): ?>
+        <p class="field-error" id="login-error" role="alert"><?= e($login_error) ?></p>
+      <?php endif; ?>
+
       <form method="post" action="<?= e(url('login.php')) ?>">
+        <?= csrf_field() ?>
         <?php if ($next !== ''): ?>
           <input type="hidden" name="next" value="<?= e($next) ?>">
         <?php endif; ?>
@@ -56,12 +74,14 @@ include __DIR__ . '/../includes/header.php';
         <div class="field">
           <label class="field-label" for="login">Email or username</label>
           <input class="input" type="text" id="login" name="login" placeholder="nimali.p@example.com"
-                 autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="255" required>
+                 value="<?= e($login_value) ?>" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="255" required
+                 <?= $login_error !== '' ? 'aria-invalid="true" aria-describedby="login-error"' : '' ?>>
         </div>
 
         <div class="field">
           <label class="field-label" for="password">Password</label>
-          <input class="input" type="password" id="password" name="password" autocomplete="current-password" required>
+          <input class="input" type="password" id="password" name="password" autocomplete="current-password" required
+                 <?= $login_error !== '' ? 'aria-invalid="true" aria-describedby="login-error"' : '' ?>>
         </div>
 
         <div class="auth-row">
