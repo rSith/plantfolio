@@ -1,23 +1,27 @@
 <?php
-// Account Settings (P15, wireframe p22): public profile, password, privacy defaults and reminder preferences
-// in one place (CORE-26, UI half). Members only.
+/// Account Settings (P15, wireframe p22): public profile, password, privacy defaults and reminder preferences
+// in one place (CORE-26). Members only.
 // Each card is its own <form>, so saving one card never touches, or throws away, what was typed in another (p22, UX notes).
 
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';
 
-// The town list of the town picker (partials/town-picker.php): every town in the towns table, A–Z
-$town_names = array_keys($mock_towns);
-sort($town_names);
-
 // Members only: a visitor is sent to Log in and comes back here afterwards (includes/auth.php, CORE-10)
 require_login();
 
+// The member's own users row, read from the database (current_user(), auth.php). Every UPDATE below uses this id,
+// never one sent by the form, so nobody can change another member's account by editing a hidden field.
+$me = current_user();
+
+// The town picker's list: every town in the towns table, A–Z, as id => name
+$towns      = db()->query('SELECT id, name FROM towns ORDER BY name')->fetchAll(PDO::FETCH_KEY_PAIR);
+$town_names = array_values($towns);
+
+$bio_limit = 160;   // p22: "92 / 160"
+
 // ── Saving a card ───────────────────────────────────────
-// Every form sends a hidden field "form" naming its card. Stage F stores nothing: a card that passes its checks
-// comes back to Settings with a green message in that card (Post/Redirect/Get), like Save on the plant form.
-// Stage B, before any of this: check the CSRF token, then update the users row (password: password_verify() the
-// current one, then password_hash() the new one).
+// Every form sends a hidden field "form" naming its card. A card that passes its checks is saved, then the page
+// redirects back with a green message in that card (Post/Redirect/Get).
 
 $saved_messages = [
     'profile'   => 'Profile saved.',
@@ -31,7 +35,18 @@ $card_of = ['profile' => 'profile', 'email' => 'account', 'password' => 'account
 
 $errors = [];   // field name => message, printed under that field
 
+// What the Profile card shows: the saved values, or what the member typed after a failed save
+$profile = [
+    'full_name'    => $me['full_name'],
+    'username'     => $me['username'],
+    'bio'          => $me['bio'] ?? '',
+    'location'     => $me['location'] ?? '',
+    'km_from_town' => $me['km_from_town'] ?? 0,
+];
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();
+
     // post_text() (helpers.php) accepts only one piece of valid text: a hand-made form[]=x counts as "not given"
     $form = post_text('form');
 
@@ -42,25 +57,87 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    if (array_key_exists($form, $saved_messages)) {
-        if ($form === 'password') {
-            // The same rules the browser checks, checked again here: the browser's checks can be switched off.
-            // Stage B also adds: password_verify() of the current password, else "Current password is incorrect".
-            $new     = post_text('new_password');
-            $confirm = post_text('confirm_password');
+    if ($form === 'profile') {
+        $profile['full_name'] = trim(post_text('full_name'));
+        $profile['username']  = mb_strtolower(trim(post_text('username')));
+        $profile['bio']       = trim(post_text('bio'));
+        $profile['location']  = post_text('location');
 
-            if (strlen($new) < 8 || !preg_match('/\d/', $new)) {
-                $errors['new_password'] = 'Use at least 8 characters, including a number.';
+        if ($profile['full_name'] === '') {
+            $errors['full_name'] = 'Enter your name.';
+        } elseif (mb_strlen($profile['full_name']) > 100) {
+            $errors['full_name'] = 'Keep your name to 100 characters or fewer.';
+        }
+
+        // Keeping your own username is always fine; a new one must pass the same rule as Sign up
+        if ($profile['username'] !== $me['username']) {
+            $problem = username_problem($profile['username']);
+            if ($problem !== null) {
+                $errors['username'] = $problem;
             }
-            if ($new !== $confirm) {
-                $errors['confirm_password'] = "Passwords don't match";
-            }
+        }
+
+        if (mb_strlen($profile['bio']) > $bio_limit) {
+            $errors['bio'] = 'Keep your bio to ' . $bio_limit . ' characters or fewer.';
+        }
+
+        // The town is required here (unlike Sign up): the profile and the exchange distances need it
+        $town_id = array_search($profile['location'], $towns, true);
+        $km      = filter_var(post_text('km_from_town'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 30]]);
+        if ($town_id === false) {
+            $errors['location'] = 'Choose your nearest town from the list.';
+            $profile['location'] = '';
+        } elseif ($km === false) {
+            $errors['location'] = 'Set how far from the town you are, from 0 to 30 km.';
+        } else {
+            $profile['km_from_town'] = $km;
         }
 
         if (!$errors) {
-            header('Location: ' . url('settings.php?saved=' . $form . '#' . $card_of[$form]));
-            exit;
+            try {
+                $stmt = db()->prepare(
+                    'UPDATE users SET full_name = :full_name, username = :username, bio = :bio,
+                                      town_id = :town_id, km_from_town = :km_from_town
+                     WHERE id = :id'
+                );
+                $stmt->execute([
+                    'full_name'    => $profile['full_name'],
+                    'username'     => $profile['username'],
+                    'bio'          => $profile['bio'] === '' ? null : $profile['bio'],   // an empty bio is "no bio"
+                    'town_id'      => $town_id,
+                    'km_from_town' => $km,
+                    'id'           => $me['id'],
+                ]);
+            } catch (PDOException $error) {
+                // Someone took the new username between the check above and this UPDATE (the UNIQUE key stops it)
+                if ($error->getCode() !== '23000') {
+                    throw $error;
+                }
+                $errors['username'] = '@' . $profile['username'] . ' was just taken. Try another username.';
+            }
         }
+    } elseif ($form === 'privacy') {
+        // An unticked checkbox is not sent at all, so "not sent" means 0
+        $stmt = db()->prepare('UPDATE users SET new_plants_public = :value WHERE id = :id');
+        $stmt->execute(['value' => post_text('new_plants_public') === '1' ? 1 : 0, 'id' => $me['id']]);
+    } elseif ($form === 'reminders') {
+        $stmt = db()->prepare('UPDATE users SET dashboard_reminders = :value WHERE id = :id');
+        $stmt->execute(['value' => post_text('dashboard_reminders') === '1' ? 1 : 0, 'id' => $me['id']]);
+    } elseif ($form === 'password') {
+        // Checked but not stored yet: the next step (CORE-26, email and password) saves it
+        $new     = post_text('new_password');
+        $confirm = post_text('confirm_password');
+        if (strlen($new) < 8 || !preg_match('/\d/', $new)) {
+            $errors['new_password'] = 'Use at least 8 characters, including a number.';
+        }
+        if ($new !== $confirm) {
+            $errors['confirm_password'] = "Passwords don't match";
+        }
+    }
+
+    if (array_key_exists($form, $saved_messages) && !$errors) {
+        header('Location: ' . url('settings.php?saved=' . $form . '#' . $card_of[$form]));
+        exit;
     }
 }
 
@@ -90,10 +167,16 @@ $sections = [
     'reminders' => ['label' => 'Reminders',            'icon' => 'bell'],
 ];
 
-$bio_limit = 160;   // p22: "92 / 160"
+// aria-invalid and aria-describedby for one field, so a screen reader reads the error with the field
+$field_attributes = function ($field, $hint_id = '') use ($errors) {
+    $describe = trim($hint_id . (isset($errors[$field]) ? ' ' . $field . '-error' : ''));
+    return (isset($errors[$field]) ? ' aria-invalid="true"' : '')
+         . ($describe !== '' ? ' aria-describedby="' . e($describe) . '"' : '');
+};
 
 $page_title = 'Settings';
 $page_css   = 'settings.css';
+$page_js    = 'username-check.js';   // the live "is this username free?" line under Username
 
 include __DIR__ . '/../includes/header.php';
 ?>
@@ -118,6 +201,7 @@ include __DIR__ . '/../includes/header.php';
         <?= saved_message(['profile'], $saved, $saved_messages) ?>
 
         <form method="post" action="<?= e(url('settings.php#profile')) ?>" enctype="multipart/form-data">
+          <?= csrf_field() ?>
           <input type="hidden" name="form" value="profile">
 
           <div class="settings-photo">
@@ -138,37 +222,51 @@ include __DIR__ . '/../includes/header.php';
           <div class="field-row">
             <div class="field">
               <label class="field-label" for="full-name">Display name</label>
-              <input class="input" type="text" id="full-name" name="full_name" value="<?= e($current_user['full_name']) ?>"
-                     autocomplete="name" maxlength="100" required>
+              <input class="input" type="text" id="full-name" name="full_name" value="<?= e($profile['full_name']) ?>"
+                     autocomplete="name" maxlength="100" required<?= $field_attributes('full_name') ?>>
+              <?php if (isset($errors['full_name'])): ?>
+                <p class="field-error" id="full_name-error"><?= e($errors['full_name']) ?></p>
+              <?php endif; ?>
             </div>
 
-            <?php // Same rule as on Sign up. Stage B keeps the old @username redirecting to the new one (p22, UX notes). ?>
+            <?php // Same rule as on Sign up (username_problem()). The database keeps no old usernames, so the profile
+                  // link changes with it (decided 11 Nov 2026, instead of p22's "old @link keeps working"). ?>
             <div class="field">
               <label class="field-label" for="username">Username</label>
               <div class="input-icon">
                 <span class="input-prefix" aria-hidden="true">@</span>
-                <input class="input" type="text" id="username" name="username" value="<?= e($current_user['username']) ?>"
+                <input class="input" type="text" id="username" name="username" value="<?= e($profile['username']) ?>"
                        autocomplete="username" autocapitalize="none" spellcheck="false"
-                       minlength="3" maxlength="30" pattern="[a-z0-9._]+" required aria-describedby="username-hint">
+                       minlength="3" maxlength="30" pattern="[a-z0-9._]+" required<?= $field_attributes('username', 'username-hint username-status') ?>>
               </div>
-              <span class="field-hint" id="username-hint">Your old @link keeps working after a change.</span>
+              <span class="field-hint" id="username-hint">Your profile link changes too.</span>
+              <?php // Filled by username-check.js while typing; your own current name is never called "taken" ?>
+              <p class="field-hint username-status" id="username-status" aria-live="polite" data-username-status
+                 data-check-url="<?= e(url('api/check-username.php')) ?>" data-current-username="<?= e($me['username']) ?>"></p>
+              <?php if (isset($errors['username'])): ?>
+                <p class="field-error" id="username-error"><?= e($errors['username']) ?></p>
+              <?php endif; ?>
             </div>
           </div>
 
           <div class="field">
             <label class="field-label" for="bio">Bio</label>
             <textarea class="input" id="bio" name="bio" maxlength="<?= e($bio_limit) ?>" rows="3"
-                      aria-describedby="bio-count"><?= e($current_user['bio']) ?></textarea>
+                     <?= $field_attributes('bio', 'bio-count') ?>><?= e($profile['bio']) ?></textarea>
             <?php // The count is worked out once here; week 6 JavaScript updates it while typing ?>
-            <span class="field-hint bio-count" id="bio-count"><?= e(mb_strlen($current_user['bio'] ?? '')) ?> / <?= e($bio_limit) ?></span>
+            <span class="field-hint bio-count" id="bio-count"><?= e(mb_strlen($profile['bio'])) ?> / <?= e($bio_limit) ?></span>
+            <?php if (isset($errors['bio'])): ?>
+              <p class="field-error" id="bio-error"><?= e($errors['bio']) ?></p>
+            <?php endif; ?>
           </div>
 
           <?php // The member's place: the nearest town (shown on the profile), then how far from it (kept private: it is
                 // only the starting value for the pick-up distance on Create Listing) ?>
           <?php partial('town-picker', [
               'town_names' => $town_names,
-              'town'       => $current_user['location'],
-              'km'         => $current_user['km_from_town'] ?? 0,
+              'town'       => $profile['location'],
+              'km'         => $profile['km_from_town'],
+              'error'      => $errors['location'] ?? '',
               'label'      => 'Nearest town',
               'required'   => true,
               'hint'       => 'Your profile shows the town only. The distance is used as the starting pick-up distance when you list a plant.',
@@ -188,6 +286,7 @@ include __DIR__ . '/../includes/header.php';
           <details class="settings-email">
             <summary class="settings-card-intro"><?= e($current_user['email']) ?> · <span class="settings-link">Change email</span></summary>
             <form method="post" action="<?= e(url('settings.php#account')) ?>" class="settings-email-form">
+              <?= csrf_field() ?>
               <input type="hidden" name="form" value="email">
               <div class="field">
                 <label class="field-label" for="new-email">New email</label>
@@ -202,6 +301,7 @@ include __DIR__ . '/../includes/header.php';
           </details>
 
           <form method="post" action="<?= e(url('settings.php#account')) ?>">
+            <?= csrf_field() ?>
             <input type="hidden" name="form" value="password">
             <div class="field">
               <label class="field-label" for="current-password">Current password</label>
@@ -237,6 +337,7 @@ include __DIR__ . '/../includes/header.php';
           <h2 class="settings-card-title" id="privacy-title">Privacy</h2>
           <?= saved_message(['privacy'], $saved, $saved_messages) ?>
           <form method="post" action="<?= e(url('settings.php#privacy')) ?>">
+            <?= csrf_field() ?>
             <input type="hidden" name="form" value="privacy">
             <label class="toggle settings-toggle">
               <span>New plants are public <span class="field-hint">Shown in Explore. You can still make one plant private.</span></span>
@@ -253,6 +354,7 @@ include __DIR__ . '/../includes/header.php';
         <h2 class="settings-card-title" id="reminders-title">Reminders</h2>
         <?= saved_message(['reminders'], $saved, $saved_messages) ?>
         <form method="post" action="<?= e(url('settings.php#reminders')) ?>">
+          <?= csrf_field() ?>
           <input type="hidden" name="form" value="reminders">
           <label class="toggle settings-toggle">
             <span>Show care tasks on Dashboard</span>
@@ -279,7 +381,7 @@ include __DIR__ . '/../includes/header.php';
   <?php // Delete account: destructive, so it is confirmed in a popup that names what goes (S6), like Delete plant on My Garden ?>
   <dialog class="modal" id="delete-account" aria-labelledby="delete-account-title">
     <form class="modal-form" method="post" action="<?= e(url('settings.php')) ?>">
-      <?php // Stage B: a hidden CSRF token goes here, in every POST form ?>
+      <?= csrf_field() ?>
       <input type="hidden" name="form" value="delete_account">
 
       <div class="modal-head">

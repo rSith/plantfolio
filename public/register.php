@@ -127,7 +127,7 @@ $field_attributes = function ($field, $hint_id = '') use ($errors) {
 
 $page_title = 'Sign up';
 $page_css   = 'auth.css';
-$page_js    = 'register.js';   // the live username check
+$page_js    = 'username-check.js';   // the live username check
 
 include __DIR__ . '/../includes/header.php';
 ?>

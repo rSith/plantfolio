@@ -1,6 +1,6 @@
-// Sign up (P02): the live "is this username free?" check (CORE-08).
-// While the visitor types, asks api/check-username.php and shows the answer under the field. It only helps:
-// if anything goes wrong the line stays empty, and register.php checks everything again on submit.
+// Sign up (P02) and Settings (P15): the live "is this username free?" check (CORE-08, CORE-26).
+// While the member types, asks api/check-username.php and shows the answer under the field. It only helps:
+// if anything goes wrong the line stays empty, and the page checks everything again on submit.
 
 (() => {
   const status = document.querySelector('[data-username-status]');
@@ -10,6 +10,7 @@
   }
 
   const checkUrl = status.dataset.checkUrl;
+  const currentUsername = status.dataset.currentUsername || '';   // Settings: the member's own name is not "taken"
   const pattern = /^[a-z0-9._]{3,30}$/;   // the same rule as username_problem() in includes/auth.php
   let timer = null;
   let request = null;   // the AbortController of the request still on its way, if any
@@ -50,7 +51,7 @@
     show('', null);
     const username = input.value.trim().toLowerCase();
     // Too short or a wrong character: the hint under the field already says the rule, and the browser checks it
-    if (!pattern.test(username)) {
+    if (!pattern.test(username) || username === currentUsername) {
       return;
     }
     // Wait until typing pauses for 0.4 s, so "nimali.grows" sends one request, not twelve
