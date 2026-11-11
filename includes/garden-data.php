@@ -198,6 +198,87 @@ function plant_photos(int $plant_id): array
     return $stmt->fetchAll();
 }
 
+// ── The Landing page (CORE-27) ───────────────────────────────────────────────
+// Visitors only (members go to their Dashboard), so everything here is public: public plants, public columns.
+
+/** The live counts: how many members, how many open listings. */
+function site_counts(): array
+{
+    return db()->query(
+        "SELECT (SELECT COUNT(*) FROM users) AS member_count,
+                (SELECT COUNT(*) FROM exchange_listings WHERE status = 'open') AS open_listing_count"
+    )->fetch();
+}
+
+/** The newest members, for the avatar row: public columns only. */
+function recent_members(int $limit = 4): array
+{
+    $stmt = db()->prepare('SELECT id, username, full_name, avatar FROM users ORDER BY created_at DESC, id DESC LIMIT :limit');
+    $stmt->bindValue('limit', $limit, PDO::PARAM_INT);   // LIMIT needs a whole number, not text
+    $stmt->execute();
+    return $stmt->fetchAll();
+}
+
+/** The most liked public plant, with its owner's public columns and like_count; null when there is none. */
+function featured_plant(): ?array
+{
+    $row = db()->query(
+        'SELECT p.id, p.user_id, p.nickname, p.photo, p.health_status, p.is_public, s.scientific_name,
+                u.username, u.full_name, u.avatar, COUNT(l.id) AS like_count
+         FROM plants p
+         JOIN users u ON u.id = p.user_id
+         LEFT JOIN plant_species s ON s.id = p.species_id
+         LEFT JOIN plant_likes l ON l.plant_id = p.id
+         WHERE p.is_public = 1
+         GROUP BY p.id
+         ORDER BY like_count DESC, p.id
+         LIMIT 1'
+    )->fetch();
+    return $row ?: null;
+}
+
+/**
+ * For the collage's care chip: the public plant with the soonest reminder, as the plant row plus that reminder's
+ * task and next_due; null when no public plant has a reminder.
+ */
+function public_care_sample(): ?array
+{
+    $row = db()->query(
+        'SELECT p.id, p.nickname, p.photo, p.health_status, COALESCE(s.scientific_name, p.custom_species) AS scientific_name,
+                r.task, r.next_due
+         FROM care_reminders r
+         JOIN plants p ON p.id = r.plant_id
+         LEFT JOIN plant_species s ON s.id = p.species_id
+         WHERE p.is_public = 1
+         ORDER BY r.next_due, p.id
+         LIMIT 1'
+    )->fetch();
+    return $row ?: null;
+}
+
+/**
+ * The newest confident AI result (60% or more) of one type ('species' or 'disease') attached to a public plant, with that plant's nickname
+ * and common name, and for a species the common name of the predicted species; null when there is none.
+ */
+function latest_public_prediction(string $type): ?array
+{
+    $stmt = db()->prepare(
+        'SELECT m.id, m.type, m.predicted_label, m.confidence, m.created_at,
+                p.nickname AS plant_nickname, COALESCE(ps.common_name, p.custom_species) AS plant_common_name,
+                guess.common_name
+         FROM ml_predictions m
+         JOIN plants p ON p.id = m.plant_id
+         LEFT JOIN plant_species ps    ON ps.id = p.species_id
+         LEFT JOIN plant_species guess ON guess.scientific_name = m.predicted_label
+         WHERE m.type = :type AND p.is_public = 1 AND m.confidence >= 0.60   -- below 60% is never shown as an answer
+         ORDER BY m.created_at DESC, m.id DESC
+         LIMIT 1'
+    );
+    $stmt->execute(['type' => $type]);
+    $row = $stmt->fetch();
+    return $row ?: null;
+}
+
 // ── Collections: saving (CORE-13) ────────────────────────────────────────────
 // Every statement carries "AND user_id = :user_id": that is the ownership check. A hand-made request with another
 // member's collection or plant id changes nothing, because no row matches.

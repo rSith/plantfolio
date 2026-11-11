@@ -44,18 +44,20 @@ function normalise_species($name)
 }
 
 /**
- * The saved guide for a species name, as section key => text, or null when there is none yet. A saved row missing
- * any of the five sections counts as no guide, so the card never shows half a guide.
+ * The saved guide for a species name: the care_guides row (species, model_used, created_at) with 'guide' holding the
+ * five sections as key => text; null when there is none yet. A saved row missing any of the five sections counts as
+ * no guide, so the card never shows half a guide.
  */
 function care_guide_get($species)
 {
-    $stmt = db()->prepare('SELECT guide_json FROM care_guides WHERE species = :species');
+    $stmt = db()->prepare('SELECT species, guide_json, model_used, created_at FROM care_guides WHERE species = :species');
     $stmt->execute(['species' => normalise_species($species)]);
-    $json = $stmt->fetchColumn();
-    if ($json === false) {
+    $row = $stmt->fetch();
+    if (!$row) {
         return null;
     }
-    return care_guide_clean(json_decode($json, true));
+    $row['guide'] = care_guide_clean(json_decode($row['guide_json'], true));
+    return $row['guide'] === null ? null : $row;
 }
 
 /**

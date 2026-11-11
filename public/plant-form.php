@@ -184,7 +184,7 @@ $values = [
     'collection_id' => $mock_collections[0]['id'] ?? null,
     'acquired_on'   => date('Y-m-d'),
     'health_status' => 'thriving',
-    'is_public'     => 1,
+    'is_public'     => (int) ($current_user['new_plants_public'] ?? 1),   // Settings > Privacy: new plants start public or private
     'photo'         => null,
 ];
 

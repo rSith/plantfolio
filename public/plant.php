@@ -195,7 +195,8 @@ $owner_url = url('user.php?u=' . urlencode($owner['username']));
 // AI care guide (under the name): one saved guide per species. care_guide_get() reads the care_guides row; when there
 // is none, the card shows Generating and care-guide.js asks api/care-guide.php for it.
 $guide_species = care_guide_species($plant);
-$guide         = $guide_species === null ? null : care_guide_get($guide_species);
+$guide_row     = $guide_species === null ? null : care_guide_get($guide_species);
+$guide         = $guide_row['guide'] ?? null;
 if ($guide_species === null) {
     $guide_state = 'no-species';
 } else {

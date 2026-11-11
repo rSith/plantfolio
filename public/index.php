@@ -1,9 +1,10 @@
 <?php
-// Landing page (P01, wireframe p8): what PlantFolio is, on one screen, and one way in, "Start your garden" (CORE-27, UI half).
-// Public page. Reads the counts, the avatar row and the collage from mock data; stage B swaps in queries.
+// Landing page (P01, wireframe p8): what PlantFolio is, on one screen, and one way in, "Start your garden" (CORE-27).
+// Public page. The counts, the avatar row, the collage and the tool examples are read live from the database
+// (includes/garden-data.php), from public rows only: only visitors see this page.
 
 require_once __DIR__ . '/../includes/helpers.php';
-require_once __DIR__ . '/../includes/mock-data.php';
+require_once __DIR__ . '/../includes/mock-data.php';   // also loads garden-data.php (the queries below)
 
 // A logged-in member does not need this page: they go to their Dashboard, as stage B will do (wireframe p8).
 // To see this page as a visitor, log out first.
@@ -13,26 +14,28 @@ if ($current_user) {
 }
 
 // "1,200+": rounded down to the hundred, so the claim stays true however many members there are.
-$member_count = $mock_site_stats['member_count'];
+$counts         = site_counts();
+$member_count   = (int) $counts['member_count'];
+$recent_members = recent_members(4);
 $member_text  = $member_count >= 100
     ? number_format(intdiv($member_count, 100) * 100) . '+'
     : number_format($member_count);
 
-// The collage previews the three core features with real rows: a plant profile, a reminder and an AI result.
-$collage_plant = $mock_plants[array_search(42, array_column($mock_plants, 'id'))];           // Monty
-$collage_care  = $mock_reminders[array_search(42, array_column($mock_reminders, 'plant_id'))]; // Monty's watering
-$collage_due   = care_due($collage_care['next_due']);
-$collage_when  = $collage_due['state'] === 'due' ? 'today' : '· ' . $collage_due['text'];   // "Water Monty today"
+// The collage previews the three core features with real public rows: a plant with its soonest reminder, the most
+// liked plant and an AI result. Any piece the database cannot fill (a new site with no plants yet) is left out.
+$collage_care   = public_care_sample();   // the plant and its reminder, e.g. "Water Monty today"
+$featured_plant = featured_plant();
+if ($collage_care) {
+    $collage_due  = care_due($collage_care['next_due']);
+    $collage_when = $collage_due['state'] === 'due' ? 'today' : '· ' . $collage_due['text'];
+}
 
-// One ML result of each type: the species result feeds the collage chip, both feed the smart tools teaser.
-$species_result = $mock_predictions[array_search('species', array_column($mock_predictions, 'type'))];
-$disease_result = $mock_predictions[array_search('disease', array_column($mock_predictions, 'type'))];
-$species_plant  = $mock_plants[array_search($species_result['plant_id'], array_column($mock_plants, 'id'))];
-$disease_plant  = $mock_plants[array_search($disease_result['plant_id'], array_column($mock_plants, 'id'))];
+// One ML result of each type on a public plant: the species result feeds the collage chip, both feed the teaser.
+$species_result = latest_public_prediction('species');
+$disease_result = latest_public_prediction('disease');
 
-// "Fresh on the exchange": the four newest open listings (wireframe p8, UX notes).
-// Stage B: … WHERE status = 'open' ORDER BY created_at DESC LIMIT 4. The mock array is already newest first,
-// but it also holds a closed listing, which must never be offered again.
+// "Fresh on the exchange": the four newest open listings (wireframe p8, UX notes). A closed listing is never
+// offered again. (The listing cards still read $mock_listings until the exchange is wired in Phase 4.)
 $open_listings  = array_filter($mock_listings, fn ($listing) => $listing['status'] === 'open');
 $fresh_listings = array_slice($open_listings, 0, 4);
 
@@ -65,7 +68,7 @@ include __DIR__ . '/../includes/header.php';
 
       <div class="hero-proof">
         <span class="avatar-stack">
-          <?php foreach ($mock_recent_members as $member): ?>
+          <?php foreach ($recent_members as $member): ?>
             <?php partial('avatar', ['member' => $member, 'size' => 'sm']); ?>
           <?php endforeach; ?>
         </span>
@@ -75,34 +78,42 @@ include __DIR__ . '/../includes/header.php';
 
     <?php // A picture made of real components. Hidden from screen readers: "How it works" says the same in words. ?>
     <div class="collage" aria-hidden="true">
-      <div class="card collage-card collage-card-main">
-        <div class="card-media">
-          <img src="<?= e(photo_url($collage_plant['photo'])) ?>" alt="">
-          <?php partial('status-badge', ['status' => $collage_plant['health_status']]); ?>
+      <?php if ($collage_care): ?>
+        <div class="card collage-card collage-card-main">
+          <div class="card-media">
+            <img src="<?= e(photo_url($collage_care['photo'])) ?>" alt="">
+            <?php partial('status-badge', ['status' => $collage_care['health_status']]); ?>
+          </div>
+          <div class="card-body">
+            <p class="plant-card-name"><?= e($collage_care['nickname']) ?></p>
+            <p class="scientific-name"><?= e($collage_care['scientific_name']) ?></p>
+          </div>
         </div>
-        <div class="card-body">
-          <p class="plant-card-name"><?= e($collage_plant['nickname']) ?></p>
-          <p class="scientific-name"><?= e($collage_plant['scientific_name']) ?></p>
-        </div>
-      </div>
+      <?php endif; ?>
 
-      <div class="card collage-card collage-card-side">
-        <div class="card-media">
-          <img src="<?= e(photo_url($mock_featured_plant['photo'])) ?>" alt="">
+      <?php if ($featured_plant): ?>
+        <div class="card collage-card collage-card-side">
+          <div class="card-media">
+            <img src="<?= e(photo_url($featured_plant['photo'])) ?>" alt="">
+          </div>
+          <div class="collage-card-owner">
+            <?php partial('avatar', ['member' => $featured_plant, 'size' => 'sm']); ?>
+            <span class="collage-username">@<?= e($featured_plant['username']) ?></span>
+            <span class="collage-likes"><?= icon('heart') ?> <?= e($featured_plant['like_count']) ?></span>
+          </div>
         </div>
-        <div class="collage-card-owner">
-          <?php partial('avatar', ['member' => $mock_featured_plant, 'size' => 'sm']); ?>
-          <span class="collage-username">@<?= e($mock_featured_plant['username']) ?></span>
-          <span class="collage-likes"><?= icon('heart') ?> <?= e($mock_featured_plant['like_count']) ?></span>
-        </div>
-      </div>
+      <?php endif; ?>
 
-      <p class="collage-chip collage-chip-ai">
-        <?= icon('sparkles') ?> Identified: <?= e(prediction_name($species_result)) ?> · <?= e(round($species_result['confidence'] * 100)) ?>%
-      </p>
-      <p class="collage-chip collage-chip-care collage-chip-<?= e($collage_due['state']) ?>">
-        <?= icon(task_icon($collage_care['task'])) ?> <?= e(task_label($collage_care['task'])) ?> <?= e($collage_care['nickname']) ?> <?= e($collage_when) ?>
-      </p>
+      <?php if ($species_result): ?>
+        <p class="collage-chip collage-chip-ai">
+          <?= icon('sparkles') ?> Identified: <?= e(prediction_name($species_result)) ?> · <?= e(round($species_result['confidence'] * 100)) ?>%
+        </p>
+      <?php endif; ?>
+      <?php if ($collage_care): ?>
+        <p class="collage-chip collage-chip-care collage-chip-<?= e($collage_due['state']) ?>">
+          <?= icon(task_icon($collage_care['task'])) ?> <?= e(task_label($collage_care['task'])) ?> <?= e($collage_care['nickname']) ?> <?= e($collage_when) ?>
+        </p>
+      <?php endif; ?>
     </div>
   </div>
 </section>
@@ -139,13 +150,15 @@ include __DIR__ . '/../includes/header.php';
         <span class="step-icon"><?= icon('sparkles') ?></span>
         <h3>Plant Identifier</h3>
         <p>Not sure what you brought home? Take a photo and get the three most likely species, each with how sure the model is.</p>
-        <div class="tool-example">
-          <p class="tool-example-name">
-            <?= e($species_plant['nickname']) ?> looks like a <strong><?= e(prediction_name($species_result)) ?></strong>
-            <span class="scientific-name"><?= e($species_result['predicted_label']) ?></span>
-          </p>
-          <?php partial('confidence-meter', ['prediction' => $species_result]); ?>
-        </div>
+        <?php if ($species_result): ?>
+          <div class="tool-example">
+            <p class="tool-example-name">
+              <?= e($species_result['plant_nickname']) ?> looks like a <strong><?= e(prediction_name($species_result)) ?></strong>
+              <span class="scientific-name"><?= e($species_result['predicted_label']) ?></span>
+            </p>
+            <?php partial('confidence-meter', ['prediction' => $species_result]); ?>
+          </div>
+        <?php endif; ?>
         <a class="tool-link" href="<?= e(url('identify.php')) ?>">Try Plant Identifier <?= icon('arrow-right') ?></a>
       </article>
 
@@ -153,12 +166,14 @@ include __DIR__ . '/../includes/header.php';
         <span class="step-icon"><?= icon('activity') ?></span>
         <h3>Health Check</h3>
         <p>Spots or yellow leaves? Get the likely cause and simple care steps, then add the result to your plant's story.</p>
-        <div class="tool-example">
-          <p class="tool-example-name">
-            <?= e($disease_plant['nickname']) ?> the <?= e(strtolower($disease_plant['common_name'])) ?>: <strong><?= e(prediction_name($disease_result)) ?></strong> found
-          </p>
-          <?php partial('confidence-meter', ['prediction' => $disease_result]); ?>
-        </div>
+        <?php if ($disease_result): ?>
+          <div class="tool-example">
+            <p class="tool-example-name">
+              <?= e($disease_result['plant_nickname']) ?> the <?= e(mb_strtolower((string) $disease_result['plant_common_name'])) ?>: <strong><?= e(prediction_name($disease_result)) ?></strong> found
+            </p>
+            <?php partial('confidence-meter', ['prediction' => $disease_result]); ?>
+          </div>
+        <?php endif; ?>
         <a class="tool-link" href="<?= e(url('health-check.php')) ?>">Try Health Check <?= icon('arrow-right') ?></a>
       </article>
     </div>
@@ -173,7 +188,7 @@ include __DIR__ . '/../includes/header.php';
         <p class="label">Fresh on the exchange</p>
         <h2 id="fresh-title">Plants looking for a new home</h2>
       </div>
-      <a class="tool-link" href="<?= e(url('community.php?tab=exchange')) ?>">See all <?= e($mock_site_stats['open_listing_count']) ?> listings <?= icon('arrow-right') ?></a>
+      <a class="tool-link" href="<?= e(url('community.php?tab=exchange')) ?>">See all <?= e($counts['open_listing_count']) ?> listings <?= icon('arrow-right') ?></a>
     </div>
     <div class="fresh-grid">
       <?php foreach ($fresh_listings as $listing): ?>

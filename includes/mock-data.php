@@ -516,50 +516,6 @@ function mock_rate_exchange($listing_id, $rater_id, $rated_id, $score, $comment)
 
 // ── Landing page (P01, CORE-27) ─────────────────────────
 
-// Site-wide counts for the Landing page. The wireframe says they are read live, never typed into the page.
-// Stage B: SELECT COUNT(*) FROM users · SELECT COUNT(*) FROM exchange_listings WHERE status = 'open'
-// The listing count is counted from $mock_listings, so "See all N listings" leads to exactly N cards on the Exchange page.
-$mock_site_stats = [
-    'member_count'       => 1248,   // shown rounded down: "1,200+"
-    'open_listing_count' => count(array_filter($mock_listings, fn ($listing) => $listing['status'] === 'open')),
-];
-
-// The newest members, for the avatar row in the hero — users rows, newest first.
-// Stage B: SELECT id, username, full_name, avatar FROM users ORDER BY created_at DESC LIMIT 4
-$mock_recent_members = [
-    ['id' => 2, 'username' => 'aroid.amaya',   'full_name' => 'Amaya Madushani',     'avatar' => null],
-    ['id' => 4, 'username' => 'dinesh.greens', 'full_name' => 'Dinesh Gunasekara',   'avatar' => null],
-    ['id' => 5, 'username' => 'ruwan.roots',   'full_name' => 'Ruwan Rathnayake',    'avatar' => null],
-    ['id' => 3, 'username' => 'kandy.jungle',  'full_name' => 'Kavindi Jayawardena', 'avatar' => null],
-];
-
-// A public plant from another member, for the hero collage — a plants row joined with
-// plant_species (scientific_name) and users (username, full_name, avatar), plus like_count,
-// a COUNT() on plant_likes (the optional COM-15 table).
-$mock_featured_plant = [
-    'id' => 51, 'user_id' => 2, 'nickname' => 'Pip', 'photo' => 'mock/pip.svg',
-    'health_status' => 'thriving', 'is_public' => 1,
-    'scientific_name' => 'Pilea peperomioides',
-    'username' => 'aroid.amaya', 'full_name' => 'Amaya Madushani', 'avatar' => null,
-    'like_count' => 48,
-];
-
-// Results from the ML service — rows of `ml_predictions`, one per type (wireframes p14, p15).
-// For a species, predicted_label is the scientific name and common_name is joined from plant_species on it.
-// For a disease, predicted_label is the model's class name, turned into words by prediction_name().
-// The Landing page uses them for the collage chip and the smart tools teaser.
-$mock_predictions = [
-    ['id' => 3, 'user_id' => 1, 'plant_id' => 44, 'type' => 'species',
-     'predicted_label' => 'Dracaena trifasciata', 'confidence' => 0.96,
-     'image_path' => 'mock/sergeant.svg', 'created_at' => mock_date(-40) . ' 10:20:00',
-     'common_name' => 'Snake plant'],
-
-    ['id' => 4, 'user_id' => 1, 'plant_id' => 47, 'type' => 'disease',
-     'predicted_label' => 'Tomato___Early_blight', 'confidence' => 0.92,
-     'image_path' => 'mock/tommy.svg', 'created_at' => mock_date(-1) . ' 07:45:00',
-     'common_name' => null],
-];
-
 // ── Sign up and Log in (P02, CORE-07 and CORE-09) ───────
 
 // The member quoted in the community panel (wireframe p9) — a users row plus plant_count, a COUNT() on plants.
@@ -664,112 +620,6 @@ $mock_plant_reminders = [
     ['id' => 20, 'plant_id' => 47, 'task' => 'water',     'interval_days' => 2,  'last_done' => mock_date(-1),  'next_due' => mock_date(1)],
     ['id' => 21, 'plant_id' => 47, 'task' => 'fertilise', 'interval_days' => 14, 'last_done' => mock_date(-7),  'next_due' => mock_date(7)],
     ['id' => 22, 'plant_id' => 49, 'task' => 'water',     'interval_days' => 10, 'last_done' => mock_date(-4),  'next_due' => mock_date(6)],
-];
-
-// The plant story — rows of `health_logs` (wireframe p12, element 6). Pages sort them newest first.
-// Columns accepted 11 Nov 2026 (stage F close): type — 'note', 'photo', 'care', 'health_check' or 'milestone',
-// which decides how the Story draws the entry; care_task — for a care entry, the task done (water, fertilise, prune,
-// repot); status may be NULL (a care entry says nothing about health). An entry written by an AI tool
-// has source 'ml' and is joined with its ml_predictions row: prediction_type, predicted_label, confidence.
-// A plant's oldest entry is the day it was added to the garden. The newest date of each plant matches its
-// last_logged_at in $mock_plants, and Tommy's and Goldie's newest notes are the ones on the Dashboard.
-$mock_health_logs = [
-    ['id' => 101, 'plant_id' => 42, 'type' => 'photo', 'care_task' => null, 'status' => 'thriving', 'source' => 'manual', 'photo' => 'mock/monty.svg',
-     'note' => 'New leaf unfurled, the biggest one yet, with four splits.', 'logged_at' => mock_date(-5) . ' 18:20:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-    ['id' => 95, 'plant_id' => 42, 'type' => 'note', 'care_task' => null, 'status' => 'thriving', 'source' => 'manual', 'photo' => null,
-     'note' => 'Repotted into a 25 cm terracotta pot with chunky aroid mix.', 'logged_at' => mock_date(-31) . ' 16:00:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-    ['id' => 61, 'plant_id' => 42, 'type' => 'milestone', 'care_task' => null, 'status' => 'thriving', 'source' => 'ml', 'photo' => 'mock/monty.svg',
-     'note' => 'Added to garden.', 'logged_at' => '2025-03-20 10:00:00',
-     'prediction_type' => 'species', 'predicted_label' => 'Monstera deliciosa', 'confidence' => 0.91],
-
-    ['id' => 99, 'plant_id' => 43, 'type' => 'note', 'care_task' => null, 'status' => 'needs_attention', 'source' => 'manual', 'photo' => null,
-     'note' => 'Leaves may start to droop.', 'logged_at' => mock_date(-3) . ' 18:10:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-    ['id' => 62, 'plant_id' => 43, 'type' => 'milestone', 'care_task' => null, 'status' => 'thriving', 'source' => 'manual', 'photo' => 'mock/goldie.svg',
-     'note' => 'Added to garden.', 'logged_at' => '2025-04-02 11:30:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-
-    ['id' => 93, 'plant_id' => 44, 'type' => 'note', 'care_task' => null, 'status' => 'thriving', 'source' => 'manual', 'photo' => null,
-     'note' => 'Two new pups at the base.', 'logged_at' => mock_date(-12) . ' 09:00:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-    ['id' => 88, 'plant_id' => 44, 'type' => 'note', 'care_task' => null, 'status' => 'thriving', 'source' => 'ml', 'photo' => 'mock/sergeant.svg',
-     'note' => 'Checked the species with the Plant Identifier.', 'logged_at' => mock_date(-40) . ' 10:20:00',
-     'prediction_type' => 'species', 'predicted_label' => 'Dracaena trifasciata', 'confidence' => 0.96],
-    ['id' => 63, 'plant_id' => 44, 'type' => 'milestone', 'care_task' => null, 'status' => 'stable', 'source' => 'manual', 'photo' => 'mock/sergeant.svg',
-     'note' => 'Added to garden.', 'logged_at' => '2025-05-11 15:00:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-
-    ['id' => 96, 'plant_id' => 45, 'type' => 'note', 'care_task' => null, 'status' => 'stable', 'source' => 'manual', 'photo' => null,
-     'note' => 'Dropped one lower leaf after the move to the window.', 'logged_at' => mock_date(-9) . ' 17:30:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-    ['id' => 64, 'plant_id' => 45, 'type' => 'milestone', 'care_task' => null, 'status' => 'thriving', 'source' => 'manual', 'photo' => 'mock/figgy.svg',
-     'note' => 'Added to garden.', 'logged_at' => '2025-06-18 12:00:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-
-    ['id' => 94, 'plant_id' => 48, 'type' => 'note', 'care_task' => null, 'status' => 'stable', 'source' => 'manual', 'photo' => null,
-     'note' => 'Drooped on Sunday, perked up an hour after watering.', 'logged_at' => mock_date(-15) . ' 08:40:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-    ['id' => 70, 'plant_id' => 48, 'type' => 'milestone', 'care_task' => null, 'status' => 'stable', 'source' => 'manual', 'photo' => 'mock/lily.svg',
-     'note' => 'Added to garden.', 'logged_at' => '2025-09-02 10:00:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-
-    ['id' => 91, 'plant_id' => 46, 'type' => 'photo', 'care_task' => null, 'status' => 'thriving', 'source' => 'manual', 'photo' => 'mock/vera.svg',
-     'note' => 'Four pups ready to pot up.', 'logged_at' => mock_date(-20) . ' 16:00:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-    ['id' => 65, 'plant_id' => 46, 'type' => 'milestone', 'care_task' => null, 'status' => 'thriving', 'source' => 'manual', 'photo' => 'mock/vera.svg',
-     'note' => 'Added to garden.', 'logged_at' => '2025-07-06 09:30:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-
-    ['id' => 102, 'plant_id' => 47, 'type' => 'health_check', 'care_task' => null, 'status' => 'sick', 'source' => 'ml', 'photo' => 'mock/tommy.svg',
-     'note' => 'Brown rings on the lower leaves.', 'logged_at' => mock_date(-1) . ' 07:46:00',
-     'prediction_type' => 'disease', 'predicted_label' => 'Tomato___Early_blight', 'confidence' => 0.92],
-    ['id' => 98, 'plant_id' => 47, 'type' => 'note', 'care_task' => null, 'status' => 'stable', 'source' => 'manual', 'photo' => null,
-     'note' => 'Fruit setting on the first truss.', 'logged_at' => mock_date(-6) . ' 17:00:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-    ['id' => 66, 'plant_id' => 47, 'type' => 'milestone', 'care_task' => null, 'status' => 'stable', 'source' => 'manual', 'photo' => 'mock/tommy.svg',
-     'note' => 'Added to garden.', 'logged_at' => '2025-08-23 08:00:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-
-    ['id' => 90, 'plant_id' => 49, 'type' => 'note', 'care_task' => null, 'status' => 'thriving', 'source' => 'manual', 'photo' => null,
-     'note' => 'Moved to the sunniest windowsill.', 'logged_at' => mock_date(-26) . ' 10:15:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-    ['id' => 71, 'plant_id' => 49, 'type' => 'milestone', 'care_task' => null, 'status' => 'thriving', 'source' => 'manual', 'photo' => 'mock/pearl.svg',
-     'note' => 'Added to garden.', 'logged_at' => '2025-09-27 11:00:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-
-    // Care done: one compact line each (type 'care', the care_task that was done, no status, no note needed).
-    // Their dates match last_done in $mock_plant_reminders. Added 2026-11-11 for the Story's Care filter and stats.
-    ['id' => 103, 'plant_id' => 47, 'type' => 'care', 'care_task' => 'water', 'status' => null, 'source' => 'manual', 'photo' => null,
-     'note' => '', 'logged_at' => mock_date(-1) . ' 07:30:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-    ['id' => 104, 'plant_id' => 47, 'type' => 'care', 'care_task' => 'water', 'status' => null, 'source' => 'manual', 'photo' => null,
-     'note' => '', 'logged_at' => mock_date(-3) . ' 07:40:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-    ['id' => 105, 'plant_id' => 47, 'type' => 'care', 'care_task' => 'fertilise', 'status' => null, 'source' => 'manual', 'photo' => null,
-     'note' => 'Tomato feed, half strength.', 'logged_at' => mock_date(-7) . ' 08:00:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-    ['id' => 106, 'plant_id' => 42, 'type' => 'care', 'care_task' => 'water', 'status' => null, 'source' => 'manual', 'photo' => null,
-     'note' => '', 'logged_at' => mock_date(-7) . ' 18:00:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-    ['id' => 107, 'plant_id' => 42, 'type' => 'care', 'care_task' => 'water', 'status' => null, 'source' => 'manual', 'photo' => null,
-     'note' => '', 'logged_at' => mock_date(-14) . ' 18:10:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-    ['id' => 108, 'plant_id' => 42, 'type' => 'care', 'care_task' => 'fertilise', 'status' => null, 'source' => 'manual', 'photo' => null,
-     'note' => '', 'logged_at' => mock_date(-18) . ' 17:00:00',
-     'prediction_type' => null, 'predicted_label' => null, 'confidence' => null],
-];
-
-// Extra photos for the gallery — rows of the optional `plant_photos` table, newest first.
-// Only placeholder drawings exist, so Monty's four photos are the same drawing; real photos replace them.
-$mock_plant_photos = [
-    ['id' => 204, 'plant_id' => 42, 'path' => 'mock/monty.svg', 'created_at' => mock_date(-5) . ' 18:20:00'],
-    ['id' => 203, 'plant_id' => 42, 'path' => 'mock/monty.svg', 'created_at' => mock_date(-31) . ' 16:00:00'],
-    ['id' => 202, 'plant_id' => 42, 'path' => 'mock/monty.svg', 'created_at' => '2026-01-10 09:00:00'],
-    ['id' => 201, 'plant_id' => 42, 'path' => 'mock/monty.svg', 'created_at' => '2025-03-20 10:00:00'],
-    ['id' => 210, 'plant_id' => 47, 'path' => 'mock/tommy.svg', 'created_at' => mock_date(-1) . ' 07:46:00'],
-    ['id' => 211, 'plant_id' => 46, 'path' => 'mock/vera.svg',  'created_at' => mock_date(-20) . ' 16:00:00'],
 ];
 
 // Members as other people see them — users rows keyed by id, public columns only (never email or phone),
@@ -1039,86 +889,6 @@ $mock_disease_guide = [
     ],
 ];
 
-// AI care guides — rows of the `care_guides` table (accepted 11 Nov 2026) (AI care guide, new feature 2026-11-11), keyed by species,
-// the normalised name normalise_species() makes (includes/care-guide.php). guide_json is a JSON string, as the
-// database stores it, so the page decodes it like it will in stage B. Written by me in the style the prompt asks for;
-// stage B fills the table from the local LLM (Ollama) instead. Pilea and Philodendron have no row on purpose, so
-// Penny (62) and Heidi (63) show the Generating state.
-$mock_care_guides = [
-    'monstera deliciosa' => ['id' => 1, 'species' => 'monstera deliciosa', 'model_used' => 'ollama:llama3.2',
-     'created_at' => mock_date(-9) . ' 09:00:00',
-     'guide_json' => json_encode([
-        'light' => 'Bright, indirect light near a window. Direct afternoon sun can scorch the leaves.',
-        'soil_fertilizer' => 'A chunky, well-draining aroid mix with bark and perlite. Feed with a balanced liquid fertiliser once a month while it is growing.',
-        'watering' => 'Water when the top 5 cm of soil are dry and let the extra drain away. Never leave the pot standing in water.',
-        'disease_control' => 'Soggy soil causes root rot, so watering less is the best defence. Check under the leaves for spider mites and wipe them off.',
-        'structure_pruning' => 'Give it a moss pole to climb so it grows upright. Cut yellow or damaged leaves off at the base with clean scissors.',
-     ])],
-    'epipremnum aureum' => ['id' => 2, 'species' => 'epipremnum aureum', 'model_used' => 'ollama:llama3.2',
-     'created_at' => mock_date(-8) . ' 09:00:00',
-     'guide_json' => json_encode([
-        'light' => 'Copes with low light, but keeps its golden streaks best in bright, indirect light.',
-        'soil_fertilizer' => 'Ordinary potting mix with some perlite for drainage. Feed lightly once a month in the growing season.',
-        'watering' => 'Water when the top half of the soil is dry. Drooping leaves usually mean it is thirsty.',
-        'disease_control' => 'Yellow, soft stems point to overwatering and root rot. Mealybugs look like white fluff: wipe them off with a cotton bud.',
-        'structure_pruning' => 'Pinch back long vines to make it bushier. The cut pieces root easily in a glass of water.',
-     ])],
-    'dracaena trifasciata' => ['id' => 3, 'species' => 'dracaena trifasciata', 'model_used' => 'ollama:llama3.2',
-     'created_at' => mock_date(-12) . ' 09:00:00',
-     'guide_json' => json_encode([
-        'light' => 'Happy in low light or bright, indirect light. A few hours of gentle sun is fine.',
-        'soil_fertilizer' => 'A free-draining cactus or succulent mix. Feed only two or three times a year, in the growing season.',
-        'watering' => 'Water only when the soil is completely dry, about every two weeks. Water even less in the rainy season.',
-        'disease_control' => 'Too much water makes the base of the leaves soft and mushy. Remove those leaves and let the soil dry out.',
-        'structure_pruning' => 'Cut damaged leaves off at soil level. When the pot gets crowded, divide the plant and pot the pups on their own.',
-     ])],
-    'ficus lyrata' => ['id' => 4, 'species' => 'ficus lyrata', 'model_used' => 'ollama:llama3.2',
-     'created_at' => mock_date(-15) . ' 09:00:00',
-     'guide_json' => json_encode([
-        'light' => 'Bright light near a window with some gentle morning sun. Turn the pot now and then so it grows evenly.',
-        'soil_fertilizer' => 'Well-draining potting mix with bark or perlite. Feed with a liquid fertiliser once a month while it is growing.',
-        'watering' => 'Water well when the top 3 cm are dry, then let it drain. Brown patches on the leaves often mean too much water.',
-        'disease_control' => 'Cut off leaves with spreading brown patches and water less. Wipe the leaves so dust and pests do not settle.',
-        'structure_pruning' => 'Cut just above a leaf to make it branch. It dislikes being moved, so pick a spot and keep it there.',
-     ])],
-    'aloe vera' => ['id' => 5, 'species' => 'aloe vera', 'model_used' => 'ollama:llama3.2',
-     'created_at' => mock_date(-20) . ' 09:00:00',
-     'guide_json' => json_encode([
-        'light' => 'Plenty of bright light, including some direct sun. Too little light makes it stretch and lean.',
-        'soil_fertilizer' => 'Sandy cactus mix in a pot with a drainage hole. Feed once or twice a year at most.',
-        'watering' => 'Water deeply, then wait until the soil is completely dry. Keep it out of constant rain in the rainy season.',
-        'disease_control' => 'Mushy brown leaves mean rot from too much water. Scale insects look like small bumps: scrape them off.',
-        'structure_pruning' => 'Cut dry outer leaves off at the base. Pot up the pups around it once they have a few leaves.',
-     ])],
-    'solanum lycopersicum' => ['id' => 6, 'species' => 'solanum lycopersicum', 'model_used' => 'ollama:llama3.2',
-     'created_at' => mock_date(-3) . ' 09:00:00',
-     'guide_json' => json_encode([
-        'light' => 'Full sun, at least 6 to 8 hours a day. Less sun means fewer flowers and fruit.',
-        'soil_fertilizer' => 'Rich, well-draining soil with compost mixed in. Once flowers appear, feed every two weeks with a fertiliser high in potassium.',
-        'watering' => 'Water deeply at the base in the morning, keeping the soil evenly moist. Uneven watering can crack the fruit.',
-        'disease_control' => 'Keep the leaves dry and remove spotted lower leaves to slow early blight. Leave space between plants so air can move.',
-        'structure_pruning' => 'Tie the stem to a stake as it grows. Pinch out the side shoots so the plant puts its energy into fruit.',
-     ])],
-    'spathiphyllum wallisii' => ['id' => 7, 'species' => 'spathiphyllum wallisii', 'model_used' => 'ollama:llama3.2',
-     'created_at' => mock_date(-15) . ' 09:00:00',
-     'guide_json' => json_encode([
-        'light' => 'Medium to bright, indirect light. Direct sun burns the leaves.',
-        'soil_fertilizer' => 'Potting mix that holds some moisture, with a little perlite. Feed with a diluted fertiliser every six to eight weeks.',
-        'watering' => 'Keep the soil lightly moist. It droops when thirsty and perks up soon after watering.',
-        'disease_control' => 'Yellow leaves in soggy soil point to root rot, so let the top dry a little. Wipe the leaves to keep spider mites away.',
-        'structure_pruning' => 'Cut faded flower stalks off at the base. Remove yellow leaves where they meet the soil.',
-     ])],
-    'echeveria elegans' => ['id' => 8, 'species' => 'echeveria elegans', 'model_used' => 'ollama:llama3.2',
-     'created_at' => mock_date(-26) . ' 09:00:00',
-     'guide_json' => json_encode([
-        'light' => 'Bright light with a few hours of direct sun keeps the rosette tight and colourful.',
-        'soil_fertilizer' => 'Gritty cactus mix in a pot with a drainage hole. Feed with a diluted cactus fertiliser two or three times a year.',
-        'watering' => 'Soak the soil, then wait until it is completely dry. Water the soil, not into the rosette.',
-        'disease_control' => 'Rot starts where water sits in the rosette, so keep the centre dry. Look for mealybugs between the leaves.',
-        'structure_pruning' => 'Pull off dry lower leaves. A stretched, leaning plant can be cut and its top replanted.',
-     ])],
-];
-
 // Likes per public plant: COUNT(*) on the optional plant_likes table (COM-15), keyed by plant id.
 // Private plants (Vera, Pearl) cannot be seen by others, so they have none.
 // Thai Con 87, Big Momma 48, Swiss 31, Monty 12, Leafy 9, Holey 7 are from wireframe p16; Pip's 48 from the Landing page.
@@ -1350,8 +1120,6 @@ if ($preview_empty && $current_user && current_page() !== 'index.php') {
     $mock_plants        = [];
     $mock_collections   = [];
     $mock_plant_reminders = [];
-    $mock_health_logs   = [];
-    $mock_plant_photos  = [];
     $mock_reminders     = [];
     $mock_received_interests = [];
 
@@ -1406,8 +1174,6 @@ foreach ($_SESSION[preview_key('exchanges')] ?? [] as $listing_id => $exchange) 
         }
     }
 }
-// The Landing page's "N open listings" counts again after that
-$mock_site_stats['open_listing_count'] = count(array_filter($mock_listings, fn ($listing) => $listing['status'] === 'open'));
 
 // Ratings Nimali gave in the preview (mock_rate_exchange()). Only My exchanges reads them: the exchange moves from
 // "Waiting for your rating" to "Ratings you gave". The rated member's average and reviews follow in stage B, where the
