@@ -5,6 +5,7 @@
 
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';
+require_once __DIR__ . '/../includes/upload.php';   // the profile photo (CORE-17)
 
 // Members only: a visitor is sent to Log in and comes back here afterwards (includes/auth.php, CORE-10)
 require_login();
@@ -113,11 +114,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $profile['km_from_town'] = $km;
         }
 
+        // The photo: Remove, or a new upload (saved only once the other fields are fine, so a failed save leaves no
+        // unused file behind). The old file is deleted after the database has the new value.
+        $avatar = $me['avatar'];
+        if (!$errors) {
+            if (post_text('remove_avatar') === '1') {
+                $avatar = null;
+            } else {
+                $upload = save_upload('avatar', 'avatars');
+                if (isset($upload['error'])) {
+                    $errors['avatar'] = $upload['error'];
+                } elseif ($upload['path'] !== null) {
+                    $avatar = $upload['path'];
+                }
+            }
+        }
+
         if (!$errors) {
             try {
                 $stmt = db()->prepare(
                     'UPDATE users SET full_name = :full_name, username = :username, bio = :bio,
-                                      town_id = :town_id, km_from_town = :km_from_town
+                                      town_id = :town_id, km_from_town = :km_from_town, avatar = :avatar
                      WHERE id = :id'
                 );
                 $stmt->execute([
@@ -126,14 +143,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'bio'          => $profile['bio'] === '' ? null : $profile['bio'],   // an empty bio is "no bio"
                     'town_id'      => $town_id,
                     'km_from_town' => $km,
+                    'avatar'       => $avatar,
                     'id'           => $me['id'],
                 ]);
+                if ($avatar !== $me['avatar']) {
+                    delete_upload($me['avatar']);   // the old photo file is no longer used
+                }
             } catch (PDOException $error) {
                 // Someone took the new username between the check above and this UPDATE (the UNIQUE key stops it)
                 if ($error->getCode() !== '23000') {
                     throw $error;
                 }
                 $errors['username'] = '@' . $profile['username'] . ' was just taken. Try another username.';
+                if ($avatar !== $me['avatar']) {
+                    delete_upload($avatar);   // the new photo was saved for nothing
+                }
             }
         }
     } elseif ($form === 'privacy') {
@@ -289,10 +313,13 @@ include __DIR__ . '/../includes/header.php';
             <input class="visually-hidden" type="file" id="avatar-file" name="avatar" accept="image/jpeg,image/png"
                    aria-describedby="avatar-hint" data-photo-input data-photo-hint="avatar-hint" data-photo-preview="avatar-preview">
             <?php // Remove only appears when there is a photo to remove; without one the initials are shown ?>
-            <?php if ($current_user['avatar']): ?>
+            <?php if ($me['avatar']): ?>
               <button type="submit" class="btn btn-ghost btn-sm" name="remove_avatar" value="1">Remove</button>
             <?php endif; ?>
             <p class="field-hint photo-hint settings-photo-hint" id="avatar-hint">JPG or PNG, up to 5 MB.</p>
+            <?php if (isset($errors['avatar'])): ?>
+              <p class="field-error" id="avatar-error"><?= e($errors['avatar']) ?></p>
+            <?php endif; ?>
           </div>
 
           <div class="field-row">

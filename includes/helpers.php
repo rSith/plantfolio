@@ -228,12 +228,12 @@ function partial($partial_name, array $partial_data = [])
 }
 
 /**
- * Address of a stored photo. The data holds only a path such as "mock/monty.svg".
- * Stage F: photos live in public/assets/img/. Stage B points this one line at public/uploads/ instead.
+ * Address of a stored photo. The data holds only a path: "plants/3f9c….jpg" for an upload (includes/upload.php, saved
+ * in public/uploads/), or "mock/monty.svg" for the sample photos of the demo rows, which live in public/assets/img/.
  */
 function photo_url($photo)
 {
-    return url('assets/img/' . $photo);
+    return url((str_starts_with((string) $photo, 'mock/') ? 'assets/img/' : 'uploads/') . $photo);
 }
 
 /**
