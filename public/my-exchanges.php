@@ -362,7 +362,7 @@ include __DIR__ . '/../includes/header.php';
                     <td class="interest-action">
                       <?php if ($selected['status'] === 'open'): ?>
                         <form method="post" action="<?= e($tab_url('received', ['listing' => $selected['id']])) ?>">
-                          <?php // Stage B: a hidden CSRF token goes here, in every POST form ?>
+                          <?= csrf_field() ?>
                           <input type="hidden" name="action" value="exchange">
                           <input type="hidden" name="interest" value="<?= e($interest['id']) ?>">
                           <button type="submit" class="btn btn-secondary btn-sm">Mark as exchanged<span class="visually-hidden"> with @<?= e($interest['username']) ?></span></button>
@@ -489,7 +489,7 @@ include __DIR__ . '/../includes/header.php';
               </div>
 
               <form class="rate-form" method="post" action="<?= e($tab_url('ratings')) ?>#<?= e($prefix) ?>">
-                <?php // Stage B: a hidden CSRF token goes here, in every POST form ?>
+                <?= csrf_field() ?>
                 <input type="hidden" name="action" value="rate">
                 <input type="hidden" name="listing" value="<?= e($id) ?>">
 

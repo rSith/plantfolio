@@ -1,7 +1,7 @@
 <?php
 // My Garden (P04, wireframe p11): every plant the member owns, grouped into collections. Grid cards stay simple
 // (photo, name, species, collection); the list view shows each plant's health and next care (CORE-14 and CORE-15, UI half). With no plants it shows state S1 instead (CORE-25).
-// Members only. Reads the plants and collections from mock data and filters them in PHP.
+// Members only. Reads the plants and collections from the database (includes/garden-data.php) and filters them in PHP.
 
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';
@@ -9,9 +9,14 @@ require_once __DIR__ . '/../includes/mock-data.php';
 // Members only: a visitor is sent to Log in and comes back here afterwards (includes/auth.php, CORE-10)
 require_login();
 
+// Every form on this page (new collection, add plants, delete collection, delete plant) carries a CSRF token
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();
+}
+
 // ── New collection popup (CORE-13) ──────────────────────
-// Stage F: the form is checked here and the collection is kept in the session (mock_add_collection()), so its tab
-// appears at once. Stage B: INSERT INTO collections … with a CSRF check; UNIQUE (user_id, name) backs the name rule.
+// The form is checked here, then create_collection() (includes/garden-data.php) saves the collection and moves the
+// ticked plants into it in one transaction. UNIQUE (user_id, name) in the database backs the name rule.
 
 $collection_values = ['name' => '', 'is_public' => '1', 'plants' => []];
 $collection_errors = [];   // field name => message, printed under that field in the popup
@@ -62,20 +67,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_text('form') === 'collection')
     }
 
     if (!$collection_errors) {
-        $added          = count($collection_values['plants']);
-        $new_collection = mock_add_collection($name, $collection_values['is_public'] === '1', $collection_values['plants']);
-        $_SESSION['collection_toast'] = 'Collection created: ' . $name
-            . ($added ? ' · ' . $added . ($added === 1 ? ' plant' : ' plants') . ' added' : '');
-        // POST, then redirect: a reload cannot create it twice. The new tab opens, so the member sees it at once.
-        header('Location: ' . url('garden.php?collection=' . $new_collection['id']));
-        exit;
+        try {
+            $new_id = create_collection($current_user['id'], $name, $collection_values['is_public'] === '1', $collection_values['plants']);
+            $added  = count($collection_values['plants']);
+            $_SESSION['collection_toast'] = 'Collection created: ' . $name
+                . ($added ? ' · ' . $added . ($added === 1 ? ' plant' : ' plants') . ' added' : '');
+            // POST, then redirect: a reload cannot create it twice. The new tab opens, so the member sees it at once.
+            header('Location: ' . url('garden.php?collection=' . $new_id));
+            exit;
+        } catch (PDOException $error) {
+            // Two saves of the same name at once: both pass the check above, the UNIQUE key stops the second
+            if ($error->getCode() !== '23000') {
+                throw $error;
+            }
+            $collection_errors['name'] = 'You already have a collection called ' . $name . '.';
+        }
     }
 }
 
 // ── Add plants to a collection (CORE-13) ────────────────
-// The same picker as in New collection, for a collection that already exists. Stage B: CSRF check, then
-// UPDATE plants SET collection_id = ? WHERE id IN (…) AND user_id = ? AND collection_id IS NULL, after checking
-// that the collection is the member's own.
+// The same picker as in New collection, for a collection that already exists: move_plants_into_collection()
+// (UPDATE … WHERE id IN (…) AND user_id = ? AND collection_id IS NULL), after checking the collection is the member's.
 $add_plants_values = [];
 $add_plants_error  = '';
 
@@ -102,8 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_text('form') === 'add_plants')
     }
 
     if ($add_plants_error === '') {
-        mock_add_to_collection($target['id'], $add_plants_values);
-        $added = count($add_plants_values);
+        $added = move_plants_into_collection($current_user['id'], $target['id'], $add_plants_values);
         $_SESSION['collection_toast'] = count_words($added, 'plant', 'plants') . ' added to ' . $target['name'];
         header('Location: ' . url('garden.php?collection=' . $target['id']));   // stay on its tab
         exit;
@@ -113,7 +124,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_text('form') === 'add_plants')
 
 // ── Delete collection (CORE-13) ─────────────────────────
 // Only the collection is removed; its plants stay in the garden with no collection (ON DELETE SET NULL).
-// Stage B: CSRF check, then DELETE FROM collections WHERE id = ? AND user_id = ? (the user_id is the ownership check).
+// delete_collection(): DELETE FROM collections WHERE id = ? AND user_id = ? (the user_id is the ownership check).
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_text('form') === 'delete_collection') {
     $delete_id = post_text('collection');
     $deleted   = null;
@@ -123,8 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_text('form') === 'delete_colle
             $deleted = $collection;
         }
     }
-    if ($deleted) {
-        mock_delete_collection($deleted['id']);
+    if ($deleted && delete_collection($current_user['id'], $deleted['id'])) {
         $_SESSION['collection_toast'] = 'Collection deleted: ' . $deleted['name'];
     }
     // Back to All plants: the collection's own tab no longer exists
@@ -515,7 +525,7 @@ include __DIR__ . '/../includes/header.php';
   <?php // New collection popup (CORE-13, MOD-01): one POST form. It opens at once when the server sent it back with an error. ?>
   <dialog class="modal modal-wide" id="new-collection" aria-labelledby="new-collection-title"<?= $collection_errors ? ' data-open-on-load' : '' ?>>
     <form class="modal-form" method="post" action="<?= e(url('garden.php')) ?>">
-      <?php // Stage B: a hidden CSRF token goes here, in every POST form ?>
+      <?= csrf_field() ?>
       <input type="hidden" name="form" value="collection">
 
       <div class="modal-head">
@@ -577,7 +587,7 @@ include __DIR__ . '/../includes/header.php';
     <dialog class="modal modal-wide" id="add-plants" aria-labelledby="add-plants-title"<?= $add_plants_error !== '' ? ' data-open-on-load' : '' ?>>
       <?php // Sent to this tab's own address, so an error shows the same tab with the popup open again ?>
       <form class="modal-form" method="post" action="<?= e(url('garden.php?collection=' . $open_collection['id'])) ?>">
-        <?php // Stage B: a hidden CSRF token goes here, in every POST form ?>
+        <?= csrf_field() ?>
         <input type="hidden" name="form" value="add_plants">
         <input type="hidden" name="collection" value="<?= e($open_collection['id']) ?>">
 
@@ -619,7 +629,7 @@ include __DIR__ . '/../includes/header.php';
     <dialog class="modal" id="delete-plant-<?= e($plant['id']) ?>" aria-labelledby="delete-plant-<?= e($plant['id']) ?>-title">
       <?php // Sent to this tab's own address, so the member comes back to the same tab ?>
       <form class="modal-form" method="post" action="<?= e(url('garden.php' . ($collection_id !== null ? '?collection=' . $collection_id : ''))) ?>">
-        <?php // Stage B: a hidden CSRF token goes here, in every POST form ?>
+        <?= csrf_field() ?>
         <input type="hidden" name="form" value="delete_plant">
         <input type="hidden" name="plant" value="<?= e($plant['id']) ?>">
 
@@ -644,7 +654,7 @@ include __DIR__ . '/../includes/header.php';
     <?php $count = $open_collection['plant_count']; ?>
     <dialog class="modal" id="delete-collection" aria-labelledby="delete-collection-title" aria-describedby="delete-collection-text">
       <form class="modal-form" method="post" action="<?= e(url('garden.php')) ?>">
-        <?php // Stage B: a hidden CSRF token goes here, in every POST form ?>
+        <?= csrf_field() ?>
         <input type="hidden" name="form" value="delete_collection">
         <input type="hidden" name="collection" value="<?= e($open_collection['id']) ?>">
 

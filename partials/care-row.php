@@ -28,7 +28,7 @@ $badge   = $due['state'] === 'upcoming' ? 'neutral' : $due['state'];
   </div>
   <span class="badge badge-<?= e($badge) ?>" data-due><?= e($due['text']) ?></span>
   <form class="care-row-form" method="post" action="<?= e($action) ?>">
-    <?php // Stage B: a hidden CSRF token goes here, in every POST form ?>
+    <?= csrf_field() ?>
     <input type="hidden" name="form" value="done">
     <?php // Which reminder: its plant and task, the pair the UNIQUE key makes unique. The server checks it may be marked. ?>
     <input type="hidden" name="reminder" value="<?= e($reminder['plant_id'] . '-' . $reminder['task']) ?>">

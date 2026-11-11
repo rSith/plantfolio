@@ -1,0 +1,23 @@
+# Overnight backend build: progress
+
+Branch `backend-overnight` (from `feature/garden` at `9863492`). Started 12 Nov 2026.
+Decisions are in [DECISIONS.md](DECISIONS.md); the final summary will be in REVIEW.md.
+
+## Plan
+| Step | What | Status |
+|---|---|---|
+| 3.2 | Collections save: new, add plants, delete (CORE-13) | done |
+| 3.3 | Secure uploads `includes/upload.php` + Settings avatar (CORE-17) | in progress |
+| 3.4 | Add / Edit plant saves (CORE-16) | to do |
+| 3.5 | Plant profile reads story, photos, care guide, likes (CORE-18, CORE-21) | to do |
+| 3.6 | Add to story, delete plant (CORE-19, CORE-20) | to do |
+| 3.7 | Reminders: add, Done, Undo (CORE-22, CORE-23) | to do |
+| 3.8 | Dashboard and Landing counts, Phase 3 test pass (CORE-24/25/27/28) | to do |
+| 4.x | Community and exchange from the database (COM-01 … COM-15) | to do |
+| 5 | AI care guide with Ollama (`llm-client.php`, `api/care-guide.php`) | to do |
+| 6 | ML: PHP client with offline fallback (`ml-client.php`) | to do |
+| 7 | Security pass over everything built | to do |
+
+## Log
+- Setup: branch created. PHP has curl, fileinfo, mbstring, pdo_mysql; **GD is not loaded** (php.ini line 931 `;extension=gd`). Ollama answers on :11434. Flask (:5000) is not running and `ml-service/` has no code yet.
+- 3.2 done: `create_collection()` (transaction), `move_plants_into_collection()`, `delete_collection()` in garden-data.php, all with `AND user_id = ?`. garden.php checks the CSRF token on every POST. Every "CSRF token goes here" placeholder in the project became `csrf_field()`. Mock collection functions and their session overlays removed. Tested: no token 403; empty/61-char/duplicate names; other members' plants and collections refused; delete keeps plants; a failing INSERT leaves nothing; all pages for visitor and Nimali without PHP errors. Test data removed (6 users, 23 plants, 12 collections, as before).

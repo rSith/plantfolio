@@ -16,7 +16,7 @@ $step     = $plant ? 0 : 1;   // with one plant, "Which plant?" is not asked, so
 ?>
 <dialog class="modal modal-wide" id="add-reminder" aria-labelledby="add-reminder-title"<?= $errors || !empty($open) ? ' data-open-on-load' : '' ?>>
   <form class="modal-form" method="post" action="<?= e($action) ?>">
-    <?php // Stage B: a hidden CSRF token goes here, in every POST form ?>
+    <?= csrf_field() ?>
     <input type="hidden" name="form" value="reminder">
 
     <div class="modal-head">

@@ -93,7 +93,7 @@ $count = count($plants);
 <?php if ($first['collection_id'] !== null): ?>
 <dialog class="modal modal-wide" id="<?= e($id) ?>-choose" aria-labelledby="<?= e($id) ?>-choose-title">
   <form class="modal-form" method="post" action="<?= e(url('garden.php' . ($first['collection_id'] !== null ? '?collection=' . $first['collection_id'] : ''))) ?>">
-    <?php // Stage B: a hidden CSRF token goes here, in every POST form ?>
+    <?= csrf_field() ?>
     <input type="hidden" name="form" value="add_plants">
     <input type="hidden" name="collection" value="<?= e($first['collection_id']) ?>">
 

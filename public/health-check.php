@@ -134,7 +134,7 @@ include __DIR__ . '/../includes/header.php';
       <?php if (!$photo): ?>
         <?php // No photo yet: the leaf photo and the plant it belongs to, in one form ?>
         <form class="form-card tool-upload" method="post" action="<?= e(url('health-check.php')) ?>" enctype="multipart/form-data">
-          <?php // Stage B: a hidden CSRF token goes here, in every POST form ?>
+          <?= csrf_field() ?>
           <input type="hidden" name="action" value="check">
           <h2 class="visually-hidden">Your photo</h2>
           <label class="dropzone" for="tool-photo">
@@ -325,7 +325,7 @@ include __DIR__ . '/../includes/header.php';
           <?php if ($plant): ?>
             <div class="tool-actions diagnosis-actions">
               <form method="post" action="<?= e($plant_url($plant['id'])) ?>">
-                <?php // Stage B: a hidden CSRF token goes here, in every POST form ?>
+                <?= csrf_field() ?>
                 <input type="hidden" name="action" value="save">
                 <input type="hidden" name="plant" value="<?= e($plant['id']) ?>">
                 <button class="btn btn-primary" type="submit"><?= icon('check') ?> Save to <?= e($plant['nickname']) ?>'s story</button>

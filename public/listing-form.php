@@ -281,7 +281,7 @@ include __DIR__ . '/../includes/header.php';
   <?php // multipart/form-data: the only form encoding that can carry a file. The whole two-column layout is inside the
         // form, so Publish in the preview column sends every field. ?>
   <form class="listing-form" method="post" action="<?= e($form_action) ?>" enctype="multipart/form-data">
-    <?php // Stage B: a hidden CSRF token goes here, in every POST form ?>
+    <?= csrf_field() ?>
     <input type="hidden" name="plant" value="<?= e($choice ?? '') ?>">
 
     <div class="listing-form-grid">

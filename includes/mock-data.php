@@ -566,39 +566,6 @@ function mock_undo_reminder($key, $previous)
 }
 
 /**
- * Mock-only: "+ New collection" on My Garden (CORE-13). Kept in the session and added to $mock_collections at the end
- * of this file, so the new tab shows on My Garden, in Garden at a glance and in the Add plant form. A new collection
- * holds the plants in $plant_ids (already checked by the page: her own, and in no collection yet). Returns the row with
- * its made-up id, so the page can open the new tab.
- * Stage B, in one transaction: INSERT INTO collections (user_id, name, is_public) VALUES (?, ?, ?), then
- * UPDATE plants SET collection_id = ? WHERE id IN (…) AND user_id = ? AND collection_id IS NULL.
- */
-function mock_add_collection($name, $is_public, array $plant_ids = [])
-{
-    global $current_user;
-
-    $collection = [
-        'id'           => 900 + count($_SESSION[preview_key('collections')] ?? []),   // made up: stage B's AUTO_INCREMENT
-        'user_id'      => $current_user['id'],
-        'name'         => $name,
-        'is_public'    => $is_public ? 1 : 0,
-        'plant_count'  => 0,
-        'cover_photos' => [],
-        // Mock-only: the Public Profile's numbers, public plants only (stage B: its query adds AND plants.is_public = 1).
-        // The three mock collections need no such keys: their private plants are all in private Succulents.
-        'public_plant_count'  => 0,
-        'public_cover_photos' => [],
-    ];
-    $_SESSION[preview_key('collections')][] = $collection;
-    // plant id => its new collection id: the one column the UPDATE above changes
-    foreach ($plant_ids as $plant_id) {
-        $_SESSION[preview_key('collection_plants')][$plant_id] = $collection['id'];
-    }
-
-    return $collection;
-}
-
-/**
  * Mock-only: Save plant on Add plant (CORE-16), with "How many?" (prototype, feature/plant-stacks). Keeps the new
  * plants rows in the session; the end of this file adds them to $mock_plants. Several of one species in one
  * collection then show as one stack in My Garden, with nothing else to do. Returns the new ids.
@@ -625,30 +592,6 @@ function mock_add_plants(array $rows)
 function mock_delete_plant($plant_id)
 {
     $_SESSION[preview_key('deleted_plants')][$plant_id] = true;
-}
-
-/**
- * Mock-only: "Add plants" on an open collection in My Garden (CORE-13). The same session list as New collection uses:
- * plant id => collection id, applied at the end of this file. The page has already checked the ids (her own plants,
- * in no collection yet) and that the collection is hers.
- * Stage B: UPDATE plants SET collection_id = ? WHERE id IN (…) AND user_id = ? AND collection_id IS NULL.
- */
-function mock_add_to_collection($collection_id, array $plant_ids)
-{
-    foreach ($plant_ids as $plant_id) {
-        $_SESSION[preview_key('collection_plants')][$plant_id] = $collection_id;
-    }
-}
-
-/**
- * Mock-only: "Delete collection" on My Garden (CORE-13). Remembers the id in the session; the end of this file then
- * leaves the collection out and puts its plants in no collection. The plants themselves are kept.
- * Stage B: DELETE FROM collections WHERE id = ? AND user_id = ?. The foreign key plants.collection_id is
- * ON DELETE SET NULL, so MySQL itself moves the plants to "No collection".
- */
-function mock_delete_collection($collection_id)
-{
-    $_SESSION[preview_key('deleted_collections')][$collection_id] = true;
 }
 
 // ── Landing page (P01, CORE-27) ─────────────────────────
@@ -1510,43 +1453,6 @@ if ($preview_empty && $current_user && current_page() !== 'index.php') {
     $mock_listing_interests = [];
 }
 
-// Collections Nimali created in the preview (mock_add_collection()). Built after the ?empty switch, so a brand-new
-// Nimali keeps the ones she makes. The counts follow, as COUNT() on collections would: all of them on her own pages,
-// public ones only on her Public Profile. Like the interests below, a visitor sees her new public collections too.
-foreach ($_SESSION[preview_key('collections')] ?? [] as $preview_row) {
-    $mock_collections[] = $preview_row;
-    if ($current_user) {
-        $current_user['collection_count']++;
-    }
-    if ($preview_row['is_public']) {
-        $mock_users[$preview_row['user_id']]['collection_count']++;
-    }
-}
-
-// Collections deleted in the preview (mock_delete_collection()), as ON DELETE SET NULL leaves them: the row is gone,
-// its plants stay with collection_id NULL, and the counts drop by one. This runs before the plant moves below, so a
-// plant freed here can be picked for a new collection, and a plant moved into a collection deleted later stays free.
-$deleted_collections = $_SESSION[preview_key('deleted_collections')] ?? [];
-foreach ($mock_collections as $index => $collection) {
-    if (!isset($deleted_collections[$collection['id']])) {
-        continue;
-    }
-    unset($mock_collections[$index]);
-    if ($current_user) {
-        $current_user['collection_count']--;
-    }
-    if ($collection['is_public']) {
-        $mock_users[$collection['user_id']]['collection_count']--;
-    }
-}
-$mock_collections = array_values($mock_collections);   // renumber 0, 1, 2 … after unset()
-foreach ($mock_plants as $index => $plant) {
-    if ($plant['collection_id'] !== null && isset($deleted_collections[$plant['collection_id']])) {
-        $mock_plants[$index]['collection_id']   = null;
-        $mock_plants[$index]['collection_name'] = null;
-    }
-}
-
 // Plants added in the preview with Save plant (mock_add_plants()). Each joins its collection as COUNT() and
 // GROUP_CONCAT() would show it; a collection deleted since then leaves the plant in no collection (ON DELETE SET NULL).
 // Runs before the plant moves below, so a new plant in no collection can still be chosen for a collection.
@@ -1579,36 +1485,6 @@ foreach ($_SESSION[preview_key('plants')] ?? [] as $new_plant) {
     }
     if ($new_plant['is_public']) {
         $mock_users[$new_plant['user_id']]['plant_count']++;
-    }
-}
-
-// Plants put into a new collection: collection_id and the joined collection_name change, and the collection's
-// plant_count and cover_photos follow, as COUNT() and GROUP_CONCAT() would. Only a plant still in no collection
-// can move, so an old row in the session can never pull Monty out of Living room.
-$collection_index = array_flip(array_column($mock_collections, 'id'));
-foreach ($_SESSION[preview_key('collection_plants')] ?? [] as $plant_id => $new_collection_id) {
-    foreach ($mock_plants as $index => $plant) {
-        if ($plant['id'] !== $plant_id || $plant['collection_id'] !== null || !isset($collection_index[$new_collection_id])) {
-            continue;
-        }
-        $row = &$mock_collections[$collection_index[$new_collection_id]];
-        // The three mock collections have no public-only numbers yet: until now theirs were the same as the totals
-        $row['public_plant_count']  ??= $row['is_public'] ? $row['plant_count'] : 0;
-        $row['public_cover_photos'] ??= $row['is_public'] ? $row['cover_photos'] : [];
-        $mock_plants[$index]['collection_id']   = $new_collection_id;
-        $mock_plants[$index]['collection_name'] = $row['name'];
-        $row['plant_count']++;
-        if (count($row['cover_photos']) < 3) {
-            $row['cover_photos'][] = $plant['photo'];
-        }
-        // A private plant never reaches the Public Profile, even inside a public collection
-        if ($plant['is_public']) {
-            $row['public_plant_count']++;
-            if (count($row['public_cover_photos']) < 3) {
-                $row['public_cover_photos'][] = $plant['photo'];
-            }
-        }
-        unset($row);   // a reference stays linked after the loop; unset() breaks the link so later code cannot change the row by accident
     }
 }
 

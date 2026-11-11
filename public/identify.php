@@ -95,7 +95,7 @@ include __DIR__ . '/../includes/header.php';
       <?php if (!$photo): ?>
         <?php // No photo yet: the upload box (p14, element 2 before a photo). multipart/form-data carries the file. ?>
         <form class="form-card tool-upload" method="post" action="<?= e(url('identify.php')) ?>" enctype="multipart/form-data">
-          <?php // Stage B: a hidden CSRF token goes here, in every POST form ?>
+          <?= csrf_field() ?>
           <h2 class="visually-hidden">Your photo</h2>
           <label class="dropzone" for="tool-photo">
             <?php // app.js shows the chosen photo here (data-photo-preview); components.css then hides the words ?>

@@ -160,6 +160,61 @@ function public_members(): array
     return array_column($rows, null, 'id');
 }
 
+// ── Collections: saving (CORE-13) ────────────────────────────────────────────
+// Every statement carries "AND user_id = :user_id": that is the ownership check. A hand-made request with another
+// member's collection or plant id changes nothing, because no row matches.
+
+/**
+ * Move some of the member's plants into one of their collections. Only plants that are theirs and in no collection
+ * yet move. Returns how many moved. Placeholders are built one per id (:p0, :p1 …): a list cannot be one parameter.
+ */
+function move_plants_into_collection(int $user_id, int $collection_id, array $plant_ids): int
+{
+    if (!$plant_ids) {
+        return 0;
+    }
+    $params = ['collection_id' => $collection_id, 'user_id' => $user_id];
+    $marks  = [];
+    foreach (array_values($plant_ids) as $index => $plant_id) {
+        $marks[]              = ':p' . $index;
+        $params['p' . $index] = (int) $plant_id;
+    }
+    $stmt = db()->prepare(
+        'UPDATE plants SET collection_id = :collection_id
+         WHERE id IN (' . implode(', ', $marks) . ') AND user_id = :user_id AND collection_id IS NULL'
+    );
+    $stmt->execute($params);
+    return $stmt->rowCount();
+}
+
+/**
+ * Create a collection and move the chosen plants into it, in one transaction: both happen, or neither.
+ * Returns the new id. A name the member already uses throws PDOException 23000 (UNIQUE (user_id, name)).
+ */
+function create_collection(int $user_id, string $name, bool $is_public, array $plant_ids): int
+{
+    db()->beginTransaction();
+    try {
+        $stmt = db()->prepare('INSERT INTO collections (user_id, name, is_public) VALUES (:user_id, :name, :is_public)');
+        $stmt->execute(['user_id' => $user_id, 'name' => $name, 'is_public' => $is_public ? 1 : 0]);
+        $collection_id = (int) db()->lastInsertId();
+        move_plants_into_collection($user_id, $collection_id, $plant_ids);
+        db()->commit();
+        return $collection_id;
+    } catch (Throwable $error) {
+        db()->rollBack();
+        throw $error;
+    }
+}
+
+/** Delete one of the member's collections. Its plants stay, with no collection (plants.collection_id ON DELETE SET NULL). */
+function delete_collection(int $user_id, int $collection_id): bool
+{
+    $stmt = db()->prepare('DELETE FROM collections WHERE id = :id AND user_id = :user_id');
+    $stmt->execute(['id' => $collection_id, 'user_id' => $user_id]);
+    return $stmt->rowCount() === 1;
+}
+
 /** How many plants and collections the member has, private ones included: their own pages show these totals. */
 function garden_counts(int $user_id): array
 {

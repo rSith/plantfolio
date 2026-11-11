@@ -11,7 +11,7 @@
     <span class="toast-message"><?= e($toast['message']) ?></span>
     <?php if ($toast['key']): ?>
       <form method="post" action="<?= e($action) ?>">
-        <?php // Stage B: a hidden CSRF token goes here, in every POST form ?>
+        <?= csrf_field() ?>
         <input type="hidden" name="form" value="undo_reminder">
         <button class="toast-action">Undo</button>
       </form>

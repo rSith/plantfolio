@@ -310,7 +310,7 @@ include __DIR__ . '/../includes/header.php';
             <?php // No tick here (as on p18): the message above already has one, and the room keeps both buttons on one line ?>
             <button type="button" class="btn btn-secondary" disabled>Interest sent</button>
             <form method="post" action="<?= e($form_action) ?>">
-              <?php // Stage B: a hidden CSRF token goes here, in every POST form ?>
+              <?= csrf_field() ?>
               <input type="hidden" name="action" value="withdraw">
               <button type="submit" class="btn btn-ghost listing-withdraw">Withdraw interest</button>
             </form>
@@ -323,7 +323,7 @@ include __DIR__ . '/../includes/header.php';
             <p class="alert listing-withdrawn" role="status"><?= icon('info') ?> <span>Interest withdrawn. <?= e($owner_first) ?> no longer sees your request.</span></p>
           <?php endif; ?>
           <form method="post" action="<?= e($form_action) ?>">
-            <?php // Stage B: a hidden CSRF token goes here, in every POST form ?>
+            <?= csrf_field() ?>
             <input type="hidden" name="action" value="interest">
             <div class="field">
               <label class="field-label" for="interest-note">Add a short note <span class="field-optional">(optional)</span></label>
