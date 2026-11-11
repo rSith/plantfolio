@@ -6,7 +6,7 @@
 | `data-dictionary.md` | Every column: type, null, default, constraint, index | DES-08 | Week 1–2 |
 | `species.csv` | Care data for ≥ 30 species (light, water, humidity, pet safety, default reminder intervals) — must include every class the recognition model predicts | DES-13 | Week 1–2 |
 | `schema.sql` | Creates every table, key and index (InnoDB, utf8mb4); re-runs cleanly on an empty database | CORE-01 | Week 8 |
-| `seed.sql` | Demo data built from `includes/mock-data.php` (~10 users, 40 plants, due and overdue reminders, listings, interests, ratings) plus a reset script | CORE-02 | Week 8 |
+| `seed.sql` | Demo data built from `includes/mock-data.php` (5 users, 23 plants, due and overdue reminders, 14 listings, interests, ratings, AI results and care guides). Running it again empties every table and reloads it, so it is also the reset script | CORE-02 | Week 8 |
 
 The full design (ERD, flowcharts, draft SQL, key queries) is in
 `docs/PlantFolio — Database Design Document.pdf`. Where the PDF and this file disagree, **this file wins**: the
@@ -17,6 +17,12 @@ Load in phpMyAdmin (Import) or:
 mysql -u root plantfolio < database/schema.sql
 mysql -u root plantfolio < database/seed.sql
 ```
+
+**Demo data (CORE-02).** Every sample member (`nimali.grows`, `aroid.amaya`, `kandy.jungle`, `dinesh.greens`,
+`ruwan.roots`) logs in with the demo password `PlantFolio#2026`; only its hash is in `seed.sql`. Ids match the mock
+data (Monty is plant 42), and dates near today are written as `CURDATE() - INTERVAL n DAY`, so "due today" stays true
+on any day. Numbers the mock data only typed (23 ratings, 87 likes, 1,248 members) are now real counts of the seeded
+rows, so they are smaller. Nimali's four older swaps (listings 1–4) were added so her reviews have a listing to belong to.
 
 > **Design these early.** The database tasks DES-06/07/08/13 finish in weeks 1–2 even though the tables are only created
 > in week 8, because the frontend's mock data uses the same column names.
