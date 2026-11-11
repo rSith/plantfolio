@@ -68,7 +68,20 @@ if (isset($_GET['member'])) {
         $_SESSION['preview_' . $list . '_new'] = [];
     }
 }
-if (!empty($_SESSION['preview_visitor'])) {
+// Stage B bridge (CORE-07), until each page reads the database: a member who really signed up or logged in replaces
+// the preview. Nimali (user 1) keeps her mock garden, with her real row laid over the mock one. Any other real member
+// sees the brand-new-member view (the same as ?empty=1), because their own plants are not read from the database yet.
+$real_new_member = false;
+$session_user    = current_user();
+if ($session_user) {
+    if ($session_user['id'] === 1) {
+        $current_user = array_merge($current_user, $session_user);
+    } else {
+        $current_user = $session_user + ['plant_count' => 0, 'collection_count' => 0, 'swap_count' => 0,
+                                          'rating_avg' => 0, 'rating_count' => 0, 'new_interest_count' => 0];
+        $real_new_member = true;
+    }
+} elseif (!empty($_SESSION['preview_visitor'])) {
     $current_user = null;
 }
 
@@ -85,7 +98,7 @@ $preview_empty = isset($_GET['empty']);
  */
 function preview_key($list)
 {
-    return 'preview_' . $list . (!empty($GLOBALS['preview_empty']) ? '_new' : '');
+    return 'preview_' . $list . (!empty($GLOBALS['preview_empty']) || !empty($GLOBALS['real_new_member']) ? '_new' : '');
 }
 
 /** Mock-only: log out, i.e. switch the preview to visitor mode (logout.php). Returns null for $current_user. */
@@ -1474,7 +1487,19 @@ $mock_received_interests = [
 // The new-member preview ($preview_empty, set near the top from ?empty=1): every page agrees, because every link of
 // such a page carries empty=1. It empties only her own rows. The Landing page ignores it: its collage borrows Monty
 // as a public sample.
-if ($preview_empty && $current_user && current_page() !== 'index.php') {
+// A real new member (the bridge near the top) needs a public row and contact details like the sample members have,
+// so their Public Profile and the pages that join the owner can find them.
+if ($real_new_member) {
+    $mock_users[$current_user['id']] = [
+        'id' => $current_user['id'], 'username' => $current_user['username'], 'full_name' => $current_user['full_name'],
+        'avatar' => $current_user['avatar'], 'bio' => $current_user['bio'], 'location' => $current_user['location'],
+        'created_at' => $current_user['created_at'],
+        'plant_count' => 0, 'collection_count' => 0, 'swap_count' => 0, 'rating_avg' => 0, 'rating_count' => 0,
+    ];
+    $mock_user_contacts[$current_user['id']] = ['id' => $current_user['id'], 'email' => $current_user['email'], 'phone' => $current_user['phone']];
+}
+
+if (($preview_empty || $real_new_member) && $current_user && current_page() !== 'index.php') {
     $current_user['plant_count']        = 0;
     $current_user['collection_count']   = 0;
     $current_user['new_interest_count'] = 0;
