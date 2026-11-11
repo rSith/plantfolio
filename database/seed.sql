@@ -14,30 +14,29 @@ SET NAMES utf8mb4;
 -- Strict mode: a wrong value stops the import instead of being stored as a warning.
 SET SESSION sql_mode = 'STRICT_ALL_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION';
 
--- Empty every table first. TRUNCATE ignores row order only while foreign key checks are off.
-SET FOREIGN_KEY_CHECKS = 0;
-TRUNCATE TABLE care_guides;
-TRUNCATE TABLE listing_categories;
-TRUNCATE TABLE user_ratings;
-TRUNCATE TABLE listing_interests;
-TRUNCATE TABLE listing_photos;
-TRUNCATE TABLE exchange_listings;
-TRUNCATE TABLE disease_guides;
-TRUNCATE TABLE plant_likes;
-TRUNCATE TABLE care_reminders;
-TRUNCATE TABLE health_logs;
-TRUNCATE TABLE ml_predictions;
-TRUNCATE TABLE plant_photos;
-TRUNCATE TABLE plants;
-TRUNCATE TABLE plant_species;
-TRUNCATE TABLE collections;
-TRUNCATE TABLE remember_tokens;
-TRUNCATE TABLE users;
-TRUNCATE TABLE towns;
-SET FOREIGN_KEY_CHECKS = 1;
-
--- All inserts in one transaction: if any row fails, none is kept.
+-- Everything below runs in one transaction: if any statement fails, the database is left as it was.
 START TRANSACTION;
+
+-- Empty every table, children first, so no foreign key is ever broken. (DELETE, not TRUNCATE: phpMyAdmin switches
+-- foreign key checks back on before each statement, and TRUNCATE refuses a table that others point at.)
+DELETE FROM care_guides;
+DELETE FROM listing_categories;
+DELETE FROM user_ratings;
+DELETE FROM listing_interests;
+DELETE FROM listing_photos;
+DELETE FROM exchange_listings;
+DELETE FROM disease_guides;
+DELETE FROM plant_likes;
+DELETE FROM care_reminders;
+DELETE FROM health_logs;
+DELETE FROM ml_predictions;
+DELETE FROM plant_photos;
+DELETE FROM plants;
+DELETE FROM plant_species;
+DELETE FROM collections;
+DELETE FROM remember_tokens;
+DELETE FROM users;
+DELETE FROM towns;
 
 -- towns: 31 town centres (every district capital plus the listings' smaller towns), from $mock_towns
 INSERT INTO towns (id, name, latitude, longitude) VALUES
@@ -75,11 +74,11 @@ INSERT INTO towns (id, name, latitude, longitude) VALUES
 
 -- users: the five sample members. Every account's password is the demo password PlantFolio#2026 (only its hash is stored)
 INSERT INTO users (id, username, full_name, email, phone, password_hash, bio, town_id, km_from_town, avatar, created_at) VALUES
-    (1, 'nimali.grows', 'Nimali Perera', 'nimali.p@example.com', '+94 77 000 1234', '$2y$10$9fOqgUVLd4vIzJWJ9ltCY.QyXzh5C.g67YHh5KE9GYRhHZaYgkWUq', 'Balcony gardener growing aroids and far too many pothos. Always happy to swap cuttings.', 17, 3, NULL, '2025-03-14 09:00:00'),
-    (2, 'aroid.amaya', 'Amaya Madushani', 'amaya.m@example.com', '+94 76 000 2345', '$2y$10$9fOqgUVLd4vIzJWJ9ltCY.QyXzh5C.g67YHh5KE9GYRhHZaYgkWUq', 'Collecting aroids one cutting at a time in a small Colombo flat. Ask me about pilea babies.', 6, 0, NULL, '2024-11-02 19:30:00'),
-    (3, 'kandy.jungle', 'Kavindi Jayawardena', 'kavindi.j@example.com', '+94 71 000 3456', '$2y$10$9fOqgUVLd4vIzJWJ9ltCY.QyXzh5C.g67YHh5KE9GYRhHZaYgkWUq', 'Hill-country plant hoarder: aroids indoors, succulents on the shelf, tomato seedlings every season to give away.', 13, 0, NULL, '2024-08-21 07:15:00'),
-    (4, 'dinesh.greens', 'Dinesh Gunasekara', 'dinesh.g@example.com', NULL, '$2y$10$9fOqgUVLd4vIzJWJ9ltCY.QyXzh5C.g67YHh5KE9GYRhHZaYgkWUq', 'Coastal gardener testing which plants can take the sea breeze. Snake plants never let me down.', 23, 0, NULL, '2025-01-09 12:00:00'),
-    (5, 'ruwan.roots', 'Ruwan Rathnayake', 'ruwan.r@example.com', '+94 70 000 5678', '$2y$10$9fOqgUVLd4vIzJWJ9ltCY.QyXzh5C.g67YHh5KE9GYRhHZaYgkWUq', 'Weekend gardener in Kurunegala. My mother aloe keeps making pups, so there are always some to share.', 17, 0, NULL, '2025-05-27 18:45:00');
+    (1, 'nimali.grows', 'Nimali Perera', 'nimali.p@example.com', '+94 77 000 1234', '$2y$10$FIlv17gVIH19XBZkjeJYmer3AvLRWHyqyPR5/Eifw8Geaf9sMPePG', 'Balcony gardener growing aroids and far too many pothos. Always happy to swap cuttings.', 17, 3, NULL, '2025-03-14 09:00:00'),
+    (2, 'aroid.amaya', 'Amaya Madushani', 'amaya.m@example.com', '+94 76 000 2345', '$2y$10$FIlv17gVIH19XBZkjeJYmer3AvLRWHyqyPR5/Eifw8Geaf9sMPePG', 'Collecting aroids one cutting at a time in a small Colombo flat. Ask me about pilea babies.', 6, 0, NULL, '2024-11-02 19:30:00'),
+    (3, 'kandy.jungle', 'Kavindi Jayawardena', 'kavindi.j@example.com', '+94 71 000 3456', '$2y$10$FIlv17gVIH19XBZkjeJYmer3AvLRWHyqyPR5/Eifw8Geaf9sMPePG', 'Hill-country plant hoarder: aroids indoors, succulents on the shelf, tomato seedlings every season to give away.', 13, 0, NULL, '2024-08-21 07:15:00'),
+    (4, 'dinesh.greens', 'Dinesh Gunasekara', 'dinesh.g@example.com', NULL, '$2y$10$FIlv17gVIH19XBZkjeJYmer3AvLRWHyqyPR5/Eifw8Geaf9sMPePG', 'Coastal gardener testing which plants can take the sea breeze. Snake plants never let me down.', 23, 0, NULL, '2025-01-09 12:00:00'),
+    (5, 'ruwan.roots', 'Ruwan Rathnayake', 'ruwan.r@example.com', '+94 70 000 5678', '$2y$10$FIlv17gVIH19XBZkjeJYmer3AvLRWHyqyPR5/Eifw8Geaf9sMPePG', 'Weekend gardener in Kurunegala. My mother aloe keeps making pups, so there are always some to share.', 17, 0, NULL, '2025-05-27 18:45:00');
 
 -- plant_species: the 14 species of $mock_species (species.csv, DES-13, can replace them later)
 INSERT INTO plant_species (id, common_name, scientific_name, photo, light, water, humidity, pet_safe, water_interval_days, fertilise_interval_days, notes) VALUES
