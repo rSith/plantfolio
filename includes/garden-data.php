@@ -341,6 +341,132 @@ function update_plant(int $user_id, int $plant_id, array $plant, string $old_hea
     }
 }
 
+// ── Story, gallery, reminders done, delete (CORE-19, CORE-20, CORE-23) ───────
+
+/** Is this plant the member's own? Every write below starts with this check. */
+function owns_plant(int $user_id, int $plant_id): bool
+{
+    $stmt = db()->prepare('SELECT 1 FROM plants WHERE id = :id AND user_id = :user_id');
+    $stmt->execute(['id' => $plant_id, 'user_id' => $user_id]);
+    return (bool) $stmt->fetchColumn();
+}
+
+/**
+ * Set plants.health_status to the status of the plant's newest Story entry that has one (the rule in
+ * data-dictionary.md). Called after an entry is added or removed. A plant with no such entry keeps its status.
+ */
+function refresh_plant_health(int $plant_id): void
+{
+    $stmt = db()->prepare(
+        'UPDATE plants SET health_status = COALESCE(
+             (SELECT h.status FROM health_logs h WHERE h.plant_id = :a AND h.status IS NOT NULL ORDER BY h.logged_at DESC, h.id DESC LIMIT 1),
+             health_status)
+         WHERE id = :b'
+    );
+    $stmt->execute(['a' => $plant_id, 'b' => $plant_id]);
+}
+
+/**
+ * Add an entry to one of the member's plants' Story. $entry: type, care_task, status, note, photo, logged_at.
+ * Returns the new id, or null when the plant is not theirs.
+ */
+function add_story_entry(int $user_id, int $plant_id, array $entry): ?int
+{
+    if (!owns_plant($user_id, $plant_id)) {
+        return null;
+    }
+    db()->beginTransaction();
+    try {
+        $stmt = db()->prepare(
+            "INSERT INTO health_logs (plant_id, type, care_task, status, source, note, photo, logged_at)
+             VALUES (:plant_id, :type, :care_task, :status, 'manual', :note, :photo, :logged_at)"
+        );
+        $stmt->execute([
+            'plant_id' => $plant_id, 'type' => $entry['type'], 'care_task' => $entry['care_task'],
+            'status' => $entry['status'], 'note' => $entry['note'], 'photo' => $entry['photo'],
+            'logged_at' => $entry['logged_at'],
+        ]);
+        $id = (int) db()->lastInsertId();
+        if ($entry['status'] !== null) {
+            refresh_plant_health($plant_id);
+        }
+        db()->commit();
+        return $id;
+    } catch (Throwable $error) {
+        db()->rollBack();
+        throw $error;
+    }
+}
+
+/** Remove one Story entry of the member's plant (Undo of Mark done). Returns false when it is not theirs. */
+function delete_story_entry(int $user_id, int $log_id): bool
+{
+    $stmt = db()->prepare(
+        'DELETE h FROM health_logs h JOIN plants p ON p.id = h.plant_id WHERE h.id = :id AND p.user_id = :user_id'
+    );
+    $stmt->execute(['id' => $log_id, 'user_id' => $user_id]);
+    return $stmt->rowCount() === 1;
+}
+
+/** Add a photo to one of the member's plants' gallery. Returns false when the plant is not theirs. */
+function add_plant_photo(int $user_id, int $plant_id, string $path, string $created_at): bool
+{
+    if (!owns_plant($user_id, $plant_id)) {
+        return false;
+    }
+    $stmt = db()->prepare('INSERT INTO plant_photos (plant_id, path, created_at) VALUES (:plant_id, :path, :created_at)');
+    $stmt->execute(['plant_id' => $plant_id, 'path' => $path, 'created_at' => $created_at]);
+    return true;
+}
+
+/**
+ * A reminder of the member's plant was done on $done_day: move it on to $next_due, or delete it when $next_due is
+ * null (a one-off reminder). The JOIN on plants is the ownership check. Returns false when it is not theirs.
+ */
+function reminder_done(int $user_id, int $reminder_id, string $done_day, ?string $next_due): bool
+{
+    if ($next_due === null) {
+        $stmt = db()->prepare('DELETE r FROM care_reminders r JOIN plants p ON p.id = r.plant_id WHERE r.id = :id AND p.user_id = :user_id');
+        $stmt->execute(['id' => $reminder_id, 'user_id' => $user_id]);
+    } else {
+        $stmt = db()->prepare(
+            'UPDATE care_reminders r JOIN plants p ON p.id = r.plant_id
+             SET r.last_done = :done, r.next_due = :next
+             WHERE r.id = :id AND p.user_id = :user_id'
+        );
+        $stmt->execute(['done' => $done_day, 'next' => $next_due, 'id' => $reminder_id, 'user_id' => $user_id]);
+    }
+    return $stmt->rowCount() === 1;
+}
+
+/**
+ * Delete one of the member's plants (CORE-20). The foreign keys remove its reminders, Story, gallery rows and likes
+ * (CASCADE) and keep any listing or AI result that pointed at it (SET NULL). Its photo files are then deleted, each
+ * only if nothing else uses it. Returns the deleted plant's nickname, or null when it was not theirs.
+ */
+function delete_plant(int $user_id, int $plant_id): ?string
+{
+    $stmt = db()->prepare('SELECT nickname, photo FROM plants WHERE id = :id AND user_id = :user_id');
+    $stmt->execute(['id' => $plant_id, 'user_id' => $user_id]);
+    $plant = $stmt->fetch();
+    if (!$plant) {
+        return null;
+    }
+    // Every file the plant used, collected before its rows disappear
+    $stmt = db()->prepare(
+        'SELECT path FROM plant_photos WHERE plant_id = :a UNION SELECT photo FROM health_logs WHERE plant_id = :b AND photo IS NOT NULL'
+    );
+    $stmt->execute(['a' => $plant_id, 'b' => $plant_id]);
+    $files = array_unique(array_merge([$plant['photo']], $stmt->fetchAll(PDO::FETCH_COLUMN)));
+
+    $stmt = db()->prepare('DELETE FROM plants WHERE id = :id AND user_id = :user_id');
+    $stmt->execute(['id' => $plant_id, 'user_id' => $user_id]);
+    foreach ($files as $file) {
+        forget_photo($file);
+    }
+    return $plant['nickname'];
+}
+
 /**
  * Delete an uploaded photo file once nothing in the database uses it any more. Several plants added together share
  * one photo, and a plant's photo is also in its first Story entry, so a file can have more than one user.

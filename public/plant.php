@@ -9,6 +9,7 @@ require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';
 require_once __DIR__ . '/../includes/care-guide.php';
 require_once __DIR__ . '/../includes/reminder-form.php';   // Add a reminder popup: checks, saving, toast
+require_once __DIR__ . '/../includes/upload.php';          // photos for the Story and the gallery (CORE-17)
 
 // ── Which plant ─────────────────────────────────────────
 // Both lists come from the database (includes/garden-data.php): the member's own plants, private ones included, and
@@ -53,7 +54,89 @@ if (!$plant || (!$plant['is_public'] && !$is_owner)) {
 $reminder_values = reminder_defaults($plant['id']);
 $reminder_errors = [];
 $page_url        = url('plant.php?id=' . $plant['id']);
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();   // every form on this page carries the token
+}
 if ($is_owner && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (post_text('form') === 'story') {
+        // ── Add to story (CORE-19) ──
+        $kind  = post_text('kind');
+        $note  = trim(post_text('note'));
+        $day   = post_text('date');
+        $date  = DateTime::createFromFormat('!Y-m-d', $day);
+        $care  = ['water', 'fertilise', 'prune', 'repot'];
+        if (!in_array($kind, array_merge($care, ['note', 'milestone']), true)) {
+            $kind = 'note';
+        }
+        if (!$date || $date->format('Y-m-d') !== $day || $day > date('Y-m-d')) {
+            $day = date('Y-m-d');   // no future entries: a Story is what has happened
+        }
+        $status = post_text('status');
+        $status = in_array($status, ['thriving', 'stable', 'needs_attention', 'sick'], true) && !in_array($kind, $care, true) ? $status : null;
+
+        $problem = null;
+        if (in_array($kind, ['note', 'milestone'], true) && $note === '') {
+            $problem = 'Write what’s new: a note or milestone needs a few words.';
+        } elseif (mb_strlen($note) > 500) {
+            $problem = 'Keep it to 500 characters or fewer.';
+        }
+        $photo = null;
+        if ($problem === null) {
+            $upload = save_upload('photo', 'stories');
+            $problem = $upload['error'] ?? null;
+            $photo   = $upload['path'] ?? null;
+        }
+
+        if ($problem !== null) {
+            $_SESSION['reminder_toast'] = ['message' => $problem, 'key' => null, 'icon' => 'info'];
+        } else {
+            // Today's entries get the time now; an earlier day gets midday, so it sorts inside that day
+            $logged_at = $day === date('Y-m-d') ? date('Y-m-d H:i:s') : $day . ' 12:00:00';
+            add_story_entry($current_user['id'], $plant['id'], [
+                'type'      => in_array($kind, $care, true) ? 'care' : ($kind === 'note' && $photo !== null ? 'photo' : $kind),
+                'care_task' => in_array($kind, $care, true) ? $kind : null,
+                'status'    => $status,
+                'note'      => $note === '' ? null : $note,
+                'photo'     => $photo,
+                'logged_at' => $logged_at,
+            ]);
+            $message = 'Added to ' . $plant['nickname'] . '’s story.';
+            // Watered or Fertilised: that reminder starts again from the day it was done, as Mark done does
+            foreach ($mock_plant_reminders as $row) {
+                if ($row['plant_id'] === $plant['id'] && $row['task'] === $kind) {
+                    $row['repeat_days'] = $row['repeat_days'] ? explode(',', $row['repeat_days']) : [];
+                    $next = $row['repeat_type'] === 'once' ? null : next_due_after($row, $day);
+                    reminder_done($current_user['id'], $row['id'], $day, $next);
+                    $message .= $next ? ' Next: ' . task_label($kind) . ' on ' . format_day($next) . '.' : '';
+                }
+            }
+            $_SESSION['reminder_toast'] = ['message' => $message, 'key' => null, 'icon' => 'check'];
+        }
+        header('Location: ' . $page_url . '#story-title');
+        exit;
+    }
+
+    if (post_text('form') === 'photo') {
+        // ── Add a photo to the gallery (CORE-17) ──
+        $upload = save_upload('photo', 'plants');
+        $day    = post_text('date');
+        $date   = DateTime::createFromFormat('!Y-m-d', $day);
+        if (!$date || $date->format('Y-m-d') !== $day || $day > date('Y-m-d')) {
+            $day = date('Y-m-d');
+        }
+        if (isset($upload['error']) || $upload['path'] === null) {
+            $message = $upload['error'] ?? 'Choose a photo first.';
+            $icon    = 'info';
+        } else {
+            add_plant_photo($current_user['id'], $plant['id'], $upload['path'], $day === date('Y-m-d') ? date('Y-m-d H:i:s') : $day . ' 12:00:00');
+            $message = 'Photo added to ' . $plant['nickname'] . '’s gallery.';
+            $icon    = 'check';
+        }
+        $_SESSION['reminder_toast'] = ['message' => $message, 'key' => null, 'icon' => $icon];
+        header('Location: ' . $page_url);
+        exit;
+    }
+
     if (post_text('form') === 'reminder') {
         [$reminder_values, $reminder_errors] = reminder_form_save([$plant['id'] => $plant]);
         if (!$reminder_errors) {
@@ -321,6 +404,8 @@ include __DIR__ . '/../includes/header.php';
     <dialog class="modal modal-wide" id="add-story" aria-labelledby="add-story-title"<?= get_text('story') === '1' ? ' data-open-on-load' : '' ?>
             data-plant-name="<?= e($plant['nickname']) ?>">
       <form class="modal-form" id="story-form" method="post" action="<?= e($page_url) ?>" enctype="multipart/form-data" novalidate>
+        <?= csrf_field() ?>
+        <input type="hidden" name="form" value="story">
         <div class="modal-head">
           <h2 class="modal-title" id="add-story-title">Add to <?= e($plant['nickname']) ?>’s story</h2>
           <button class="icon-btn" formmethod="dialog" formnovalidate aria-label="Close"><?= icon('x') ?></button>
@@ -389,6 +474,8 @@ include __DIR__ . '/../includes/header.php';
     <dialog class="modal" id="add-photo" aria-labelledby="add-photo-title"<?= get_text('photo') === '1' ? ' data-open-on-load' : '' ?>
             data-plant-name="<?= e($plant['nickname']) ?>">
       <form class="modal-form" id="photo-form" method="post" action="<?= e($page_url) ?>" enctype="multipart/form-data" novalidate>
+        <?= csrf_field() ?>
+        <input type="hidden" name="form" value="photo">
         <div class="modal-head">
           <h2 class="modal-title" id="add-photo-title">Add a photo of <?= e($plant['nickname']) ?></h2>
           <button class="icon-btn" formmethod="dialog" formnovalidate aria-label="Close"><?= icon('x') ?></button>
@@ -420,23 +507,6 @@ include __DIR__ . '/../includes/header.php';
         </div>
       </form>
     </dialog>
-
-    <?php // What plant.js copies for a new entry: a care line, or a card (note, milestone). Filled with textContent. ?>
-    <template id="story-care-template">
-      <li class="story-entry story-entry-care">
-        <p class="story-care"><span class="story-care-task"></span> <span class="story-care-date"></span> <span class="story-care-note"></span></p>
-      </li>
-    </template>
-    <template id="story-card-template">
-      <li class="story-entry">
-        <p class="story-date"></p>
-        <div class="story-card">
-          <span class="story-milestone-icon" hidden><?= icon('sprout') ?></span>
-          <div class="story-body"><p class="story-note"></p></div>
-        </div>
-      </li>
-    </template>
-    <p class="visually-hidden" role="status" data-story-status></p>
 
     <?php partial('reminder-dialog', [
         'action' => $page_url,

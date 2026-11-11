@@ -565,17 +565,6 @@ function mock_undo_reminder($key, $previous)
     }
 }
 
-/**
- * Mock-only: Delete on a plant in My Garden (CORE-20), after the confirmation that names the plant. Remembers the id
- * in the session; the end of this file then leaves the plant out everywhere.
- * Stage B: DELETE FROM plants WHERE id = ? AND user_id = ?, which also removes its reminders, health logs, photos and
- * likes (ON DELETE CASCADE), and deletes its photo files from public/uploads/.
- */
-function mock_delete_plant($plant_id)
-{
-    $_SESSION[preview_key('deleted_plants')][$plant_id] = true;
-}
-
 // ── Landing page (P01, CORE-27) ─────────────────────────
 
 // Site-wide counts for the Landing page. The wireframe says they are read live, never typed into the page.
@@ -1433,40 +1422,6 @@ if ($preview_empty && $current_user && current_page() !== 'index.php') {
 
     // The interests she sent are hers too. Interests she sends after ?empty come from the session, below.
     $mock_listing_interests = [];
-}
-
-// Plants deleted in the preview (mock_delete_plant()): gone from every list, as DELETE FROM plants with its
-// ON DELETE CASCADE foreign keys leaves things: no card, no reminders in Today's care, not in Explore, and every count
-// one lower. Runs after the plants were added and moved above, so it also removes a plant added in the preview.
-$deleted_plants = $_SESSION[preview_key('deleted_plants')] ?? [];
-if ($deleted_plants) {
-    $collection_index = array_flip(array_column($mock_collections, 'id'));
-    foreach ($mock_plants as $index => $plant) {
-        if (!isset($deleted_plants[$plant['id']])) {
-            continue;
-        }
-        if ($plant['collection_id'] !== null && isset($collection_index[$plant['collection_id']])) {
-            $row = &$mock_collections[$collection_index[$plant['collection_id']]];
-            $row['public_plant_count'] ??= $row['is_public'] ? $row['plant_count'] : 0;
-            $row['plant_count'] = max(0, $row['plant_count'] - 1);
-            if ($plant['is_public']) {
-                $row['public_plant_count'] = max(0, $row['public_plant_count'] - 1);
-            }
-            unset($row);
-        }
-        if ($current_user) {
-            $current_user['plant_count'] = max(0, $current_user['plant_count'] - 1);
-        }
-        if ($plant['is_public']) {
-            $mock_users[$plant['user_id']]['plant_count'] = max(0, $mock_users[$plant['user_id']]['plant_count'] - 1);
-        }
-        unset($mock_plants[$index]);
-    }
-    $mock_plants = array_values($mock_plants);
-    // Its reminders go with it (care_reminders.plant_id is ON DELETE CASCADE)
-    $kept = fn ($row) => !isset($deleted_plants[$row['plant_id']]);
-    $mock_reminders       = array_values(array_filter($mock_reminders, $kept));
-    $mock_plant_reminders = array_values(array_filter($mock_plant_reminders, $kept));
 }
 
 // Nimali's interests as the preview changed them (mock_send_interest(), mock_withdraw_interest()): a row kept in the

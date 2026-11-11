@@ -5,7 +5,7 @@
 //   $action  — the page Mark done is sent to (default the Dashboard); it moves the date on and leaves a toast
 //              with Undo (reminder_mark_done(), includes/reminder-form.php)
 //   $compact — true on the plant's own page: no photo or plant name, the task is the row's title (2026-11-11)
-// data-reminder, data-task, data-interval and data-due let plant.js move the date when the Add to story popup
+// data-reminder, data-task, data-interval and data-due mark the row (plant.js no longer moves dates itself: the server does). The Add to story popup
 // records the same care.
 
 $due     = care_due($reminder['next_due']);

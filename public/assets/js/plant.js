@@ -1,18 +1,8 @@
-// The Plant Profile's own script (P05): the Add a photo and Add to story popups. CORE-17 and CORE-19, UI half.
-// Loaded through $page_js by plant.php. (Mark done in the Reminders card is a server form, like the Dashboard's.)
-// Stage F changes the page only: nothing is saved, so a reload shows the mock data again.
-// Stage B sends each change to the server with fetch() first and updates the page when the server says OK.
-// Everything a member typed is put on the page with textContent, never as HTML.
-
-const story = document.querySelector('[data-story]');
-const storyEmpty = document.querySelector('[data-story-empty]');
-const storyStatus = document.querySelector('[data-story-status]');
-
-const doneWords = { water: 'Watered', fertilise: 'Fertilised', prune: 'Pruned', repot: 'Repotted' };
-
-const shortDate = (date) => date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-const longDate = (date) => date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-const fromInput = (value) => new Date(`${value}T12:00:00`);   // midday: no time-zone surprise at midnight
+// The Plant Profile's own script (P05): the Add to story and Add a photo popups (CORE-19, CORE-17).
+// Loaded through $page_js by plant.php. The popups are normal forms: the server checks, saves and shows the page
+// again (plant.php, form=story and form=photo). This script only helps before sending: it explains a missing note,
+// checks a chosen photo (type, 5 MB) and shows it. Without JavaScript the forms still work.
+// (Mark done in the Reminders card is a server form too, like the Dashboard's.)
 
 const isoDay = (date) => {
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -20,69 +10,11 @@ const isoDay = (date) => {
   return `${date.getFullYear()}-${month}-${day}`;
 };
 
-const addDays = (date, days) => {
-  const result = new Date(date);
-  result.setDate(result.getDate() + days);
-  return result;
-};
-
-// Whole days from today to a date: negative when it lies in the past
-const daysFromToday = (date) => Math.round((fromInput(isoDay(date)) - fromInput(isoDay(new Date()))) / 86400000);
-
-// The same words as care_due() in helpers.php: "Overdue 2 days", "Due today", "Tomorrow", "In 7 days"
-const dueLabel = (days) => {
-  if (days < 0) {
-    return { text: `Overdue ${-days} ${days === -1 ? 'day' : 'days'}`, state: 'overdue' };
-  }
-  if (days === 0) {
-    return { text: 'Due today', state: 'due' };
-  }
-  return { text: days === 1 ? 'Tomorrow' : `In ${days} days`, state: 'upcoming' };
-};
-
-// A new entry goes before the first entry of the same day or older, so the Story stays newest first
-function placeEntry(entry, day) {
-  const later = [...story.children].find((other) => other.dataset.date <= day);
-  story.insertBefore(entry, later || null);
-  storyEmpty.hidden = true;
-}
-
-// A care line: "Watered · 11 Nov", in the task's colour, with an optional note
-function addCareEntry(task, date, note) {
-  const entry = document.getElementById('story-care-template').content.firstElementChild.cloneNode(true);
-  const label = entry.querySelector('.story-care-task');
-  const icon = document.querySelector(`.story-kind[for="story-kind-${task}"] .icon`);
-  label.classList.add('task', `task-${task}`);
-  label.append(icon ? icon.cloneNode(true) : '', ` ${doneWords[task]}`);
-  entry.querySelector('.story-care-date').textContent = `· ${shortDate(date)}`;
-  entry.querySelector('.story-care-note').textContent = note ? `· ${note}` : '';
-  entry.dataset.date = isoDay(date);
-  placeEntry(entry, entry.dataset.date);
-}
-
-// The task's reminder starts again from the day it was done: next = that day + its interval
-function moveReminder(task, date) {
-  const row = document.querySelector(`[data-reminder][data-task="${task}"]`);
-  if (!row || !row.dataset.interval) {
-    return null;
-  }
-  const next = addDays(date, Number(row.dataset.interval));
-  const label = dueLabel(daysFromToday(next));
-  const due = row.querySelector('[data-due]');
-  due.textContent = label.text;
-  due.className = `badge badge-${label.state === 'upcoming' ? 'neutral' : label.state}`;   // as partials/care-row.php
-  return next;
-}
-
-// Mark done in the Reminders card is a normal form (partials/care-row.php): the server moves the date on, adds the
-// Story's care line and shows the toast with Undo, the same as the Dashboard's Today's care.
-
 // ── Add to story popup ──────────────────────────────────────────────────────
 
-const storyDialog = document.getElementById('add-story');
 const storyForm = document.getElementById('story-form');
 
-if (storyDialog && storyForm) {
+if (storyForm) {
   const fields = storyForm.elements;
   const note = fields.note;
   const noteError = storyForm.querySelector('[data-note-error]');
@@ -91,7 +23,6 @@ if (storyDialog && storyForm) {
   const photoPreview = storyForm.querySelector('[data-photo-preview]');
   const photoHint = storyForm.querySelector('[data-photo-hint]');
   const photoButton = storyForm.querySelector('[data-photo-button]');
-  const plantName = storyDialog.dataset.plantName;
 
   // A note or milestone needs words; a care chip does not
   const needsNote = () => ['note', 'milestone'].includes(fields.kind.value);
@@ -117,41 +48,10 @@ if (storyDialog && storyForm) {
     showNoteRule();
   }
 
-  // A note or milestone card, with its status badge and photo when given
-  function addCardEntry(kind, date, text, status, photoSrc) {
-    const entry = document.getElementById('story-card-template').content.firstElementChild.cloneNode(true);
-    const card = entry.querySelector('.story-card');
-    const body = entry.querySelector('.story-body');
-    entry.querySelector('.story-date').textContent = `${longDate(date)} · ${kind === 'milestone' ? 'Milestone' : 'Update'}`;
-    entry.querySelector('.story-note').textContent = text;
-    if (kind === 'milestone') {
-      entry.classList.add('story-entry-milestone');
-      card.classList.add('story-milestone');
-      card.querySelector('.story-milestone-icon').hidden = false;
-    }
-    if (status) {
-      const badge = document.createElement('span');
-      badge.className = `badge badge-${status.replace('_', '-')}`;
-      badge.textContent = fields.status.selectedOptions[0].textContent;
-      body.prepend(badge);
-    }
-    if (photoSrc && kind !== 'milestone') {
-      const image = document.createElement('img');
-      image.className = 'story-photo';
-      image.src = photoSrc;
-      image.alt = `Photo from ${longDate(date)}`;
-      image.width = 160;
-      image.height = 160;
-      body.append(image);
-    }
-    entry.dataset.date = isoDay(date);
-    placeEntry(entry, entry.dataset.date);
-  }
-
   storyForm.querySelectorAll('.story-kind-input').forEach((input) => input.addEventListener('change', showNoteRule));
   showNoteRule();
 
-  // Photo: check the type and size before showing a preview (the server checks again in stage B)
+  // Photo: check the type and size before showing a preview (the server checks again)
   photo.addEventListener('change', () => {
     const file = photo.files[0];
     if (!file) {
@@ -178,76 +78,28 @@ if (storyDialog && storyForm) {
       resetForm();
       return;
     }
-    // Stage F: no server yet. Stage B: fetch(storyForm.action, { method: 'POST', body: new FormData(storyForm) }) first.
-    event.preventDefault();
-
-    const kind = fields.kind.value;
-    const text = note.value.trim();
-    if (needsNote() && text === '') {
+    // A note or milestone needs words: say so here, before the page is sent. Otherwise the form goes to the server,
+    // which checks everything again, saves the entry and shows the page with it.
+    if (needsNote() && note.value.trim() === '') {
+      event.preventDefault();
       noteError.hidden = false;
       note.setAttribute('aria-invalid', 'true');
       note.focus();
-      return;
     }
-    const date = fromInput(fields.date.value || isoDay(new Date()));
-    let message = `Added to ${plantName}’s story.`;
-
-    if (doneWords[kind]) {
-      addCareEntry(kind, date, text);
-      // Watered or Fertilised: the matching reminder starts again from this date
-      const next = moveReminder(kind, date);
-      if (next) {
-        message += ` Next ${kind === 'water' ? 'watering' : 'feeding'} on ${shortDate(next)}.`;
-      }
-    } else {
-      addCardEntry(kind, date, text, fields.status.value, photoPreview.hidden ? '' : photoPreview.src);
-    }
-
-    storyStatus.textContent = message;
-    showToast(message);
-    resetForm();
-    storyDialog.close();
   });
 }
 
-// A short message at the bottom of the screen, like the server's toast, closed with ×
-function showToast(text) {
-  document.querySelectorAll('.toast-region[data-js-toast]').forEach((old) => old.remove());
-  const region = document.createElement('div');
-  region.className = 'toast-region';
-  region.dataset.jsToast = '';
-  const toast = document.createElement('div');
-  toast.className = 'toast';
-  const message = document.createElement('span');
-  message.className = 'toast-message';
-  message.textContent = text;
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'toast-close';
-  close.setAttribute('aria-label', 'Close message');
-  close.textContent = '×';
-  close.addEventListener('click', () => region.remove());
-  toast.append(message, close);
-  region.append(toast);
-  document.querySelector('main').append(region);
-}
-
 // ── Add a photo popup ───────────────────────────────────────────────────────
-// Choose or drag a photo, check it, show it in the drop area, then add it: it becomes the first thumbnail and
-// the large photo. The strip scrolls back to the start so the new photo is in view.
+// Choose or drag a photo, check it and show it in the drop area; Add photo then sends it to the server.
 
-const photoDialog = document.getElementById('add-photo');
 const photoForm = document.getElementById('photo-form');
 
-if (photoDialog && photoForm) {
+if (photoForm) {
   const input = photoForm.elements.photo;
   const drop = photoForm.querySelector('[data-photo-drop]');
   const preview = photoForm.querySelector('[data-photo-preview]');
   const empty = photoForm.querySelector('[data-photo-empty]');
   const hint = photoForm.querySelector('[data-photo-hint]');
-  const strip = document.querySelector('[data-thumb-strip]');
-  const gallery = document.querySelector('[data-gallery]');
-  const plantName = photoDialog.dataset.plantName;
   const hintText = hint.textContent;
 
   function showHint(text, isError) {
@@ -264,7 +116,7 @@ if (photoDialog && photoForm) {
     showHint(hintText, false);
   }
 
-  // The same checks the server makes in stage B (finfo, 5 MB): photoProblem() in app.js
+  // The same checks the server makes (finfo, 5 MB): photoProblem() in app.js
   function usePhoto(file) {
     if (!file) {
       clearPhoto();
@@ -305,35 +157,12 @@ if (photoDialog && photoForm) {
       clearPhoto();
       return;
     }
-    // Stage F: no server yet. Stage B: fetch(photoForm.action, { method: 'POST', body: new FormData(photoForm) }) first.
-    event.preventDefault();
+    // No photo chosen (or a refused one): say so here. Otherwise the form goes to the server, which checks the
+    // photo again, saves it and shows the page with it.
     if (preview.hidden) {
+      event.preventDefault();
       showHint('Choose a photo first.', true);
       input.focus();
-      return;
     }
-
-    const date = fromInput(photoForm.elements.date.value || isoDay(new Date()));
-    const thumb = document.createElement('button');
-    thumb.type = 'button';
-    thumb.className = 'plant-thumb';
-    thumb.dataset.photoSrc = preview.src;
-    thumb.dataset.photoAlt = `Photo of ${plantName}, ${longDate(date)}`;
-    const image = document.createElement('img');
-    image.src = preview.src;
-    image.alt = `Show photo from ${longDate(date)}`;
-    image.width = 80;
-    image.height = 80;
-    thumb.append(image);
-    strip.prepend(thumb);
-
-    // Show it at once: the gallery's own click handler (app.js) puts it in the large frame and marks it
-    thumb.click();
-    strip.scrollTo({ left: 0, behavior: 'smooth' });
-
-    showToast(`Photo added to ${plantName}’s gallery.`);
-    clearPhoto();   // the photo's object URL stays valid for the new thumbnail; only the form is cleared
-    photoDialog.close();
-    gallery.querySelector('[data-gallery-main]').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
 }

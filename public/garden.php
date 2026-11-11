@@ -144,15 +144,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_text('form') === 'delete_colle
 
 // ── Delete a plant (CORE-20) ────────────────────────────
 // From a card's ⋯ menu or a row in a stack popup, after the confirmation that names the plant.
-// Stage B: CSRF check, then DELETE FROM plants WHERE id = ? AND user_id = ? (the user_id is the ownership check).
+// delete_plant() (garden-data.php): DELETE FROM plants WHERE id = ? AND user_id = ? (the ownership check); its
+// reminders, Story and gallery rows go with it, and its photo files once nothing else uses them.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_text('form') === 'delete_plant') {
     $delete_id = post_text('plant');
-    foreach ($mock_plants as $plant) {
-        // Only one of the member's own plants: another member's id, or text, changes nothing
-        if (ctype_digit($delete_id) && $plant['id'] === (int) $delete_id && $plant['user_id'] === $current_user['id']) {
-            mock_delete_plant($plant['id']);
-            $_SESSION['collection_toast'] = 'Plant deleted: ' . $plant['nickname'];
-        }
+    // Another member's id, or text, changes nothing
+    $deleted = ctype_digit($delete_id) ? delete_plant($current_user['id'], (int) $delete_id) : null;
+    if ($deleted !== null) {
+        $_SESSION['collection_toast'] = 'Plant deleted: ' . $deleted;
     }
     // Back to the tab the member was on (the form was sent to that address); a collection id that no longer
     // exists simply shows All plants
