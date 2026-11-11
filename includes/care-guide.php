@@ -1,7 +1,8 @@
 <?php
-// AI care guide: the five sections, and which species a plant's guide is for (new feature, 2026-11-11, UI half).
-// Stage F uses only these plain functions. Stage B adds reading and saving the care_guides cache here, and the
-// call to the local LLM goes in includes/llm-client.php.
+// AI care guide: the five sections, which species a plant's guide is for, and the care_guides cache (one saved guide
+// per species, so the local LLM writes each guide once). The call to the LLM itself is in includes/llm-client.php.
+
+require_once __DIR__ . '/db.php';
 
 /**
  * The five sections in the order the card shows them: key in guide_json → label and Lucide icon.
@@ -40,4 +41,39 @@ function care_guide_species($plant)
 function normalise_species($name)
 {
     return mb_strtolower(preg_replace('/\s+/u', ' ', trim($name)));
+}
+
+/**
+ * The saved guide for a species name, as section key => text, or null when there is none yet. A saved row missing
+ * any of the five sections counts as no guide, so the card never shows half a guide.
+ */
+function care_guide_get($species)
+{
+    $stmt = db()->prepare('SELECT guide_json FROM care_guides WHERE species = :species');
+    $stmt->execute(['species' => normalise_species($species)]);
+    $json = $stmt->fetchColumn();
+    if ($json === false) {
+        return null;
+    }
+    return care_guide_clean(json_decode($json, true));
+}
+
+/**
+ * Keep exactly the five sections, each a non-empty piece of text, or return null when any is missing. Used for the
+ * saved rows and for the LLM's answer before it is saved (an AI answer is checked like any other input).
+ */
+function care_guide_clean($guide)
+{
+    if (!is_array($guide)) {
+        return null;
+    }
+    $clean = [];
+    foreach (array_keys(care_guide_sections()) as $key) {
+        $text = $guide[$key] ?? null;
+        if (!is_string($text) || trim($text) === '') {
+            return null;
+        }
+        $clean[$key] = trim($text);
+    }
+    return $clean;
 }

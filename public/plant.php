@@ -1,6 +1,6 @@
 <?php
 // Plant Profile (P05, wireframe p12): one page per plant that tells its story — photos, identity, care needs,
-// reminders and a dated health timeline (CORE-18, UI half). Simplified on 2026-11-11: each fact is shown once,
+// reminders and a dated health timeline (CORE-18, read from the database). Simplified on 2026-11-11: each fact is shown once,
 // so the care tiles and the Reminders and Photos tabs were removed. plant.php?id=42 shows Monty.
 // Logged in · public read: anyone may open a public plant and sees it read-only, with an owner card and a like
 // button (CORE-21, UI half); a private plant is "not found" to everyone but its owner.
@@ -11,9 +11,8 @@ require_once __DIR__ . '/../includes/care-guide.php';
 require_once __DIR__ . '/../includes/reminder-form.php';   // Add a reminder popup: checks, saving, toast
 
 // ── Which plant ─────────────────────────────────────────
-// Stage B: SELECT plants.*, plant_species.*, collections.name … WHERE plants.id = ? (one prepared query).
-
-// The mock rows are split in two (Nimali's plants and other members'); the plants table holds them all.
+// Both lists come from the database (includes/garden-data.php): the member's own plants, private ones included, and
+// other members' public plants only. So a private plant is simply not found for anyone but its owner.
 $plant_id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 $plant    = null;
 foreach (array_merge($mock_plants, $mock_community_plants) as $row) {
@@ -79,9 +78,14 @@ if ($is_owner && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $toast = $is_owner ? reminder_toast_take() : null;
+// "Saved Spike" after the Edit page (plant-form.php): a plain message, no Undo
+if (!$toast && $is_owner && isset($_SESSION['plant_toast'])) {
+    $toast = ['message' => $_SESSION['plant_toast'], 'key' => null, 'icon' => 'check'];
+}
+unset($_SESSION['plant_toast']);
 
 // ── Everything shown about it ───────────────────────────
-// Each list is one table filtered by plant_id: WHERE plant_id = ? in stage B.
+// Each list is one table filtered by plant_id (includes/garden-data.php).
 
 $reminders = array_values(array_filter($mock_plant_reminders, fn ($r) => $r['plant_id'] === $plant['id']));
 usort($reminders, fn ($a, $b) => $a['next_due'] <=> $b['next_due']);   // soonest first
@@ -89,9 +93,8 @@ usort($reminders, fn ($a, $b) => $a['next_due'] <=> $b['next_due']);   // soones
 $reminders = array_map(fn ($r) => $r + ['nickname' => $plant['nickname'], 'photo' => $plant['photo'], 'common_name' => $plant['common_name']], $reminders);
 $due_count = count(array_filter($reminders, fn ($r) => $r['next_due'] <= date('Y-m-d')));   // due today or overdue
 
-$story  = array_values(array_filter($mock_health_logs, fn ($log) => $log['plant_id'] === $plant['id']));
-usort($story, fn ($a, $b) => $b['logged_at'] <=> $a['logged_at']);   // newest first (stage B: ORDER BY logged_at DESC)
-$photos = array_values(array_filter($mock_plant_photos, fn ($photo) => $photo['plant_id'] === $plant['id']));
+$story  = plant_story($plant['id']);    // newest first
+$photos = plant_photos($plant['id']);
 if (!$photos) {
     // No gallery rows yet: the profile photo is the only one
     $photos = [['id' => 0, 'plant_id' => $plant['id'], 'path' => $plant['photo'], 'created_at' => $plant['acquired_on']]];
@@ -107,11 +110,10 @@ $owner_url = url('user.php?u=' . urlencode($owner['username']));
 // No tabs any more (Ranshitha's sketch, 2026-11-11): the care guide sits under the name, so the Story is the only
 // long section left and needs no tab. An old link with ?tab=care or ?tab=photos simply shows the page.
 
-// AI care guide (under the name): one saved guide per species. Stage B: care_guide_get() reads the care_guides row;
-// when there is none, the card shows Generating and care-guide.js asks api/care-guide.php for it.
+// AI care guide (under the name): one saved guide per species. care_guide_get() reads the care_guides row; when there
+// is none, the card shows Generating and care-guide.js asks api/care-guide.php for it.
 $guide_species = care_guide_species($plant);
-$guide_row     = $guide_species === null ? null : ($mock_care_guides[normalise_species($guide_species)] ?? null);
-$guide         = $guide_row ? json_decode($guide_row['guide_json'], true) : null;
+$guide         = $guide_species === null ? null : care_guide_get($guide_species);
 if ($guide_species === null) {
     $guide_state = 'no-species';
 } else {

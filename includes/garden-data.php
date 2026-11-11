@@ -160,6 +160,34 @@ function public_members(): array
     return array_column($rows, null, 'id');
 }
 
+// ── One plant's page (CORE-18) ───────────────────────────────────────────────
+
+/**
+ * A plant's Story, newest first, in the shape of $mock_health_logs: every health_logs column, plus the AI result an
+ * entry came from (prediction_type, predicted_label, confidence; NULL for a manual entry).
+ */
+function plant_story(int $plant_id): array
+{
+    $stmt = db()->prepare(
+        'SELECT h.id, h.plant_id, h.prediction_id, h.type, h.care_task, h.status, h.source, h.note, h.photo, h.logged_at,
+                m.type AS prediction_type, m.predicted_label, m.confidence
+         FROM health_logs h
+         LEFT JOIN ml_predictions m ON m.id = h.prediction_id
+         WHERE h.plant_id = :plant_id
+         ORDER BY h.logged_at DESC, h.id DESC'
+    );
+    $stmt->execute(['plant_id' => $plant_id]);
+    return $stmt->fetchAll();
+}
+
+/** A plant's extra gallery photos, newest first, in the shape of $mock_plant_photos. */
+function plant_photos(int $plant_id): array
+{
+    $stmt = db()->prepare('SELECT id, plant_id, path, created_at FROM plant_photos WHERE plant_id = :plant_id ORDER BY created_at DESC, id DESC');
+    $stmt->execute(['plant_id' => $plant_id]);
+    return $stmt->fetchAll();
+}
+
 // ── Collections: saving (CORE-13) ────────────────────────────────────────────
 // Every statement carries "AND user_id = :user_id": that is the ownership check. A hand-made request with another
 // member's collection or plant id changes nothing, because no row matches.

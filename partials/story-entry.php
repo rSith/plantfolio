@@ -19,7 +19,7 @@ $kinds     = ['note' => 'Update', 'photo' => 'Photo', 'health_check' => 'Health 
       <?php // .task-<name> gives the task its colour, the same as in the Reminders card ?>
       <span class="story-care-task task task-<?= e($log['care_task']) ?>"><?= icon(task_icon($log['care_task'])) ?> <?= e(task_done_label($log['care_task'])) ?></span>
       <span class="story-care-date">· <?= e(date('j M', strtotime($log['logged_at']))) ?></span>
-      <?php if ($log['note'] !== ''): ?>
+      <?php if ((string) $log['note'] !== ''): ?>
         <span class="story-care-note">· <?= e($log['note']) ?></span>
       <?php endif; ?>
     </p>
@@ -33,7 +33,9 @@ $kinds     = ['note' => 'Update', 'photo' => 'Photo', 'health_check' => 'Health 
         <?php if ($log['status'] !== null): ?>
           <?php partial('status-badge', ['status' => $log['status']]); ?>
         <?php endif; ?>
-        <p class="story-note"><?= e($log['note']) ?></p>
+        <?php if ((string) $log['note'] !== ''): ?>
+          <p class="story-note"><?= e($log['note']) ?></p>
+        <?php endif; ?>
         <?php if ($log['source'] === 'ml'): ?>
           <?php $percent = round($log['confidence'] * 100); ?>
           <p class="story-ai">
