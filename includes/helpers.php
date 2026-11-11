@@ -233,6 +233,9 @@ function partial($partial_name, array $partial_data = [])
  */
 function photo_url($photo)
 {
+    if ($photo === null || $photo === '') {
+        return url('assets/img/no-photo.svg');   // a plant saved without a photo and without a known species
+    }
     return url((str_starts_with((string) $photo, 'mock/') ? 'assets/img/' : 'uploads/') . $photo);
 }
 

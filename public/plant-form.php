@@ -5,21 +5,19 @@
 // ?ai=unsure the same when the model is not sure (state S3). plant-form.php?prediction=5 opens a result of the
 // Plant Identifier (P07), its "Add to my garden".
 // Members only. A full page, not a modal: the form is long, and its own address lets a link open it directly.
-// Stage F draws the form, and Save only moves on to the next page without saving. Stage B checks the form,
-// saves the photo (CORE-17) and the plants, care_reminders and first health_logs rows, then opens the plant's profile.
+// Save checks the form, saves the photo (CORE-17) and the plants, care_reminders and first health_logs rows (Add),
+// or updates the plant (Edit), then opens My Garden or the plant's profile.
 
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';
+require_once __DIR__ . '/../includes/upload.php';   // the plant photo (CORE-17)
 
 // Members only: a visitor is sent to Log in and comes back here afterwards (includes/auth.php, CORE-10)
 require_login();
 
-// Stage B, on POST: check the CSRF token; validate every field again on the server (the browser's checks can be
-// switched off); check the photo with finfo (JPG/PNG, 5 MB) and resize it to 1600 px; save; redirect to plant.php?id=.
-
 // ── Add or edit ─────────────────────────────────────────
 // With ?id= the form edits that plant. Only its owner may: anyone else gets "not found", like on the plant's
-// profile, so the form never reveals a private plant. Stage B checks ownership again when saving.
+// profile, so the form never reveals a private plant. update_plant() checks ownership again when saving.
 
 $plant    = null;
 $plant_id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
@@ -52,27 +50,19 @@ if ($plant_id !== null) {
 }
 $is_edit = $plant !== null;
 
-// Stage F: Save moves on to the page stage B will open, without saving anything, so a demo can continue:
-// a new plant goes back to My Garden (it has no profile yet), an edited plant to its profile. It runs after the
-// ownership check above, so sending the form for someone else's plant still answers "not found".
-// Stage B replaces this with the real save, then redirects to plant.php?id= of the saved plant.
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && $is_edit) {
-    header('Location: ' . url('plant.php?id=' . $plant['id']));
-    exit;
-}
-
-// ── Save a new plant, or several (prototype, feature/plant-stacks) ──
-// Adding is kept in the session (mock_add_plants()), so the new plants really show in My Garden. With "How many?"
-// above 1, every plant gets its own row, health and reminders, and My Garden shows them as one stack because they
-// share species and collection. The photo upload waits for stage B (CORE-17): the species' drawing stands in.
-// Stage B: CSRF check, the same checks, then INSERTs in one transaction.
+/// ── Saving: add (one plant or several) or edit ──────────
+// Both modes run the same checks. Add saves the plants, their reminders and the first Story entry in one transaction
+// (add_plants()); Edit updates the plant (update_plant(), which also checks it is the member's own). The photo is
+// saved only once every other field is fine, so a failed save leaves no unused file behind.
 $add_errors = [];   // field name => message, printed under that field
 $add_posted = null; // the sent values, to fill the form again after an error
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();
+
     $nickname   = preg_replace('/\s+/u', ' ', trim(post_text('nickname')));
-    $species_in = trim(post_text('species'));
-    $quantity   = post_text('quantity');
+    $species_in = preg_replace('/\s+/u', ' ', trim(post_text('species')));
+    $quantity   = $is_edit ? '1' : post_text('quantity');   // the Edit form has no "How many?"
     $coll_in    = post_text('collection_id');
     $health     = post_text('health_status');
     $is_public  = post_text('is_public') === '0' ? 0 : 1;
@@ -83,10 +73,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (mb_strlen($nickname) > 55) {   // 60 in the database, with room for " 20"
         $add_errors['nickname'] = 'Use 55 characters or fewer.';
     }
+    if (mb_strlen($species_in) > 150) {
+        $add_errors['species'] = 'Use 150 characters or fewer.';
+    }
     if (!ctype_digit($quantity) || (int) $quantity < 1 || (int) $quantity > 20) {
         $add_errors['quantity'] = 'Use a number from 1 to 20.';
     }
-    // The collection must be one of the member's own, or none (ownership check)
+    // The collection must be one of the member's own (read from the database), or none: the ownership check
     $collection = null;
     foreach ($mock_collections as $row) {
         if ($coll_in !== '' && ctype_digit($coll_in) && $row['id'] === (int) $coll_in) {
@@ -97,67 +90,79 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $add_errors['collection_id'] = 'Choose one of your collections.';
     }
     if (!in_array($health, ['thriving', 'stable', 'needs_attention', 'sick'], true)) {
-        $health = 'thriving';
+        $health = $is_edit ? $plant['health_status'] : 'thriving';
     }
     $acquired_date = DateTime::createFromFormat('!Y-m-d', $acquired);
     if (!$acquired_date || $acquired_date->format('Y-m-d') !== $acquired || $acquired > date('Y-m-d')) {
-        $acquired = date('Y-m-d');
+        $acquired = $is_edit ? $plant['acquired_on'] : date('Y-m-d');
+    }
+
+    // A species from our list gives species_id; a typed name we do not know is kept as custom_species, so it is not
+    // lost (DES-07 decision 2). Never both. Empty: unknown species.
+    $species = null;
+    foreach ($mock_species as $row) {
+        if ($species_in !== '' && (strcasecmp($row['scientific_name'], $species_in) === 0 || strcasecmp($row['common_name'], $species_in) === 0)) {
+            $species = $row;
+        }
+    }
+
+    // The two reminder switches (Add only): an interval of 1 to 365 days, starting on a real date
+    $reminders = [];
+    if (!$is_edit) {
+        foreach (['water', 'fertilise'] as $task) {
+            if (post_text($task . '_enabled') === '1') {
+                $days  = post_text($task . '_interval');
+                $start = post_text($task . '_start');
+                $date  = DateTime::createFromFormat('!Y-m-d', $start);
+                $reminders[$task] = [
+                    'interval_days' => ctype_digit($days) ? max(1, min(365, (int) $days)) : ($species[$task . '_interval_days'] ?? 7),
+                    'next_due'      => $date && $date->format('Y-m-d') === $start ? $start : date('Y-m-d'),
+                ];
+            }
+        }
+    }
+
+    // The photo, last: a new upload, else the current one (Edit), else the species' sample drawing, else none
+    $photo = $is_edit ? $plant['photo'] : null;
+    if (!$add_errors) {
+        $upload = save_upload('photo', 'plants');
+        if (isset($upload['error'])) {
+            $add_errors['photo'] = $upload['error'];
+        } elseif ($upload['path'] !== null) {
+            $photo = $upload['path'];
+        }
+    }
+    if ($photo === null) {
+        $photo = $species['photo'] ?? null;
     }
 
     if (!$add_errors) {
-        // A species from our list gives species_id and both names; a typed name we do not know stays custom
-        // (species_id NULL, custom_species), and such plants are never stacked.
-        $species = null;
-        foreach ($mock_species as $row) {
-            if ($species_in !== '' && (strcasecmp($row['scientific_name'], $species_in) === 0 || strcasecmp($row['common_name'], $species_in) === 0)) {
-                $species = $row;
+        $fields = [
+            'collection_id'  => $collection['id'] ?? null,
+            'species_id'     => $species['id'] ?? null,
+            'custom_species' => $species === null && $species_in !== '' ? $species_in : null,
+            'nickname'       => $nickname,
+            'photo'          => $photo,
+            'acquired_on'    => $acquired,
+            'health_status'  => $health,
+            'is_public'      => $is_public,
+        ];
+
+        if ($is_edit) {
+            update_plant($current_user['id'], $plant['id'], $fields, $plant['health_status']);
+            if ($photo !== $plant['photo']) {
+                forget_photo($plant['photo']);   // the old file, once nothing else uses it
             }
+            $_SESSION['plant_toast'] = 'Saved ' . $nickname;
+            header('Location: ' . url('plant.php?id=' . $plant['id']));
+            exit;
         }
 
-        // The card shows the soonest reminder that is switched on
-        $task = null;
-        $next_due = null;
-        $interval = null;
-        foreach (['water', 'fertilise'] as $reminder_task) {
-            if (post_text($reminder_task . '_enabled') === '1') {
-                $start = post_text($reminder_task . '_start');
-                $start = DateTime::createFromFormat('!Y-m-d', $start) ? $start : date('Y-m-d');
-                if ($next_due === null || $start < $next_due) {
-                    $task     = $reminder_task;
-                    $next_due = $start;
-                    $days     = post_text($reminder_task . '_interval');
-                    $interval = ctype_digit($days) ? max(1, min(365, (int) $days)) : 7;
-                }
-            }
-        }
-
-        $rows = [];
-        for ($number = 1; $number <= (int) $quantity; $number++) {
-            $rows[] = [
-                'user_id'         => $current_user['id'],
-                'collection_id'   => $collection['id'] ?? null,
-                'species_id'      => $species['id'] ?? null,
-                // "Spike", "Spike 2", "Spike 3": every plant has its own nickname (plants.nickname is NOT NULL)
-                'nickname'        => $number === 1 ? $nickname : $nickname . ' ' . $number,
-                'photo'           => $species['photo'] ?? 'mock/sergeant.svg',
-                'acquired_on'     => $acquired,
-                'health_status'   => $health,
-                'is_public'       => $is_public,
-                'scientific_name' => $species['scientific_name'] ?? ($species_in !== '' ? $species_in : 'Unknown species'),
-                'common_name'     => $species['common_name'] ?? ($species_in !== '' ? $species_in : 'Plant'),
-                'collection_name' => $collection['name'] ?? null,
-                'task'            => $task,
-                'interval_days'   => $interval,
-                'next_due'        => $next_due,
-                'last_logged_at'  => date('Y-m-d H:i:s'),
-            ];
-        }
-        mock_add_plants($rows);
-
-        $count = count($rows);
+        $ids   = add_plants($current_user['id'], $fields, (int) $quantity, $reminders);
+        $count = count($ids);
         $_SESSION['collection_toast'] = $count === 1
             ? 'Plant added: ' . $nickname
-            : $count . ' ' . mb_strtolower($rows[0]['common_name']) . ' plants added';
+            : $count . ' ' . mb_strtolower($species['common_name'] ?? ($species_in !== '' ? $species_in : 'new')) . ' plants added';
         // Open the collection they joined, so the member sees the new card or stack straight away
         header('Location: ' . url('garden.php' . ($collection ? '?collection=' . $collection['id'] : '')));
         exit;
@@ -341,6 +346,7 @@ include __DIR__ . '/../includes/header.php';
 
   <?php // multipart/form-data: the only form encoding that can carry a file ?>
   <form class="plant-form" method="post" action="<?= e($form_action) ?>" enctype="multipart/form-data">
+    <?= csrf_field() ?>
     <div class="plant-form-grid">
       <div class="plant-form-side">
         <?php // Photo upload (p13, element 1). The <label> is the drop area: a click anywhere on it opens the file
@@ -370,6 +376,9 @@ include __DIR__ . '/../includes/header.php';
             <p class="field-hint photo-hint" id="photo-hint"><?= icon('image') ?> <?= e($ai['upload_name']) ?> · <?= e(number_format($ai['upload_size'] / 1048576, 1)) ?> MB · uploaded</p>
           <?php else: ?>
             <p class="field-hint photo-hint" id="photo-hint"><?= icon('info') ?> JPG or PNG, up to 5 MB.</p>
+          <?php endif; ?>
+          <?php if (isset($add_errors['photo'])): ?>
+            <p class="field-error" id="photo-error" role="alert"><?= e($add_errors['photo']) ?></p>
           <?php endif; ?>
         </section>
 
@@ -464,6 +473,9 @@ include __DIR__ . '/../includes/header.php';
                 <option value="<?= e($species['scientific_name']) ?>"><?= e($species['common_name']) ?></option>
               <?php endforeach; ?>
             </datalist>
+            <?php if (isset($add_errors['species'])): ?>
+              <p class="field-error" id="species-error" role="alert"><?= e($add_errors['species']) ?></p>
+            <?php endif; ?>
           </div>
         </div>
 

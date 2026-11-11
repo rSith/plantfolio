@@ -566,24 +566,6 @@ function mock_undo_reminder($key, $previous)
 }
 
 /**
- * Mock-only: Save plant on Add plant (CORE-16), with "How many?" (prototype, feature/plant-stacks). Keeps the new
- * plants rows in the session; the end of this file adds them to $mock_plants. Several of one species in one
- * collection then show as one stack in My Garden, with nothing else to do. Returns the new ids.
- * Stage B: one INSERT INTO plants per plant inside a transaction, plus each plant's reminders and first health log.
- */
-function mock_add_plants(array $rows)
-{
-    $ids = [];
-    foreach ($rows as $row) {
-        $row['id'] = 1000 + count($_SESSION[preview_key('plants')] ?? []);   // made up: stage B's AUTO_INCREMENT
-        $_SESSION[preview_key('plants')][] = $row;
-        $ids[] = $row['id'];
-    }
-
-    return $ids;
-}
-
-/**
  * Mock-only: Delete on a plant in My Garden (CORE-20), after the confirmation that names the plant. Remembers the id
  * in the session; the end of this file then leaves the plant out everywhere.
  * Stage B: DELETE FROM plants WHERE id = ? AND user_id = ?, which also removes its reminders, health logs, photos and
@@ -1451,41 +1433,6 @@ if ($preview_empty && $current_user && current_page() !== 'index.php') {
 
     // The interests she sent are hers too. Interests she sends after ?empty come from the session, below.
     $mock_listing_interests = [];
-}
-
-// Plants added in the preview with Save plant (mock_add_plants()). Each joins its collection as COUNT() and
-// GROUP_CONCAT() would show it; a collection deleted since then leaves the plant in no collection (ON DELETE SET NULL).
-// Runs before the plant moves below, so a new plant in no collection can still be chosen for a collection.
-$collection_index = array_flip(array_column($mock_collections, 'id'));
-foreach ($_SESSION[preview_key('plants')] ?? [] as $new_plant) {
-    if ($new_plant['collection_id'] !== null && !isset($collection_index[$new_plant['collection_id']])) {
-        $new_plant['collection_id'] = null;
-    }
-    $new_plant['collection_name'] = null;
-    if ($new_plant['collection_id'] !== null) {
-        $row = &$mock_collections[$collection_index[$new_plant['collection_id']]];
-        $row['public_plant_count']  ??= $row['is_public'] ? $row['plant_count'] : 0;
-        $row['public_cover_photos'] ??= $row['is_public'] ? $row['cover_photos'] : [];
-        $new_plant['collection_name'] = $row['name'];
-        $row['plant_count']++;
-        if (count($row['cover_photos']) < 3) {
-            $row['cover_photos'][] = $new_plant['photo'];
-        }
-        if ($new_plant['is_public']) {
-            $row['public_plant_count']++;
-            if (count($row['public_cover_photos']) < 3) {
-                $row['public_cover_photos'][] = $new_plant['photo'];
-            }
-        }
-        unset($row);   // break the reference, so later code cannot change the collection by accident
-    }
-    $mock_plants[] = $new_plant;
-    if ($current_user) {
-        $current_user['plant_count']++;
-    }
-    if ($new_plant['is_public']) {
-        $mock_users[$new_plant['user_id']]['plant_count']++;
-    }
 }
 
 // Plants deleted in the preview (mock_delete_plant()): gone from every list, as DELETE FROM plants with its

@@ -215,6 +215,125 @@ function delete_collection(int $user_id, int $collection_id): bool
     return $stmt->rowCount() === 1;
 }
 
+// ── Plants: saving (CORE-16) ─────────────────────────────────────────────────
+
+/**
+ * Add $quantity plants with the same details, in one transaction. Each gets its own row ("Spike", "Spike 2" …), the
+ * reminders that were switched on, and the first entry of its Story ("Added to garden.", with the health chosen).
+ * $plant: collection_id, species_id, custom_species, nickname, photo, acquired_on, health_status, is_public.
+ * $reminders: task => ['interval_days' => 7, 'next_due' => 'Y-m-d'] for water and fertilise.
+ * Returns the new ids.
+ */
+function add_plants(int $user_id, array $plant, int $quantity, array $reminders): array
+{
+    $ids = [];
+    db()->beginTransaction();
+    try {
+        $insert_plant = db()->prepare(
+            'INSERT INTO plants (user_id, collection_id, species_id, custom_species, nickname, photo, acquired_on, health_status, is_public)
+             VALUES (:user_id, :collection_id, :species_id, :custom_species, :nickname, :photo, :acquired_on, :health_status, :is_public)'
+        );
+        $insert_reminder = db()->prepare(
+            "INSERT INTO care_reminders (plant_id, task, repeat_type, interval_days, next_due)
+             VALUES (:plant_id, :task, 'interval', :interval_days, :next_due)"
+        );
+        $insert_log = db()->prepare(
+            "INSERT INTO health_logs (plant_id, type, status, source, note, photo)
+             VALUES (:plant_id, 'milestone', :status, 'manual', 'Added to garden.', :photo)"
+        );
+        for ($number = 1; $number <= $quantity; $number++) {
+            $insert_plant->execute([
+                'user_id'        => $user_id,
+                'collection_id'  => $plant['collection_id'],
+                'species_id'     => $plant['species_id'],
+                'custom_species' => $plant['custom_species'],
+                // "Spike", "Spike 2", "Spike 3": every plant has its own nickname (plants.nickname is NOT NULL)
+                'nickname'       => $number === 1 ? $plant['nickname'] : $plant['nickname'] . ' ' . $number,
+                'photo'          => $plant['photo'],
+                'acquired_on'    => $plant['acquired_on'],
+                'health_status'  => $plant['health_status'],
+                'is_public'      => $plant['is_public'],
+            ]);
+            $plant_id = (int) db()->lastInsertId();
+            foreach ($reminders as $task => $reminder) {
+                $insert_reminder->execute(['plant_id' => $plant_id, 'task' => $task,
+                                           'interval_days' => $reminder['interval_days'], 'next_due' => $reminder['next_due']]);
+            }
+            $insert_log->execute(['plant_id' => $plant_id, 'status' => $plant['health_status'], 'photo' => $plant['photo']]);
+            $ids[] = $plant_id;
+        }
+        db()->commit();
+    } catch (Throwable $error) {
+        db()->rollBack();
+        throw $error;
+    }
+    return $ids;
+}
+
+/**
+ * Save the Edit form for one of the member's plants. A changed health status also adds a Story entry, because
+ * plants.health_status is "the status of the newest entry that has one" (data-dictionary.md). Returns false when the
+ * plant is not the member's (nothing changes then).
+ */
+function update_plant(int $user_id, int $plant_id, array $plant, string $old_health): bool
+{
+    db()->beginTransaction();
+    try {
+        $stmt = db()->prepare(
+            'UPDATE plants SET collection_id = :collection_id, species_id = :species_id, custom_species = :custom_species,
+                               nickname = :nickname, photo = :photo, acquired_on = :acquired_on,
+                               health_status = :health_status, is_public = :is_public
+             WHERE id = :id AND user_id = :user_id'
+        );
+        $stmt->execute([
+            'collection_id' => $plant['collection_id'], 'species_id' => $plant['species_id'],
+            'custom_species' => $plant['custom_species'], 'nickname' => $plant['nickname'], 'photo' => $plant['photo'],
+            'acquired_on' => $plant['acquired_on'], 'health_status' => $plant['health_status'],
+            'is_public' => $plant['is_public'], 'id' => $plant_id, 'user_id' => $user_id,
+        ]);
+        // rowCount() is 0 both for "not yours" and for "nothing changed", so ownership is checked with a SELECT
+        $owner = db()->prepare('SELECT 1 FROM plants WHERE id = :id AND user_id = :user_id');
+        $owner->execute(['id' => $plant_id, 'user_id' => $user_id]);
+        if (!$owner->fetchColumn()) {
+            db()->rollBack();
+            return false;
+        }
+        if ($plant['health_status'] !== $old_health) {
+            $log = db()->prepare(
+                "INSERT INTO health_logs (plant_id, type, status, source, note) VALUES (:plant_id, 'note', :status, 'manual', :note)"
+            );
+            $log->execute(['plant_id' => $plant_id, 'status' => $plant['health_status'],
+                           'note' => 'Health changed to ' . health_label($plant['health_status']) . ' on the Edit page.']);
+        }
+        db()->commit();
+        return true;
+    } catch (Throwable $error) {
+        db()->rollBack();
+        throw $error;
+    }
+}
+
+/**
+ * Delete an uploaded photo file once nothing in the database uses it any more. Several plants added together share
+ * one photo, and a plant's photo is also in its first Story entry, so a file can have more than one user.
+ */
+function forget_photo(?string $path): void
+{
+    if ($path === null || str_starts_with($path, 'mock/')) {
+        return;
+    }
+    $stmt = db()->prepare(
+        'SELECT (SELECT COUNT(*) FROM plants WHERE photo = :a) + (SELECT COUNT(*) FROM plant_photos WHERE path = :b)
+              + (SELECT COUNT(*) FROM health_logs WHERE photo = :c) + (SELECT COUNT(*) FROM exchange_listings WHERE photo = :d)
+              + (SELECT COUNT(*) FROM listing_photos WHERE path = :e) + (SELECT COUNT(*) FROM users WHERE avatar = :f)'
+    );
+    $stmt->execute(['a' => $path, 'b' => $path, 'c' => $path, 'd' => $path, 'e' => $path, 'f' => $path]);
+    if ((int) $stmt->fetchColumn() === 0) {
+        require_once __DIR__ . '/upload.php';
+        delete_upload($path);
+    }
+}
+
 /** How many plants and collections the member has, private ones included: their own pages show these totals. */
 function garden_counts(int $user_id): array
 {
