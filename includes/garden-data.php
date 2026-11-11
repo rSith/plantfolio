@@ -103,7 +103,17 @@ function garden_reminders(int $user_id): array
          ORDER BY r.next_due, r.remind_time, r.id'
     );
     $stmt->execute(['user_id' => $user_id]);
-    return $stmt->fetchAll();
+    return array_map('reminder_row', $stmt->fetchAll());
+}
+
+/**
+ * repeat_days arrives from MySQL as one text, "mon,wed" (a SET column); the pages and repeat_words() use a list,
+ * ['mon', 'wed'], as the mock rows did.
+ */
+function reminder_row(array $row): array
+{
+    $row['repeat_days'] = ($row['repeat_days'] ?? '') === '' ? [] : explode(',', $row['repeat_days']);
+    return $row;
 }
 
 /**
@@ -122,7 +132,7 @@ function due_reminders(int $user_id): array
          ORDER BY r.next_due, p.nickname'
     );
     $stmt->execute(['user_id' => $user_id]);
-    return $stmt->fetchAll();
+    return array_map('reminder_row', $stmt->fetchAll());
 }
 
 /** Every species, keyed by id, in the shape of $mock_species (so a plant finds its row with $species[$species_id]). */
@@ -425,6 +435,13 @@ function add_plant_photo(int $user_id, int $plant_id, string $path, string $crea
  */
 function reminder_done(int $user_id, int $reminder_id, string $done_day, ?string $next_due): bool
 {
+    // Ownership first, with a SELECT: rowCount() after an UPDATE counts only rows that changed, so marking the same
+    // reminder done twice in a day would otherwise look like "not yours"
+    $owner = db()->prepare('SELECT 1 FROM care_reminders r JOIN plants p ON p.id = r.plant_id WHERE r.id = :id AND p.user_id = :user_id');
+    $owner->execute(['id' => $reminder_id, 'user_id' => $user_id]);
+    if (!$owner->fetchColumn()) {
+        return false;
+    }
     if ($next_due === null) {
         $stmt = db()->prepare('DELETE r FROM care_reminders r JOIN plants p ON p.id = r.plant_id WHERE r.id = :id AND p.user_id = :user_id');
         $stmt->execute(['id' => $reminder_id, 'user_id' => $user_id]);
@@ -436,7 +453,92 @@ function reminder_done(int $user_id, int $reminder_id, string $done_day, ?string
         );
         $stmt->execute(['done' => $done_day, 'next' => $next_due, 'id' => $reminder_id, 'user_id' => $user_id]);
     }
-    return $stmt->rowCount() === 1;
+    return true;
+}
+
+// ── Reminders: add, Mark done, Undo (CORE-22, CORE-23) ───────────────────────
+
+/** The member's reminder for one plant and task, or null (the JOIN on plants is the ownership check). */
+function find_reminder(int $user_id, int $plant_id, string $task): ?array
+{
+    $stmt = db()->prepare(
+        'SELECT r.id, r.plant_id, r.task, r.remind_time, r.repeat_type, r.repeat_days, r.interval_days, r.last_done, r.next_due
+         FROM care_reminders r JOIN plants p ON p.id = r.plant_id
+         WHERE r.plant_id = :plant_id AND r.task = :task AND p.user_id = :user_id'
+    );
+    $stmt->execute(['plant_id' => $plant_id, 'task' => $task, 'user_id' => $user_id]);
+    $row = $stmt->fetch();
+    return $row ? reminder_row($row) : null;
+}
+
+/**
+ * Save a reminder for one of the member's plants. A plant has one reminder per task (UNIQUE (plant_id, task)), so a
+ * new one for the same task replaces the old: INSERT … ON DUPLICATE KEY UPDATE. $reminder: plant_id, task,
+ * remind_time, repeat_type, repeat_days (list), interval_days, last_done, next_due. Returns false when the plant is
+ * not theirs.
+ */
+function save_reminder(int $user_id, array $reminder): bool
+{
+    if (!owns_plant($user_id, (int) $reminder['plant_id'])) {
+        return false;
+    }
+    $stmt = db()->prepare(
+        'INSERT INTO care_reminders (plant_id, task, remind_time, repeat_type, repeat_days, interval_days, last_done, next_due)
+         VALUES (:plant_id, :task, :remind_time, :repeat_type, :repeat_days, :interval_days, :last_done, :next_due)
+         ON DUPLICATE KEY UPDATE remind_time = VALUES(remind_time), repeat_type = VALUES(repeat_type),
+             repeat_days = VALUES(repeat_days), interval_days = VALUES(interval_days),
+             last_done = VALUES(last_done), next_due = VALUES(next_due)'
+    );
+    $stmt->execute([
+        'plant_id'      => $reminder['plant_id'],
+        'task'          => $reminder['task'],
+        'remind_time'   => $reminder['remind_time'],
+        'repeat_type'   => $reminder['repeat_type'],
+        'repeat_days'   => $reminder['repeat_days'] ? implode(',', $reminder['repeat_days']) : null,
+        'interval_days' => $reminder['interval_days'],
+        'last_done'     => $reminder['last_done'],
+        'next_due'      => $reminder['next_due'],
+    ]);
+    return true;
+}
+
+/** Remove the member's reminder for one plant and task (Undo of a newly added reminder). */
+function remove_reminder(int $user_id, int $plant_id, string $task): void
+{
+    $stmt = db()->prepare(
+        'DELETE r FROM care_reminders r JOIN plants p ON p.id = r.plant_id
+         WHERE r.plant_id = :plant_id AND r.task = :task AND p.user_id = :user_id'
+    );
+    $stmt->execute(['plant_id' => $plant_id, 'task' => $task, 'user_id' => $user_id]);
+}
+
+/**
+ * Mark done (CORE-23), in one transaction: the reminder moves on to $next_due (or is deleted when $next_due is null,
+ * a one-off), and unless it is a re-check the plant's Story gets a care line ("Watered · 12 Nov").
+ * Returns the new Story entry's id (for Undo), 0 when no line was added, or null when the reminder is not theirs.
+ */
+function mark_reminder_done(int $user_id, array $reminder, string $done_day, ?string $next_due): ?int
+{
+    db()->beginTransaction();
+    try {
+        if (!reminder_done($user_id, (int) $reminder['id'], $done_day, $next_due)) {
+            db()->rollBack();
+            return null;
+        }
+        $log_id = 0;
+        if ($reminder['task'] !== 'recheck') {   // a re-check is not care given to the plant
+            $stmt = db()->prepare(
+                "INSERT INTO health_logs (plant_id, type, care_task, source) VALUES (:plant_id, 'care', :task, 'manual')"
+            );
+            $stmt->execute(['plant_id' => $reminder['plant_id'], 'task' => $reminder['task']]);
+            $log_id = (int) db()->lastInsertId();
+        }
+        db()->commit();
+        return $log_id;
+    } catch (Throwable $error) {
+        db()->rollBack();
+        throw $error;
+    }
 }
 
 /**

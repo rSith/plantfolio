@@ -1,11 +1,13 @@
 <?php
-// Reminders (CORE-22, CORE-23, UI half): Add a reminder (choices, server-side checks, saving), Mark done, and the
+// Reminders (CORE-22, CORE-23): Add a reminder (choices, server-side checks, saving), Mark done, and the
 // toast with Undo.
 // Shared by the Dashboard (any of the member's plants) and the Plant Profile (that one plant).
 // Moved here from dashboard.php on 2026-11-11 so the three pages use one copy. The popup itself is
 // partials/reminder-dialog.php, the toast partials/reminder-toast.php.
-// Stage F keeps the reminder in the session (mock_add_reminder()), so it shows on every page at once.
-// Stage B: INSERT INTO care_reminders … ON DUPLICATE KEY UPDATE (one reminder per plant and task), after a CSRF check.
+// Saving uses includes/garden-data.php: INSERT INTO care_reminders … ON DUPLICATE KEY UPDATE (one reminder per plant
+// and task). The pages check the CSRF token before calling these functions.
+
+require_once __DIR__ . '/garden-data.php';
 
 /** The seven days of the "On chosen days" repeat, as the form sends them (mon … sun). */
 function reminder_weekdays()
@@ -64,11 +66,10 @@ function next_due_after($reminder, $done_day)
 
 /**
  * Mark done (CORE-23): last_done becomes today and next_due moves on by the reminder's own rule; a one-off reminder
- * is finished, so it goes. The Story gets a care line ("Watered · 11 Nov"). The toast with Undo waits in the session.
+ * is finished, so it goes. The Story gets a care line ("Watered · 11 Nov"), in the same transaction
+ * (mark_reminder_done()). The toast with Undo waits in the session.
  * $key is "plant_id-task" from the form; $rows are the reminders that may be marked on this page (joined with the
- * plant's nickname), so a made-up key changes nothing. Moved here from dashboard.php on 2026-11-11.
- * Stage B: UPDATE care_reminders SET last_done = CURDATE(), next_due = … WHERE id = ? (owner checked through plants),
- *          or DELETE for a one-off reminder; INSERT INTO health_logs (type 'care', care_task) in the same transaction.
+ * plant's nickname), so a made-up key changes nothing; the database checks the owner again.
  */
 function reminder_mark_done($key, array $rows)
 {
@@ -87,28 +88,23 @@ function reminder_mark_done($key, array $rows)
     $done     = task_done_label($row['task']) . ' ' . $row['nickname'];
 
     if (($reminder['repeat_type'] ?? 'interval') === 'once') {
-        $updated = ['plant_id' => $reminder['plant_id'], 'task' => $reminder['task'], 'deleted' => true];
+        $next    = null;
         $message = $done . ' · reminder finished';
     } else {
-        $updated = array_merge($reminder, ['last_done' => $today, 'next_due' => next_due_after($reminder, $today)]);
-        $message = $done . ' · next on ' . format_day($updated['next_due']);
+        $next    = next_due_after($reminder, $today);
+        $message = $done . ' · next on ' . format_day($next);
     }
 
-    // A re-check is not care given to the plant, so it adds nothing to the Story
-    $log_id = null;
-    if ($row['task'] !== 'recheck') {
-        $log_id = mock_add_health_log([
-            'plant_id' => $row['plant_id'], 'type' => 'care', 'care_task' => $row['task'], 'status' => null,
-            'source' => 'manual', 'photo' => null, 'note' => '', 'logged_at' => date('Y-m-d H:i:s'),
-            'prediction_type' => null, 'predicted_label' => null, 'confidence' => null,
-        ]);
+    $log_id = mark_reminder_done(current_user()['id'], $reminder, $today, $next);
+    if ($log_id === null) {
+        return;   // not the member's reminder
     }
 
     $_SESSION['reminder_toast'] = [
         'message'  => $message,
         'key'      => $key,
-        'previous' => mock_add_reminder($updated),
-        'log'      => $log_id,
+        'previous' => $reminder,   // Undo puts this row back as it was
+        'log'      => $log_id ?: null,
         'undone'   => task_label($row['task']) . ' ' . $row['nickname'] . ' is back on the list.',
         'icon'     => 'check',
     ];
@@ -170,7 +166,6 @@ function reminder_form_save($plants_by_id)
 
     $repeat   = $values['repeat'];
     $reminder = [
-        'id'            => 900 + count($_SESSION[preview_key('reminders')] ?? []),   // made up: stage B's AUTO_INCREMENT
         'plant_id'      => (int) $plant_id,
         'task'          => $values['task'],
         'interval_days' => $repeat === 'daily' ? 1 : ($repeat === 'interval' ? (int) $values['interval'] : null),
@@ -180,7 +175,10 @@ function reminder_form_save($plants_by_id)
         'repeat_type'   => $repeat,
         'repeat_days'   => $repeat === 'days' ? $values['days'] : [],
     ];
-    $previous = mock_add_reminder($reminder);
+    // The reminder this one replaces (same plant and task), kept for Undo; then save
+    $user_id  = current_user()['id'];
+    $previous = find_reminder($user_id, $reminder['plant_id'], $reminder['task']);
+    save_reminder($user_id, $reminder);
 
     // The toast on the next page; Undo needs the key and the row this one replaced, kept here, not in the form
     $plant = $plants_by_id[$reminder['plant_id']];
@@ -203,9 +201,15 @@ function reminder_undo()
     $undo = $_SESSION['reminder_undo'] ?? null;
     unset($_SESSION['reminder_undo']);
     if ($undo) {
-        mock_undo_reminder($undo['key'], $undo['previous']);
+        $user_id = current_user()['id'];
+        [$plant_id, $task] = explode('-', $undo['key'], 2);
+        if ($undo['previous']) {
+            save_reminder($user_id, $undo['previous']);   // the row as it was before
+        } else {
+            remove_reminder($user_id, (int) $plant_id, $task);   // it was new: take it away
+        }
         if (!empty($undo['log'])) {
-            mock_remove_health_log($undo['log']);   // the Story's care line of a Mark done goes too
+            delete_story_entry($user_id, (int) $undo['log']);   // the Story's care line of a Mark done goes too
         }
         $_SESSION['reminder_toast'] = ['message' => $undo['undone'], 'key' => null, 'previous' => null, 'undone' => null];
     }

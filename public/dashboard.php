@@ -62,6 +62,11 @@ function reminder_day($date)
 $pick_plants = $mock_plants;
 usort($pick_plants, fn ($a, $b) => strcasecmp($a['nickname'], $b['nickname']));
 
+// Every form on this page (Add a reminder, Mark done, Undo) carries a CSRF token
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();
+}
+
 $reminder_values = reminder_defaults();
 $reminder_errors = [];   // field name => message, printed under that field in the popup
 

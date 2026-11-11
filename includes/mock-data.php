@@ -514,57 +514,6 @@ function mock_rate_exchange($listing_id, $rater_id, $rated_id, $score, $comment)
     ];
 }
 
-/**
- * Mock-only: "Add reminder" and "Mark done" on the Dashboard (CORE-22, CORE-23). Kept in the session like an interest, and laid over
- * $mock_plant_reminders at the end of this file, so All reminders, Today's care and the plant's page all show it.
- * The key is plant and task: UNIQUE (plant_id, task) allows one reminder per task per plant, so adding the same
- * pair again replaces the earlier one. Returns the row it replaced, or null, so that Undo can put it back.
- * Stage B: INSERT INTO care_reminders (…) VALUES (…) ON DUPLICATE KEY UPDATE …
- */
-function mock_add_reminder($reminder)
-{
-    $key      = $reminder['plant_id'] . '-' . $reminder['task'];
-    $previous = $_SESSION[preview_key('reminders')][$key] ?? null;
-    $_SESSION[preview_key('reminders')][$key] = $reminder;
-
-    return $previous;
-}
-
-/**
- * Mock-only: a Story entry added in the preview (Mark done adds a care line). Kept in the session and added to
- * $mock_health_logs at the end of this file. Returns its made-up id, which Undo needs.
- * Stage B: INSERT INTO health_logs (plant_id, type, care_task, status, source, note, photo, logged_at) VALUES (…).
- */
-function mock_add_health_log($row)
-{
-    $id = 2000 + count($_SESSION[preview_key('health_logs')] ?? []);
-    while (isset($_SESSION[preview_key('health_logs')][$id])) {
-        $id++;
-    }
-    $_SESSION[preview_key('health_logs')][$id] = ['id' => $id] + $row;
-    return $id;
-}
-
-/** Mock-only: Undo of a Mark done also takes back its Story line. Stage B: DELETE FROM health_logs WHERE id = ? */
-function mock_remove_health_log($id)
-{
-    unset($_SESSION[preview_key('health_logs')][$id]);
-}
-
-/**
- * Mock-only: Undo in the "Reminder added" toast. Puts back the reminder the new one replaced, or removes the new one;
- * a replaced row of the mock data comes back by itself, because nothing lies over it any more.
- * Stage B: DELETE FROM care_reminders WHERE id = ? (or an UPDATE back to the old values) after checking the owner.
- */
-function mock_undo_reminder($key, $previous)
-{
-    if ($previous) {
-        $_SESSION[preview_key('reminders')][$key] = $previous;
-    } else {
-        unset($_SESSION[preview_key('reminders')][$key]);
-    }
-}
-
 // ── Landing page (P01, CORE-27) ─────────────────────────
 
 // Site-wide counts for the Landing page. The wireframe says they are read live, never typed into the page.
@@ -1464,71 +1413,6 @@ $mock_site_stats['open_listing_count'] = count(array_filter($mock_listings, fn (
 // "Waiting for your rating" to "Ratings you gave". The rated member's average and reviews follow in stage B, where the
 // INSERT makes every COUNT() and AVG() on user_ratings include the new row.
 $mock_preview_ratings = array_values($_SESSION[preview_key('ratings')] ?? []);
-
-// Story entries added in the preview (mock_add_health_log(): a Mark done's care line), for Nimali's own plants only.
-// The plant's "Updated …" (last_logged_at) follows its newest entry.
-if (current_page() !== 'index.php') {
-    $own_ids = array_column($mock_plants, 'id');
-    foreach ($_SESSION[preview_key('health_logs')] ?? [] as $preview_log) {
-        if (!in_array($preview_log['plant_id'], $own_ids, true)) {
-            continue;
-        }
-        $mock_health_logs[] = $preview_log;
-        foreach ($mock_plants as $index => $plant) {
-            if ($plant['id'] === $preview_log['plant_id'] && $preview_log['logged_at'] > $plant['last_logged_at']) {
-                $mock_plants[$index]['last_logged_at'] = $preview_log['logged_at'];
-            }
-        }
-    }
-}
-
-// Reminders Nimali added or marked done in the preview (mock_add_reminder()). Each replaces the mock row for the same
-// plant and task, as stage B's UNIQUE (plant_id, task) key does, and joins Today's care ($mock_reminders) when it is due
-// today or earlier. A row marked 'deleted' (a one-off reminder that was done) removes the pair from every list.
-// Built after the ?empty switch, so a brand-new Nimali (no plants) gets none. The Landing page's collage keeps the
-// original mock rows: it shows Monty as a public sample, not Nimali's preview.
-if (current_page() !== 'index.php') {
-    $own_plants     = array_column($mock_plants, null, 'id');
-    $touched_plants = [];
-    foreach ($_SESSION[preview_key('reminders')] ?? [] as $preview_row) {
-        $plant = $own_plants[$preview_row['plant_id']] ?? null;
-        if (!$plant) {
-            continue;
-        }
-        $touched_plants[$plant['id']] = true;
-        $other_task = fn ($row) => !($row['plant_id'] === $preview_row['plant_id'] && $row['task'] === $preview_row['task']);
-        $mock_plant_reminders   = array_values(array_filter($mock_plant_reminders, $other_task));
-        $mock_reminders         = array_values(array_filter($mock_reminders, $other_task));
-        if (!empty($preview_row['deleted'])) {
-            continue;
-        }
-        $mock_plant_reminders[] = $preview_row;
-        if ($preview_row['next_due'] <= date('Y-m-d')) {
-            $mock_reminders[] = $preview_row + [
-                'nickname' => $plant['nickname'], 'photo' => $plant['photo'], 'common_name' => $plant['common_name'],
-            ];
-        }
-    }
-    // Overdue first, then A to Z within a day, as the mock rows were
-    usort($mock_reminders, fn ($a, $b) => [$a['next_due'], $a['nickname']] <=> [$b['next_due'], $b['nickname']]);
-
-    // A plant card shows the plant's soonest reminder (task, next_due on each plants row), so a changed plant gets
-    // its soonest one again. Stage B finds it with a subquery on care_reminders.
-    foreach ($mock_plants as $index => $plant) {
-        if (empty($touched_plants[$plant['id']])) {
-            continue;
-        }
-        $soonest = null;
-        foreach ($mock_plant_reminders as $row) {
-            if ($row['plant_id'] === $plant['id'] && (!$soonest || $row['next_due'] < $soonest['next_due'])) {
-                $soonest = $row;
-            }
-        }
-        $mock_plants[$index]['task']          = $soonest['task'] ?? null;
-        $mock_plants[$index]['interval_days'] = $soonest['interval_days'] ?? null;
-        $mock_plants[$index]['next_due']      = $soonest['next_due'] ?? null;
-    }
-}
 
 // Every public plant in the community, as Explore (P09) searches them: Nimali's public plants and everyone else's,
 // each joined with its owner (users: username, full_name, avatar, location), plus two calculated columns:

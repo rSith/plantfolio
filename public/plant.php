@@ -104,7 +104,6 @@ if ($is_owner && $_SERVER['REQUEST_METHOD'] === 'POST') {
             // Watered or Fertilised: that reminder starts again from the day it was done, as Mark done does
             foreach ($mock_plant_reminders as $row) {
                 if ($row['plant_id'] === $plant['id'] && $row['task'] === $kind) {
-                    $row['repeat_days'] = $row['repeat_days'] ? explode(',', $row['repeat_days']) : [];
                     $next = $row['repeat_type'] === 'once' ? null : next_due_after($row, $day);
                     reminder_done($current_user['id'], $row['id'], $day, $next);
                     $message .= $next ? ' Next: ' . task_label($kind) . ' on ' . format_day($next) . '.' : '';
