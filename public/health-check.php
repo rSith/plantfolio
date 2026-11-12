@@ -69,7 +69,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $id = save_prediction($current_user['id'], $plant['id'] ?? null, 'disease', $answer, $upload['path'],
                                   $_FILES['photo']['name'], (int) $_FILES['photo']['size']);
-            header('Location: ' . query_url('health-check.php', ['prediction' => $id, 'plant' => $plant_value]));
+            // No garden plant chosen: also ask which plant this is, so the result can name it. Logged like any species
+            // result (same photo); if it fails, the diagnosis is shown without a plant name.
+            if (!$plant) {
+                $species_answer = ml_predict('species', $file, (new finfo(FILEINFO_MIME_TYPE))->file($file));
+                if ($species_answer['ok']) {
+                    save_prediction($current_user['id'], null, 'species', $species_answer, $upload['path'],
+                                    $_FILES['photo']['name'], (int) $_FILES['photo']['size']);
+                }
+            }
+            header('Location:' . query_url('health-check.php', ['prediction' => $id, 'plant' => $plant_value]));
             exit;
         }
     } elseif ($result && $plant && in_array($action, ['save', 'recheck'], true)
@@ -121,7 +130,21 @@ if ($result) {
     $is_healthy   = str_ends_with(strtolower($top['label']), 'healthy');
     // "Tomato leaf": our model's crop from the guide or the class name ("Pepper,_bell" gives "Pepper, bell");
     // Pl@ntNet names no crop, so the linked plant's species is used, or no tag at all
-    $crop         = $is_plantnet ? ($plant['common_name'] ?? null)
+    // Which plant is in the photo when no garden plant was chosen: the species answer logged with the same photo.
+    // Our species list gives the common name ("Swiss cheese plant"); a species we do not list keeps its scientific name.
+    $identified = null;
+    if (!$plant && ($species_result = species_for_photo($current_user['id'], $result['image_path']))) {
+        $species_top   = $species_result['predictions'][0];
+        $known_species = array_column($mock_species, null, 'scientific_name')[$species_top['label']] ?? null;
+        $identified    = [
+            'name'       => $known_species['common_name'] ?? $species_top['label'],
+            'scientific' => $species_top['label'],
+            'percent'    => round($species_top['confidence'] * 100),
+            'level'      => confidence_level($species_top['confidence']),   // species keep the fixed words
+        ];
+    }
+    $is_identified = $identified && $identified['level']['key'] !== 'low';
+    $crop         = $is_plantnet ? ($plant['common_name'] ?? ($is_identified ? $identified['name'] : null))
                                  : ($guide['crop'] ?? str_replace('_', ' ', explode('___', $top['label'])[0]));
     // The line under the name: our guide's cause, or Pl@ntNet's scientific name ("Phytophthora infestans")
     $cause        = ($guide['cause'] ?? '') !== '' ? $guide['cause'] : disease_scientific_name($top['label']);
@@ -296,7 +319,8 @@ include __DIR__ . '/../includes/header.php';
         <?php partial('not-sure', [
             'confidence' => $top['confidence'],
             'title'      => $is_plantnet ? 'No clear problem found' : "We couldn't check this leaf confidently",
-            'text'       => ($is_plantnet ? 'The photo does not clearly match a disease or pest. If the plant looks well, it probably is. ' : '')
+            'text'       => ($is_identified ? 'This looks like a ' . $identified['name'] . ' (' . $identified['percent'] . '%). ' : '')
+                            . ($is_plantnet ? 'The photo does not clearly match a disease or pest. If the plant looks well, it probably is. ' : '')
                             . 'Try a sharp photo of one affected leaf in daylight. If the plant gets worse, ask a local agriculture officer.',
             'actions'    => [
                 ['label' => 'Retake photo',           'url' => $retake_url, 'icon' => 'camera'],
@@ -328,6 +352,19 @@ include __DIR__ . '/../includes/header.php';
           <h2 class="match-name" id="diagnosis-title"><?= e(prediction_name(['type' => 'disease', 'predicted_label' => $top['label']])) ?></h2>
           <?php if ($cause !== null): ?>
             <p class="scientific-name diagnosis-cause"><?= e($cause) ?></p>
+          <?php endif; ?>
+          <?php if ($identified): ?>
+            <?php // Which plant the AI thinks this is (asked only when no garden plant was chosen); fixed confidence words ?>
+            <p class="diagnosis-plant"><?= icon('leaf') ?>
+              <span>
+                <?php if ($is_identified): ?>
+                  Plant: <strong><?= e($identified['name']) ?></strong><?php if ($identified['name'] !== $identified['scientific']): ?> (<em><?= e($identified['scientific']) ?></em>)<?php endif; ?>
+                  · identified by AI, <?= e($identified['level']['label']) ?> <?= e($identified['percent']) ?>%
+                <?php else: ?>
+                  Plant not identified for sure (maybe <em><?= e($identified['scientific']) ?></em>, <?= e($identified['percent']) ?>%)
+                <?php endif; ?>
+              </span>
+            </p>
           <?php endif; ?>
 
           <div class="diagnosis-confidence">

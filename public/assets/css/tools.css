@@ -622,6 +622,26 @@
   margin: var(--space-4) 0 0;
 }
 
+/* "Plant: Swiss cheese plant (Monstera deliciosa) · identified by AI": asked when no garden plant was chosen */
+.diagnosis-plant {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  margin: var(--space-8) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-small);
+}
+
+.diagnosis-plant .icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--color-leaf);
+}
+
+.diagnosis-plant strong {
+  color: var(--color-ink);
+}
+
 .diagnosis-confidence {
   margin: var(--space-16) 0;
   padding-bottom: var(--space-16);

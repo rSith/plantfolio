@@ -104,6 +104,20 @@ function get_prediction(int $user_id, int $id, string $type): ?array
     return $row;
 }
 
+/**
+ * The species result for a Health Check photo: the Health Check also asks which plant is in the photo when no garden
+ * plant was chosen, and logs that answer as a species row with the same image_path. Null when there is none.
+ */
+function species_for_photo(int $user_id, string $image_path): ?array
+{
+    $stmt = db()->prepare(
+        'SELECT id FROM ml_predictions WHERE user_id = :user_id AND type = :type AND image_path = :path ORDER BY id DESC LIMIT 1'
+    );
+    $stmt->execute(['user_id' => $user_id, 'type' => 'species', 'path' => $image_path]);
+    $id = $stmt->fetchColumn();
+    return $id === false ? null : get_prediction($user_id, (int) $id, 'species');
+}
+
 /** Attach one of the member's results to one of their plants (a saved diagnosis, or a plant added from a result). */
 function attach_prediction(int $user_id, int $prediction_id, int $plant_id): void
 {
