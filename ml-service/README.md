@@ -10,7 +10,7 @@ If the service is offline or slow, pages fall back to manual entry.
 |---|---|---|---|
 | `GET /health` | — | `{"status": "ok", "models": {"disease": {"ready": …}, "species": {"ready": …}}}` | ML-01 |
 | `POST /predict/species` | multipart `image` (JPG/PNG ≤ 5 MB) | top 3 species (scientific names) with confidence, from **Pl@ntNet** | ML-09 |
-| `POST /predict/disease` | multipart `image` (JPG/PNG ≤ 5 MB) | top 3 PlantVillage classes with confidence, from **our model** | ML-10 |
+| `POST /predict/disease` | multipart `image` (JPG/PNG ≤ 5 MB) | top 3 diseases or pests from **Pl@ntNet** (`DISEASE_PROVIDER=plantnet`), labels `CODE___Name` such as `PHYTIN___Phytophthora infestans - Late blight of potato`; or our own model (`DISEASE_PROVIDER=model`) | ML-10 |
 
 Example response:
 ```json
@@ -33,7 +33,7 @@ Example response:
 ## Models
 | Feature | Plan | Target | Tasks |
 |---|---|---|---|
-| Disease detection | PlantVillage, 70/15/15 split; baseline CNN from scratch, then fine-tuned MobileNetV2 with augmentation | ≥ 90 % test accuracy; also measured on 20–30 real phone photos | ML-03 – ML-06 |
+| Disease detection | **Now: Pl@ntNet disease API** (decided 12 Nov 2026, D27; about 2,500 diseases and pests, EPPO codes). **Later, if time:** PlantVillage, 70/15/15 split; baseline CNN from scratch, then fine-tuned MobileNetV2 with augmentation | ≥ 90 % test accuracy; also measured on 20–30 real phone photos | ML-03 – ML-06 |
 | Plant recognition | **Pl@ntNet API** (decided 12 Nov 2026, ML-07): Flask forwards the photo with `organs=auto` and returns `scientificNameWithoutAuthor` + score. No species model is trained | Correct species in the top 3 for most of ≥ 30 labelled phone photos | ML-07, ML-08 |
 
 **Scope note:** PlantVillage covers food crops (tomato, potato, pepper, apple, grape, corn …) on plain backgrounds.
