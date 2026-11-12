@@ -909,6 +909,14 @@
   font-weight: var(--weight-semibold);
 }
 
+/* All plants: the plant's collection under its nickname, quieter, because a stack there can mix collections */
+.stack-row-collection {
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--text-small);
+  font-weight: var(--weight-regular);
+}
+
 /* The corner chevron: V while closed, turned upside down (^) while open */
 .stack-row-chevron {
   display: inline-flex;

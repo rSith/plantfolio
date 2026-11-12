@@ -255,15 +255,22 @@ usort($plants, function ($a, $b) use ($sort, $health_rank) {
 });
 
 // ── Plant stacks (prototype, feature/plant-stacks) ──────
-// In the grid, plants of the same species in the same collection share one card, a "stack". Each plant keeps its
+// In the grid, plants of the same species share one card, a "stack": in All plants whatever their collection, inside a
+// collection only the ones in it (decided 12 Nov 2026: "All plants" shows the whole garden by kind). Each plant keeps its
 // own row, health and reminders; the stack is only a way of showing them. A stack takes the place of its first plant
 // in the sorted order, so "Health, worst first" moves a stack with a sick plant to the top. A plant whose species
 // was typed by hand (species_id null) is never stacked. The list view still shows every plant on its own line.
 // Stage B: the same grouping in PHP over the query's rows; no database change.
 $grid_items = [];   // each item: ['plants' => [one plant]] or ['plants' => [two or more]] (a stack)
-$stack_at   = [];   // "species-collection" => its index in $grid_items
+$stack_at   = [];   // "species" (All plants) or "species-collection" => its index in $grid_items
 foreach ($plants as $plant) {
-    $key = $plant['species_id'] === null ? null : $plant['species_id'] . '-' . ($plant['collection_id'] ?? 'none');
+    if ($plant['species_id'] === null) {
+        $key = null;
+    } elseif ($open_collection === null) {
+        $key = (string) $plant['species_id'];
+    } else {
+        $key = $plant['species_id'] . '-' . ($plant['collection_id'] ?? 'none');
+    }
     if ($key !== null && isset($stack_at[$key])) {
         $grid_items[$stack_at[$key]]['plants'][] = $plant;
         continue;
@@ -453,9 +460,10 @@ include __DIR__ . '/../includes/header.php';
             <?php // Choose plants in the stack popup offers this species' plants that are in no collection yet ?>
             <?php $species_id = $item['plants'][0]['species_id']; ?>
             <?php partial('plant-stack', [
-                'plants'      => $item['plants'],
-                'id'          => 'stack-' . $number,
-                'free_plants' => array_values(array_filter($mock_plants,
+                'plants'        => $item['plants'],
+                'id'            => 'stack-' . $number,
+                'in_collection' => $open_collection !== null,
+                'free_plants'   => array_values(array_filter($mock_plants,
                     fn ($plant) => $plant['collection_id'] === null && $plant['species_id'] === $species_id)),
             ]); ?>
           <?php endif; ?>

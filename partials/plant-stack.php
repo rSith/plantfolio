@@ -1,14 +1,22 @@
 <?php
-// Plant stack card: two or more plants of the same species in the same collection, shown as one card in My Garden
-// (prototype on feature/plant-stacks, CORE-14). The card is kept simple: photo, ×N, name and collection.
-// It opens a popup that lists every plant; tapping a plant's row shows its actions (Open, Move, List for exchange,
-// Delete), the same four as a single card's ⋯ menu. "Choose plants" at the bottom adds more of this species.
+// Plant stack card: two or more plants of the same species, shown as one card in My Garden (CORE-14). In All plants
+// they may sit in different collections; inside a collection they all belong to it. The card is kept simple: photo,
+// ×N, name and collection. It opens a popup that lists every plant; tapping a plant's row shows its actions (Open,
+// Move, List for exchange, Delete), the same four as a single card's ⋯ menu. Inside a collection, "Choose plants" at
+// the bottom adds more of this species to it.
 // Expects $plants — two or more plants rows (see $mock_plants), in the order My Garden sorted them.
 // Expects $id — a unique id for the popups, because a page can hold several stacks.
+// Expects $in_collection — true when a collection tab is open, false in All plants.
 // Expects $free_plants — the member's plants of this species that are in no collection yet (for Choose plants).
 
 $first = $plants[0];
 $count = count($plants);
+// The card names a collection only when every plant is in it: "Living Room" on a stack whose second plant is in no
+// collection would be wrong. array_unique leaves one value when they all match ("no collection" is counted as 0).
+$collection_ids = array_unique(array_map(fn ($plant) => $plant['collection_id'] ?? 0, $plants));
+$shared_collection = count($collection_ids) === 1 ? $first['collection_name'] : null;
+// "Choose plants" adds to the open collection; All plants has no collection to add to
+$can_choose = $in_collection && $first['collection_id'] !== null;
 ?>
 <article class="card plant-card plant-stack">
   <div class="card-media">
@@ -25,8 +33,8 @@ $count = count($plants);
     </h3>
     <p class="scientific-name"><?= e($first['scientific_name']) ?></p>
     <div class="plant-card-meta">
-      <?php if ($first['collection_name'] !== null): ?>
-        <span class="plant-card-collection"><?= e($first['collection_name']) ?></span>
+      <?php if ($shared_collection !== null): ?>
+        <span class="plant-card-collection"><?= e($shared_collection) ?></span>
       <?php endif; ?>
     </div>
   </div>
@@ -52,7 +60,15 @@ $count = count($plants);
               <?php // 01. 02. 03.: sprintf('%02d') pads the number to two digits ?>
               <span class="stack-row-number" aria-hidden="true"><?= e(sprintf('%02d.', $number + 1)) ?></span>
               <img class="thumb" src="<?= e(photo_url($plant['photo'])) ?>" alt="">
-              <strong class="stack-row-name"><?= e($plant['nickname']) ?></strong>
+              <?php if ($in_collection): ?>
+                <strong class="stack-row-name"><?= e($plant['nickname']) ?></strong>
+              <?php else: ?>
+                <?php // All plants: the stack can mix collections, so each row says where its plant is ?>
+                <span class="stack-row-name">
+                  <strong><?= e($plant['nickname']) ?></strong>
+                  <span class="stack-row-collection"><?= e($plant['collection_name'] ?? 'No collection') ?></span>
+                </span>
+              <?php endif; ?>
               <?php // The chevron points down while closed and turns up (^) when the row is open (garden.css) ?>
               <span class="stack-row-chevron" aria-hidden="true"><?= icon('chevron-down') ?></span>
             </summary>
@@ -79,8 +95,8 @@ $count = count($plants);
   </div>
   <?php // The one action for the whole stack, styled like Choose plants in the collection box: it opens a second popup
         // with this species' plants that are in no collection yet. Ticked ones join this collection, so the stack. ?>
-  <?php // Only a stack inside a collection: plants in no collection have no collection to join ?>
-  <?php if ($first['collection_id'] !== null): ?>
+  <?php // Only inside a collection tab: All plants has no collection to join ?>
+  <?php if ($can_choose): ?>
     <div class="modal-foot">
       <button type="button" class="btn btn-ghost btn-sm collection-action" data-dialog="<?= e($id) ?>-choose" aria-haspopup="dialog">
         <?= icon('folder-input') ?> <span class="hover-bold" data-label="Choose plants">Choose plants</span>
@@ -90,7 +106,7 @@ $count = count($plants);
 </dialog>
 
 <?php // Choose plants for this stack: the same picker as the collection's, limited to this species ?>
-<?php if ($first['collection_id'] !== null): ?>
+<?php if ($can_choose): ?>
 <dialog class="modal modal-wide" id="<?= e($id) ?>-choose" aria-labelledby="<?= e($id) ?>-choose-title">
   <form class="modal-form" method="post" action="<?= e(url('garden.php' . ($first['collection_id'] !== null ? '?collection=' . $first['collection_id'] : ''))) ?>">
     <?= csrf_field() ?>
