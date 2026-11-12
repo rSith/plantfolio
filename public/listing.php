@@ -1,10 +1,11 @@
 <?php
 // Listing Detail (P11, wireframe p18): everything needed to decide on a swap, then the owner's contact details once
-// the member says "I'm interested" (COM-08, UI half). listing.php?id=7 shows Nimali's pothos cuttings.
+// the member says "I'm interested" (COM-08, COM-09). listing.php?id=7 shows Nimali's pothos cuttings.
 // Public · interest needs login: anyone may read a listing; a visitor's button leads to Log in and back here.
 // State A (before interest): a short note and "I'm interested". State B (after): the owner's contact details, only the
 // fields the owner chose to share. The owner sees their own listing instead, and a closed listing takes no interest.
-// Reads $mock_listings, $mock_listing_photos, $mock_listing_interests, $mock_user_contacts, $mock_users and the plants.
+// Reads the listings, photos and interests from the database (includes/exchange-data.php, through mock-data.php);
+// contact details come only from listing_contact(), which answers the owner and a member with a live interest.
 
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';
@@ -67,9 +68,10 @@ $my_interest = ($my_row && $my_row['status'] !== 'withdrawn') ? $my_row : null;
 // ── I'm interested · Withdraw interest ──────────────────
 // Post/Redirect/Get: the form posts to this page, the change is made, then the browser is sent back to the listing's
 // address. A reload repeats only that GET, never the POST, so an interest is never sent twice.
-// Stage B, before anything else: check the CSRF token. The checks below stay, because a hand-made request can skip the
-// form: only a member who is not the owner can act, only on an open listing, and only once.
+// The CSRF token first. The rules (a member who is not the owner, an open listing, once) are checked here and again
+// inside the SQL of send_interest(), because a hand-made request can skip the form.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();
     $back = 'listing.php?id=' . $listing['id'];
 
     if (!$current_user) {
@@ -85,9 +87,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // The textarea's maxlength counts a line break as one character, but the browser sends it as two (\r\n),
             // so each \r\n becomes \n first: otherwise a note the textarea accepted would lose its last words here.
             $note = mb_substr(trim(str_replace("\r\n", "\n", post_text('note'))), 0, 300);
-            mock_send_interest($listing['id'], $current_user['id'], $note === '' ? null : $note);
+            send_interest($current_user['id'], $listing['id'], $note === '' ? null : $note);
         } elseif ($action === 'withdraw' && $my_interest) {
-            mock_withdraw_interest($my_interest);
+            withdraw_interest($current_user['id'], $listing['id']);
             $back .= '&withdrawn=1';   // the page it returns to says "Interest withdrawn", like Settings' ?saved=
         }
     }
@@ -134,28 +136,12 @@ if ($listing['plant_id'] !== null) {
 
 // ── Contact details (p18, element 6) ────────────────────
 
-/**
- * The contact details an owner chose to share on a listing (share_email, share_phone on the listing form, P12).
- * A field that is not shared is null, and so is a phone the owner does not have.
- */
-function shared_contact($listing, $contact)
-{
-    return [
-        'email' => $listing['share_email'] ? $contact['email'] : null,
-        'phone' => $listing['share_phone'] ? $contact['phone'] : null,
-    ];
-}
-
-// State B only: a live interest in an open listing. Stage B fetches them in one query that joins listing_interests,
-// so without an interest it returns no row at all:
-//   SELECT IF(l.share_email, u.email, NULL) AS email, IF(l.share_phone, u.phone, NULL) AS phone
-//   FROM exchange_listings l JOIN users u ON u.id = l.user_id
-//   JOIN listing_interests i ON i.listing_id = l.id AND i.user_id = ? AND i.status <> 'withdrawn'
-//   WHERE l.id = ? AND l.status = 'open'
-$contact = ($my_interest && $is_open) ? shared_contact($listing, $mock_user_contacts[$listing['user_id']]) : null;
+// State B only: a live interest in an open listing. listing_contact() (exchange-data.php) joins listing_interests, so
+// without a live interest it returns no row at all, and only the fields the owner chose to share are filled.
+$contact = ($my_interest && $is_open) ? listing_contact($listing['id'], $current_user['id']) : null;
 
 // The owner sees which of their own details interested members will get (their own data, so nothing is revealed)
-$own_contact = ($is_owner && $is_open) ? shared_contact($listing, $mock_user_contacts[$listing['user_id']]) : null;
+$own_contact = ($is_owner && $is_open) ? listing_contact($listing['id'], $current_user['id']) : null;
 
 /** A phone number as a tel: address keeps only the digits and the +: "+94 70 000 5678" gives "tel:+94700005678". */
 function tel_href($phone)

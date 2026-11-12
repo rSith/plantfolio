@@ -1,16 +1,21 @@
 <?php
 // My Exchanges (P13, wireframe p20): the owner's control room for swaps: which listings are open, who is interested,
-// and which trades still need a rating (COM-10, UI half). Members only.
+// and which trades still need a rating (COM-10, COM-11, COM-12). Members only.
 // Four tabs, each with its own address: ?tab=listings, ?tab=received (the default, as drawn on p20), ?tab=sent and
 // ?tab=ratings. ?listing=7 picks the listing whose interest table is shown (Listing Detail's "Manage in My exchanges").
-// "Mark as exchanged" and "Submit rating" work in the preview session (mock_mark_exchanged(), mock_rate_exchange()), like
-// "I'm interested" on Listing Detail, so a demo can walk through a whole swap; stage B saves them in the database.
+// "Mark as exchanged" and "Submit rating" save to the database (mark_exchanged(), rate_exchange() in
+// includes/exchange-data.php), whose SQL checks again that only the owner closes, and only the two members rate, once.
 
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';
 
 // Members only: a visitor is sent to Log in and comes back here afterwards (includes/auth.php, CORE-10)
 require_login();
+
+// Every form on this page (Mark as exchanged, Submit rating) carries a CSRF token
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();
+}
 
 $me = $current_user['id'];
 
@@ -64,13 +69,8 @@ foreach ($mock_listings as $listing) {
     $exchanges[$listing['id']] = ['listing' => $listing, 'other' => $mock_users[$other_id], 'is_owner' => $listing['user_id'] === $me];
 }
 
-// The ratings the member gave: the mock rows with a comment, and the ones given in this preview. A rating without a
-// comment is only a number in $mock_rating_counts, with no listing attached; none of the member's are like that.
-$given = array_merge(
-    $mock_preview_ratings,
-    array_values(array_filter($mock_user_ratings, fn ($rating) => $rating['rater_id'] === $me))
-);
-usort($given, fn ($a, $b) => $b['created_at'] <=> $a['created_at']);
+// The ratings the member gave, with or without a comment, newest first (ratings_with_names($me) in mock-data.php)
+$given = $mock_preview_ratings;
 $rated_listing_ids = array_column($given, 'listing_id');
 
 // Waiting for a rating: finished exchanges the member has not rated yet, the most recent first
@@ -169,8 +169,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $row = $interest;
             }
         }
-        if ($row && $listings_by_id[$row['listing_id']]['status'] === 'open') {
-            mock_mark_exchanged($row['listing_id'], $row['user_id']);
+        if ($row && $listings_by_id[$row['listing_id']]['status'] === 'open' && mark_exchanged($me, $row['id'])) {
             header('Location: ' . $tab_url('received', ['listing' => $row['listing_id'], 'exchanged' => 1]) . '#interests');
             exit;
         }
@@ -197,7 +196,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $rate_errors[$id] = 'Choose from 1 to 5 stars.';
             $tab = 'ratings';
         } else {
-            mock_rate_exchange($id, $me, $exchange['other']['id'], (int) $score, $comment === '' ? null : $comment);
+            rate_exchange($me, $id, (int) $score, $comment === '' ? null : $comment);
             header('Location: ' . $tab_url('ratings', ['rated' => $id]));
             exit;
         }
@@ -211,7 +210,7 @@ $just_exchanged = get_text('exchanged') === '1' && $selected && $selected['statu
                   && isset($exchanges[$selected['id']]) && isset($waiting[$selected['id']]);
 $rated_param    = get_text('rated');
 $just_rated     = null;
-foreach ($mock_preview_ratings as $rating) {
+foreach ($given as $rating) {
     if (ctype_digit($rated_param) && $rating['listing_id'] === (int) $rated_param) {
         $just_rated = $mock_users[$rating['rated_id']];
     }
@@ -222,6 +221,12 @@ $score_words = [1 => 'Poor', 2 => 'Fair', 3 => 'Good', 4 => 'Great', 5 => 'Excel
 
 // The member's own public profile, on its Ratings tab: the ratings other people gave them (P14)
 $my_ratings_url = query_url('user.php', ['u' => $current_user['username'], 'tab' => 'ratings']);
+
+// The owner is now looking at this listing's interest table: its New rows count as seen from the next visit on
+// (p20, UX notes). This page still shows them as New, because $received was read before this UPDATE.
+if ($tab === 'received' && $selected) {
+    mark_interests_seen($me, $selected['id']);
+}
 
 $page_title = 'My exchanges';
 $page_css   = 'my-exchanges.css';

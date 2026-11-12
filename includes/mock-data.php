@@ -47,24 +47,15 @@ $current_user = [
 ];
 
 // Who is logged in: the real session (includes/auth.php, CORE-09). A visitor has no users row, so $current_user is null.
-// Stage B bridge: Nimali (user 1) keeps the mock numbers that are not read from the database yet (swaps, ratings,
-// new interests), with her real row laid over the mock one. Any other member starts those at 0, gets a public row in
-// $mock_users below, and keeps their own preview lists in the session ($real_new_member, preview_key()). Their garden
-// itself comes from the database since step 3.1 (see "the garden data comes from the database" further down).
-// (The stage F ?member and ?guest shortcuts were removed with the real login: they would let anyone see Nimali's pages
-// without her password. Log in as nimali.grows, see database/README.md.)
+// The member's counts and trader numbers are added from the database further down (steps 3.1 and 4.1); these zeros
+// only make sure every key exists until then. (The stage F ?member and ?guest shortcuts were removed with the real
+// login: they would let anyone see Nimali's pages without her password. Log in as nimali.grows, see database/README.md.)
 start_session();
-$real_new_member = false;
-$session_user    = current_user();
-if ($session_user === null) {
-    $current_user = null;
-} elseif ($session_user['id'] === 1) {
-    $current_user = array_merge($current_user, $session_user);
-} else {
-    $current_user = $session_user + ['plant_count' => 0, 'collection_count' => 0, 'swap_count' => 0,
-                                      'rating_avg' => 0, 'rating_count' => 0, 'new_interest_count' => 0];
-    $real_new_member = true;
-}
+$session_user = current_user();
+$current_user = $session_user === null ? null : $session_user + [
+    'plant_count' => 0, 'collection_count' => 0, 'swap_count' => 0,
+    'rating_avg' => 0, 'rating_count' => 0, 'new_interest_count' => 0,
+];
 
 // Preview switch: ?empty=1 shows Nimali as a brand-new member, before her first plant (state S1). It belongs to the
 // address, not the session, so each browser tab keeps its own: url() (helpers.php) copies empty=1 onto every link and
@@ -72,16 +63,6 @@ if ($session_user === null) {
 // new member would have turned the first tab's next page empty too.) A real new member gets the same view from the
 // bridge above, without ?empty=1.
 $preview_empty = isset($_GET['empty']);
-
-/**
- * Mock-only: the session key of one list of preview actions (interests, exchanges, ratings, reminders). The new-member
- * preview keeps its own copy, so two tabs never mix what was done in each: preview_key('ratings') is 'preview_ratings'
- * for the full garden and 'preview_ratings_new' for the new member.
- */
-function preview_key($list)
-{
-    return 'preview_' . $list . (!empty($GLOBALS['preview_empty']) || !empty($GLOBALS['real_new_member']) ? '_new' : '');
-}
 
 // Nimali's plants — rows of `plants` (wireframe p11), each joined with:
 //   plant_species  → scientific_name, common_name
@@ -426,19 +407,6 @@ $mock_listing_photos = [
     ['id' => 303, 'listing_id' => 8, 'path' => 'mock/vera.svg',   'created_at' => mock_date(-3) . ' 17:40:00'],
 ];
 
-// Contact details — the email and phone columns of `users`, keyed by user id. They are kept apart from $mock_users
-// (what other people see) because one page reads them, in one state: Listing Detail after "I'm interested", and then
-// only the fields the owner chose to share (share_email, share_phone). Stage B selects them in that one query only.
-// Nimali's are on p18 and p19 (the same as $current_user); the others are invented, at example.com, a domain kept for
-// examples. Dinesh gave no phone number: phone is optional, so a listing can never share a phone its owner does not have.
-$mock_user_contacts = [
-    1 => ['id' => 1, 'email' => 'nimali.p@example.com',  'phone' => '+94 77 000 1234'],
-    2 => ['id' => 2, 'email' => 'amaya.m@example.com',   'phone' => '+94 76 000 2345'],
-    3 => ['id' => 3, 'email' => 'kavindi.j@example.com', 'phone' => '+94 71 000 3456'],
-    4 => ['id' => 4, 'email' => 'dinesh.g@example.com',  'phone' => null],
-    5 => ['id' => 5, 'email' => 'ruwan.r@example.com',   'phone' => '+94 70 000 5678'],
-];
-
 // The interests Nimali has sent — rows of `listing_interests` with her user_id: the requester's side, which decides
 // state A or B on Listing Detail. status is new (the owner has not opened it yet), seen, or withdrawn (the table plan's
 // ➕ column); a withdrawn row no longer counts. Stage B: SELECT … FROM listing_interests WHERE listing_id = ? AND
@@ -453,66 +421,6 @@ $mock_listing_interests = [
      'message' => 'Hi Kavindi! Could I have two cuttings? I can bring a peace lily division in return.',
      'status' => 'new', 'created_at' => mock_date(-1) . ' 21:00:00'],
 ];
-
-// The listings whose interest_count above already includes one of these rows (listing 11). Kept before any preview
-// change, so the end of this file can work out the difference.
-$seeded_interest_ids = array_column(
-    array_filter($mock_listing_interests, fn ($interest) => $interest['status'] !== 'withdrawn'),
-    'listing_id'
-);
-
-/**
- * Mock-only: "I'm interested" on Listing Detail (P11). Nothing is saved in stage F, so the new row is kept in the
- * session, like the mock login, and laid over $mock_listing_interests at the end of this file. Every page then agrees:
- * the detail page shows state B, and the listing's card on Exchange counts one more person.
- * Stage B: INSERT INTO listing_interests (listing_id, user_id, message, status) VALUES (?, ?, ?, 'new'), or an UPDATE
- * back to 'new' when the member had withdrawn an earlier interest.
- */
-function mock_send_interest($listing_id, $user_id, $message)
-{
-    $_SESSION[preview_key('interests')][$listing_id] = [
-        'id'         => $_SESSION[preview_key('interests')][$listing_id]['id'] ?? 900 + $listing_id,   // made up: stage B's AUTO_INCREMENT
-        'listing_id' => $listing_id,
-        'user_id'    => $user_id,
-        'message'    => $message,
-        'status'     => 'new',
-        'created_at' => date('Y-m-d H:i:s'),
-    ];
-}
-
-/** Mock-only: "Withdraw interest". Stage B: UPDATE listing_interests SET status = 'withdrawn' WHERE id = ? AND user_id = ?. */
-function mock_withdraw_interest($interest)
-{
-    $_SESSION[preview_key('interests')][$interest['listing_id']] = array_merge($interest, ['status' => 'withdrawn']);
-}
-
-/**
- * Mock-only: "Mark as exchanged" on My exchanges (P13). Kept in the session like an interest, and laid over
- * $mock_listings at the end of this file: the listing closes on every page, and the exchange waits for a rating.
- * Stage B: UPDATE exchange_listings SET status = 'closed', exchanged_with = ?, exchanged_at = NOW() WHERE id = ? AND user_id = ?
- */
-function mock_mark_exchanged($listing_id, $user_id)
-{
-    $_SESSION[preview_key('exchanges')][$listing_id] = ['exchanged_with' => $user_id, 'exchanged_at' => date('Y-m-d H:i:s')];
-}
-
-/**
- * Mock-only: "Submit rating" on My exchanges (P13), one user_ratings row kept in the session.
- * Stage B: INSERT INTO user_ratings (rater_id, rated_id, listing_id, score, comment) VALUES (?, ?, ?, ?, ?); the
- * UNIQUE (rater_id, listing_id) key refuses a second rating of the same exchange by the same member.
- */
-function mock_rate_exchange($listing_id, $rater_id, $rated_id, $score, $comment)
-{
-    $_SESSION[preview_key('ratings')][$listing_id] = [
-        'id'         => 900 + $listing_id,   // made up: stage B's AUTO_INCREMENT
-        'rater_id'   => $rater_id,
-        'rated_id'   => $rated_id,
-        'listing_id' => $listing_id,
-        'score'      => $score,
-        'comment'    => $comment,
-        'created_at' => date('Y-m-d H:i:s'),
-    ];
-}
 
 // ── Landing page (P01, CORE-27) ─────────────────────────
 
@@ -1092,19 +1000,39 @@ if ($viewer_id) {
     // Real totals instead of the typed ones (Nimali's 20 plants and 3 collections become the 12 and 3 she has)
     $current_user = array_merge($current_user, garden_counts($viewer_id));
 }
-// Every member, so any public plant finds its owner (Community cards, the Plant Profile's owner card). The sample
-// members keep their typed swaps and ratings until Phase 4; everyone else starts at 0.
-$typed_member_numbers = $mock_users;
-$mock_users = [];
+// Every member, so any public plant finds its owner (Community cards, the Plant Profile's owner card), with their
+// trader numbers (ratings received, finished swaps) from the database (exchange-data.php, step 4.1).
+require_once __DIR__ . '/exchange-data.php';
+$trader_numbers = trader_numbers();
+$mock_users     = [];
 foreach (public_members() as $member_id => $member) {
-    $mock_users[$member_id] = $member + ($typed_member_numbers[$member_id] ?? ['swap_count' => 0, 'rating_avg' => 0, 'rating_count' => 0]);
+    $mock_users[$member_id] = $member + ($trader_numbers[$member_id] ?? ['swap_count' => 0, 'rating_avg' => 0.0, 'rating_count' => 0]);
+}
+if ($viewer_id) {
+    $current_user = array_merge($current_user, $trader_numbers[$viewer_id] ?? [],
+                                ['new_interest_count' => new_interest_count($viewer_id)]);
 }
 
-// A member other than the samples needs contact details like theirs, for Listing Detail's contact reveal (until the
-// exchange reads the database in Phase 4). Their public row in $mock_users comes from the database above.
-if ($real_new_member) {
-    $mock_user_contacts[$current_user['id']] = ['id' => $current_user['id'], 'email' => $current_user['email'], 'phone' => $current_user['phone']];
+// ── Stage B, step 4.1: the exchange comes from the database ─────────────────
+// Listings, their photos, interests sent and received, ratings, towns and other members' public collections. Contact
+// details are not here at all: listing.php asks listing_contact() for them, which only answers the owner and a member
+// with a live interest.
+$mock_towns    = towns_by_name();
+$mock_listings = all_listings();
+// distance_km: from the viewer's town to the listing's town, centre to centre (Haversine, town_distance_km() in
+// helpers.php); null for a visitor or a member without a town, and the pages then hide the distance
+foreach ($mock_listings as $index => $listing) {
+    $mock_listings[$index]['distance_km'] = !empty($current_user['location'])
+        ? town_distance_km($mock_towns, $current_user['location'], $listing['location'])
+        : null;
 }
+$mock_listing_photos        = all_listing_photos();
+$mock_listing_interests     = $viewer_id ? sent_interests($viewer_id) : [];
+$mock_received_interests    = $viewer_id ? received_interests($viewer_id) : [];
+$mock_user_ratings          = ratings_with_names();                                 // every written review
+$mock_rating_counts         = rating_counts();
+$mock_community_collections = others_public_collections($viewer_id);
+$mock_preview_ratings       = $viewer_id ? ratings_with_names($viewer_id) : [];   // the ratings the viewer gave
 
 // (Since step 3.1 a real member's garden comes from the database, so only the ?empty=1 preview needs emptying.)
 if ($preview_empty && $current_user && current_page() !== 'index.php') {
@@ -1140,45 +1068,6 @@ if ($preview_empty && $current_user && current_page() !== 'index.php') {
     // The interests she sent are hers too. Interests she sends after ?empty come from the session, below.
     $mock_listing_interests = [];
 }
-
-// Nimali's interests as the preview changed them (mock_send_interest(), mock_withdraw_interest()): a row kept in the
-// session replaces the mock row of the same listing. Built here, after the ?empty switch, so a brand-new Nimali starts
-// with none but keeps the ones she sends. A visitor's pages count them too: they are Nimali's rows, whoever looks.
-foreach ($_SESSION[preview_key('interests')] ?? [] as $preview_row) {
-    $mock_listing_interests = array_values(array_filter(
-        $mock_listing_interests,
-        fn ($interest) => $interest['listing_id'] !== $preview_row['listing_id']
-    ));
-    $mock_listing_interests[] = $preview_row;
-}
-
-// interest_count then follows, as a COUNT() on listing_interests would: one more where she is interested now and was
-// not in the mock data, one less where she was (listing 11) and is not any more. So the card on Exchange and the
-// detail page always show the same number. Stage B: COUNT(*) … WHERE status <> 'withdrawn' does this by itself.
-$active_interest_ids = array_column(
-    array_filter($mock_listing_interests, fn ($interest) => $interest['status'] !== 'withdrawn'),
-    'listing_id'
-);
-foreach ($mock_listings as $index => $listing) {
-    $mock_listings[$index]['interest_count'] += (int) in_array($listing['id'], $active_interest_ids, true)
-                                              - (int) in_array($listing['id'], $seeded_interest_ids, true);
-}
-
-// Listings Nimali marked as exchanged in the preview (mock_mark_exchanged()): closed, with the member and the date, as
-// stage B's UPDATE leaves them. Only an open listing can change, so an old row in the session can do no harm.
-// Like the interests above, they count for every viewer: a visitor no longer finds the listing on the Exchange page.
-foreach ($_SESSION[preview_key('exchanges')] ?? [] as $listing_id => $exchange) {
-    foreach ($mock_listings as $index => $listing) {
-        if ($listing['id'] === $listing_id && $listing['status'] === 'open') {
-            $mock_listings[$index] = array_merge($listing, ['status' => 'closed'], $exchange);
-        }
-    }
-}
-
-// Ratings Nimali gave in the preview (mock_rate_exchange()). Only My exchanges reads them: the exchange moves from
-// "Waiting for your rating" to "Ratings you gave". The rated member's average and reviews follow in stage B, where the
-// INSERT makes every COUNT() and AVG() on user_ratings include the new row.
-$mock_preview_ratings = array_values($_SESSION[preview_key('ratings')] ?? []);
 
 // Every public plant in the community, as Explore (P09) searches them: Nimali's public plants and everyone else's,
 // each joined with its owner (users: username, full_name, avatar, location), plus two calculated columns:
