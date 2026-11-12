@@ -309,34 +309,9 @@
   flex-basis: 100%;
 }
 
-.care-guide-list {
-  display: grid;
-  gap: var(--space-8);
-  margin: var(--space-16) 0 var(--space-8);
-  padding: var(--space-16);
-  border-radius: var(--radius-input);
-  background: var(--color-cream);
-}
-
-.care-guide-list div {
-  display: grid;
-  grid-template-columns: 96px 1fr;
-  gap: var(--space-8);
-}
-
-.care-guide-list dt {
-  font-size: var(--text-small);
-  font-weight: var(--weight-semibold);
-}
-
-.care-guide-list dd {
-  margin: 0;
-  font-size: var(--text-body-sm);
-}
-
-.care-guide-notes {
-  margin: 0;
-  font-size: var(--text-body-sm);
+/* The AI care guide card (components.css) under the buttons */
+.care-guide > .ai-guide {
+  margin-top: var(--space-16);
 }
 
 /* ── Before a photo: what the result will look like ── */

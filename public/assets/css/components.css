@@ -2736,3 +2736,191 @@ textarea.input {
 .interval-input {
   width: 96px;
 }
+
+/* Moved from plant.css (12 Nov): the card is also shown by Identify a plant (identify.php), so it is shared. */
+/* ── AI care guide (partials/care-guide.php) ────────── */
+/* Kept in one block so its look is easy to change: a white card with a header, five small cards in a grid and a
+   footer; the sparkle marks AI content, as in the story. */
+
+/* A flex column, so when the card is stretched the extra room goes under the tiles and the footer stays last */
+.ai-guide {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-white);
+}
+
+.ai-guide-head {
+  padding: var(--space-24) var(--space-24) var(--space-16);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.ai-guide-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
+}
+
+.ai-guide-title .icon {
+  color: var(--color-leaf);
+}
+
+.ai-guide-meta {
+  margin: var(--space-4) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-small);
+}
+
+/* Five small tiles: one column on a phone, two from a tablet up. Grid rows stretch by default, so the two tiles
+   of a row are always the same height. When the card is stretched to line up with the left column, flex: 1 gives
+   the list the extra height and the rows share it (align-content: stretch), so no empty band appears above the
+   footer (Ranshitha's request, 11 Nov). */
+.ai-guide-list {
+  display: grid;
+  flex: 1;
+  align-content: stretch;
+  gap: var(--space-12);
+  margin: 0;
+  padding: var(--space-24);
+}
+
+/* No border: a soft beige tile on the white card */
+.ai-guide-item {
+  padding: var(--space-24);
+  border-radius: var(--radius-input);
+  background: var(--color-cream);
+}
+
+/* Icon and title on top, the text below */
+.ai-guide-item dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.ai-guide-item dd {
+  margin: var(--space-8) 0 0;
+  font-size: var(--text-body-sm);
+}
+
+@media (min-width: 768px) {
+  .ai-guide-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Five cards: the last one would sit alone, so it spans both columns */
+  .ai-guide-item:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A small sage circle behind each section's icon */
+.ai-guide-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-sage);
+  color: var(--color-leaf);
+}
+
+/* The cards sit on cream, so their icon circles turn white to stay visible */
+.ai-guide-item .ai-guide-icon {
+  background: var(--color-white);
+}
+
+.ai-guide-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-16);
+  padding: var(--space-12) var(--space-24);
+  border-top: 1px solid var(--color-line);
+}
+
+.ai-guide-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-small);
+}
+
+/* Generating: a status line, then grey bars where the five texts will appear */
+.ai-guide-status {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-12);
+  margin: 0;
+  padding: var(--space-12) var(--space-24);
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-sage);
+  color: var(--color-forest);
+  font-size: var(--text-body-sm);
+}
+
+.ai-guide-status .spinner {
+  flex-shrink: 0;
+  margin-top: var(--space-4);
+  border-color: var(--color-white);
+  border-top-color: var(--color-leaf);
+}
+
+.ai-guide-skeleton {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.ai-guide-skeleton span {
+  display: block;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-neutral-bg);
+  animation: ai-guide-pulse 1.4s ease-in-out infinite;
+}
+
+.ai-guide-skeleton span:last-child {
+  width: 60%;
+}
+
+@keyframes ai-guide-pulse {
+  50% { opacity: 0.5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-guide-skeleton span {
+    animation: none;
+  }
+}
+
+/* Offline, unreadable answer or no species: what happened and what to do next */
+.ai-guide-problem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-12);
+  padding: var(--space-24);
+}
+
+.ai-guide-problem-title {
+  margin: 0;
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.ai-guide-problem-text {
+  margin: var(--space-4) 0 var(--space-12);
+  color: var(--color-muted);
+  font-size: var(--text-body-sm);
+}

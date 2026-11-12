@@ -15,6 +15,7 @@ require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';
 require_once __DIR__ . '/../includes/upload.php';
 require_once __DIR__ . '/../includes/ml-client.php';
+require_once __DIR__ . '/../includes/care-guide.php';
 
 // Members only: a visitor is sent to Log in and comes back here afterwards (includes/auth.php, CORE-10)
 require_login();
@@ -74,6 +75,20 @@ if ($result) {
     $is_unsure = $top_level['key'] === 'low';   // below 60%: shown as S3, never as an answer
     $guide     = $species_by_name[$top['label']] ?? null;   // the model may name a species the guide does not have yet
     $others    = array_slice($result['predictions'], 1);
+
+    // AI care guide (ML-12): the same saved guide per species as the Plant Profile, for any species the model names,
+    // not only those in our species list. None saved yet: the card shows Generating, and care-guide.js asks the LLM
+    // once the member opens "Read care guide". No guide for an unsure result: it is not an answer.
+    if (!$is_unsure) {
+        $guide_species = $top['label'];
+        $guide_row     = care_guide_get($guide_species);
+        $guide_state   = $guide_row ? 'ready' : 'generating';
+        // After a problem, care-guide.js reloads with &guide=offline or invalid: the card then opens with the message
+        $guide_problem = get_text('guide');
+        if (in_array($guide_problem, ['generating', 'offline', 'invalid'], true)) {
+            $guide_state = $guide_problem;
+        }
+    }
 }
 
 /** "Water about once a week" from a species' interval: 7 days reads as a week, 14 as two weeks. */
@@ -93,6 +108,7 @@ $add_url = $result ? url('plant-form.php?prediction=' . $result['id']) : url('pl
 
 $page_title = 'Identify a plant';
 $page_css   = 'tools.css';
+$page_js    = 'care-guide.js';   // writes a missing AI care guide once "Read care guide" is opened
 
 include __DIR__ . '/../includes/header.php';
 ?>
@@ -243,19 +259,21 @@ include __DIR__ . '/../includes/header.php';
           <div class="tool-actions">
             <?php // Nothing is saved until Save on the plant form: the AI suggests, the member decides ?>
             <a class="btn btn-primary" href="<?= e($add_url) ?>"><?= icon('plus') ?> Add to my garden</a>
-            <?php if ($guide): ?>
-              <?php // "Read care guide" opens the species guide right here: <details> needs no JavaScript ?>
-              <details class="care-guide">
-                <summary class="btn btn-secondary"><?= icon('book-open') ?> Read care guide</summary>
-                <dl class="care-guide-list">
-                  <div><dt>Light</dt><dd><?= e($guide['light']) ?></dd></div>
-                  <div><dt>Water</dt><dd><?= e($guide['water']) ?></dd></div>
-                  <div><dt>Humidity</dt><dd><?= e($guide['humidity']) ?></dd></div>
-                  <div><dt>Pets</dt><dd><?= $guide['pet_safe'] ? 'Safe for cats and dogs' : 'Toxic to cats and dogs' ?></dd></div>
-                </dl>
-                <p class="care-guide-notes"><?= e($guide['notes']) ?></p>
-              </details>
-            <?php endif; ?>
+            <?php // "Read care guide" opens the AI care guide right here. <details> opens without JavaScript; a saved
+                  // guide is already in the page, a new one is written once it is opened. Open after a problem. ?>
+            <details class="care-guide"<?= in_array($guide_state, ['offline', 'invalid'], true) ? ' open' : '' ?>>
+              <summary class="btn btn-secondary"><?= icon('book-open') ?> Read care guide</summary>
+              <?php partial('care-guide', [
+                  'plant'     => null,
+                  'is_owner'  => false,
+                  'state'     => $guide_state,
+                  'guide'     => $guide_row['guide'] ?? null,
+                  'guide_row' => $guide_row,
+                  'species'   => $guide_species,
+                  'source'    => ['prediction' => $result['id']],
+                  'retry_url' => url('identify.php?prediction=' . $result['id']),
+              ]); ?>
+            </details>
           </div>
         </section>
 
