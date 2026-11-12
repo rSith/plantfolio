@@ -133,8 +133,9 @@ if ($is_edit) {
     $values = [
         'title'           => $listing['title'],
         'type'            => $listing['type'],
-        'looking_for'     => $listing['looking_for'],
-        'description'     => $listing['description'],
+        // Both are optional, so the row may hold NULL: the form works with '' (mb_strlen(null) is deprecated in PHP 8.1+)
+        'looking_for'     => $listing['looking_for'] ?? '',
+        'description'     => $listing['description'] ?? '',
         'species'         => $listing['plant_id'] === null ? $listing['scientific_name'] : '',
         'size'            => $listing['size'] ?? '',
         'plant_condition' => $listing['plant_condition'] ?? '',
@@ -148,7 +149,8 @@ if ($is_edit) {
     ];
 } elseif ($plant) {
     // "Title is suggested from the plant name and species, and can be changed" (p19, UX notes)
-    $values['title'] = $plant['common_name'] . ' from ' . $plant['nickname'];
+    // A plant with no species yet has no common name: its nickname alone, not " from Spike"
+    $values['title'] = ($plant['common_name'] ?? '') !== '' ? $plant['common_name'] . ' from ' . $plant['nickname'] : $plant['nickname'];
     $title_suggested = true;
     // The species table already knows whether the plant is safe for pets: tick Pet friendly for the owner
     if (!empty($mock_species[$plant['species_id']]['pet_safe'])) {
@@ -206,6 +208,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['plant'] = 'Choose a plant from your garden, or "Not in my garden".';
     } elseif ($choice === 'none' && !$photo_sent && !$has_own_photo) {
         $errors['photo'] = 'Add a photo, so people can see what you offer.';
+    } elseif ($plant && ($plant['photo'] ?? '') === '') {
+        // A plant may be saved without a photo, but a listing cannot (exchange_listings.photo is NOT NULL, and every
+        // card shows one). Said here in words: before, this ended in a database error page.
+        $errors['plant'] = $plant['nickname'] . ' has no photo yet. Add one on its Edit page first, or choose "Not in my garden" and add a photo here.';
     }
     if ($values['title'] === '') {
         $errors['title'] = 'Give your listing a title.';
@@ -298,14 +304,14 @@ $describe = function ($name, $hint_id = null) use ($errors) {
 // ── Live preview (p19, element 6) ───────────────────────
 // The card exactly as it will appear on the Exchange page (P10), drawn by the same partial. Here it shows the chosen
 // plant and what the form holds now; week 6 JavaScript updates it while the member types.
-// A plant from the garden lends its photo; an edited listing keeps its own; nothing chosen shows the empty pot.
+// A plant from the garden lends its photo; an edited listing keeps its own; nothing chosen shows the neutral no-photo picture.
 
 if ($plant) {
     $preview_photo = ($is_edit && $listing['plant_id'] === $plant['id']) ? $listing['photo'] : $plant['photo'];
 } elseif ($is_edit && $listing['plant_id'] === null) {
     $preview_photo = $listing['photo'];
 } else {
-    $preview_photo = 'empty-garden.svg';
+    $preview_photo = null;   // photo_url(null) draws the neutral no-photo picture; a bare file name pointed into uploads/ (a broken image)
 }
 $preview_type = array_key_exists($values['type'], $types) ? $values['type'] : 'swap';
 

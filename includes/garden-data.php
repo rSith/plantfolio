@@ -701,6 +701,26 @@ function forget_photo(?string $path): void
     }
 }
 
+/**
+ * Every photo file a member's rows point at: avatar, plant photos, gallery, Story, listings and AI scans. Read before
+ * the account is deleted (Settings), because the rows vanish with it (CASCADE) and only they know the file names.
+ * Afterwards each path goes through forget_photo(), which deletes a file only when nothing else still uses it.
+ */
+function member_photo_files(int $user_id): array
+{
+    $stmt = db()->prepare(
+        'SELECT avatar FROM users WHERE id = :a
+         UNION SELECT photo FROM plants WHERE user_id = :b
+         UNION SELECT ph.path FROM plant_photos ph JOIN plants p ON p.id = ph.plant_id WHERE p.user_id = :c
+         UNION SELECT h.photo FROM health_logs h JOIN plants p ON p.id = h.plant_id WHERE p.user_id = :d
+         UNION SELECT photo FROM exchange_listings WHERE user_id = :e
+         UNION SELECT lp.path FROM listing_photos lp JOIN exchange_listings l ON l.id = lp.listing_id WHERE l.user_id = :f
+         UNION SELECT image_path FROM ml_predictions WHERE user_id = :g'
+    );
+    $stmt->execute(array_fill_keys(['a', 'b', 'c', 'd', 'e', 'f', 'g'], $user_id));
+    return array_values(array_filter($stmt->fetchAll(PDO::FETCH_COLUMN), fn ($path) => $path !== null && $path !== ''));
+}
+
 /** How many plants and collections the member has, private ones included: their own pages show these totals. */
 function garden_counts(int $user_id): array
 {

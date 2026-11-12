@@ -60,18 +60,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             // The foreign keys do almost everything (database/data-dictionary.md): their collections, plants, stories,
             // reminders, likes, AI results, listings, interests and the ratings about them go (CASCADE); reviews they
-            // wrote stay, shown as "Former member" (rater_id SET NULL). Photo files arrive with uploads (CORE-17), and
-            // deleting them joins this step then.
+            // wrote stay, shown as "Former member" (rater_id SET NULL). The rows only hold file names, so the member's
+            // photo files are listed first (member_photo_files()) and deleted after the rows are gone: a deleted
+            // account must not leave its photos reachable in public/uploads/.
             // One step is done by hand first. A review the member wrote on their OWN listing would be reached twice in
             // one DELETE: the listing's cascade sets its listing_id to NULL while its rater_id still points at the
             // member being deleted, and InnoDB refuses that (error 1452). Clearing rater_id first leaves one path.
             // The transaction makes the two statements all-or-nothing.
+            $files = member_photo_files($me['id']);
             db()->beginTransaction();
-            $stmt = db()->prepare('UPDATE user_ratings SET rater_id = NULL WHERE rater_id = :id');
-            $stmt->execute(['id' => $me['id']]);
-            $stmt = db()->prepare('DELETE FROM users WHERE id = :id');
-            $stmt->execute(['id' => $me['id']]);
-            db()->commit();
+            try {
+                $stmt = db()->prepare('UPDATE user_ratings SET rater_id = NULL WHERE rater_id = :id');
+                $stmt->execute(['id' => $me['id']]);
+                $stmt = db()->prepare('DELETE FROM users WHERE id = :id');
+                $stmt->execute(['id' => $me['id']]);
+                db()->commit();
+            } catch (Throwable $error) {
+                db()->rollBack();   // nothing half deleted, and no file touched
+                throw $error;
+            }
+            foreach ($files as $file) {
+                forget_photo($file);   // skips the shared sample drawings and any file another row still uses
+            }
             log_out();   // also forgets this browser's Remember me token (already gone with the row)
             header('Location: ' . url('index.php'));
             exit;

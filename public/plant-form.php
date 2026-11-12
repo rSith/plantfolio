@@ -286,7 +286,9 @@ if ($kept_photo) {
 if ($is_edit) {
     $values = [
         'nickname'      => $plant['nickname'],
-        'species'       => $plant['scientific_name'],
+        // A species from our list by its scientific name; a name the member typed (custom_species) as they typed it.
+        // Without the second half the field opened empty and Save wiped the typed species.
+        'species'       => $plant['scientific_name'] ?? ($plant['custom_species'] ?? ''),
         'collection_id' => $plant['collection_id'],
         'acquired_on'   => $plant['acquired_on'],
         'health_status' => $plant['health_status'],
@@ -324,7 +326,7 @@ $like_id = filter_input(INPUT_GET, 'like', FILTER_VALIDATE_INT);
 if (!$is_edit && $like_id !== null) {
     foreach ($mock_plants as $row) {
         if ($row['id'] === $like_id && $row['user_id'] === $current_user['id']) {
-            $values['species']       = $row['scientific_name'];
+            $values['species']       = $row['scientific_name'] ?? ($row['custom_species'] ?? '');   // a typed species too
             $values['collection_id'] = $row['collection_id'];
             $values['is_public']     = $row['is_public'];
             $species = $mock_species[$row['species_id']] ?? null;

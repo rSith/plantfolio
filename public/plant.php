@@ -121,8 +121,11 @@ if ($is_owner && $_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
             $message = 'Added to ' . $plant['nickname'] . '’s story.';
             // Watered or Fertilised: that reminder starts again from the day it was done, as Mark done does
+            // Only when this entry is the newest time the task was done: a watering written down later for an earlier
+            // day (last_done is after it) must not pull the reminder back into the past.
             foreach ($mock_plant_reminders as $row) {
-                if ($row['plant_id'] === $plant['id'] && $row['task'] === $kind) {
+                if ($row['plant_id'] === $plant['id'] && $row['task'] === $kind
+                    && ($row['last_done'] === null || $row['last_done'] <= $day)) {
                     $next = $row['repeat_type'] === 'once' ? null : next_due_after($row, $day);
                     reminder_done($current_user['id'], $row['id'], $day, $next);
                     $message .= $next ? ' Next: ' . task_label($kind) . ' on ' . format_day($next) . '.' : '';

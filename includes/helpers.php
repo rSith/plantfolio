@@ -455,6 +455,20 @@ function listing_type($type)
     return $types[$type] ?? $types['swap'];
 }
 
+/**
+ * What a listing's owner wants in return, as the card and Listing Detail print it. "Looking for" is optional on the
+ * listing form, so an empty one gets the same words the form's live preview shows: a free plant asks for nothing,
+ * a swap with nothing named is open to offers.
+ */
+function listing_wants($listing)
+{
+    $wants = trim((string) ($listing['looking_for'] ?? ''));
+    if ($wants !== '') {
+        return $wants;
+    }
+    return $listing['type'] === 'free' ? 'nothing, free to a good home' : 'open to offers';
+}
+
 /** Whole days from today to a date: 0 is today, 3 is in three days, -2 is two days ago. */
 function days_until($date)
 {

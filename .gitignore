@@ -44,3 +44,6 @@ desktop.ini
 # ── Logs & temp ────────────────────────────────────────
 *.log
 tmp/
+
+# QA backups hold real member rows (emails, password hashes): never commit them
+database/backup_*.sql

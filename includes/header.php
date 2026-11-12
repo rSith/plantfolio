@@ -112,7 +112,12 @@ if ($is_member) {
               <?php // Marked only on the page itself: your own profile ('profile' area on user.php) and Settings ?>
               <a class="menu-item" href="<?= e($profile_url) ?>"<?= nav_current($area === 'profile' && current_page() === 'user.php', $profile_url) ?>><?= icon('user') ?> My public profile</a>
               <a class="menu-item" href="<?= e(url('settings.php')) ?>"<?= nav_current(current_page() === 'settings.php', 'settings.php') ?>><?= icon('settings') ?> Settings</a>
-              <a class="menu-item" href="<?= e(url('logout.php')) ?>"><?= icon('log-out') ?> Log out</a>
+              <?php // A form, not a link: logging out changes the session, so it is a POST with the CSRF token.
+                    // As a plain link, any other website could log a member out with one hidden <img>. ?>
+              <form method="post" action="<?= e(url('logout.php')) ?>">
+                <?= csrf_field() ?>
+                <button class="menu-item" type="submit"><?= icon('log-out') ?> Log out</button>
+              </form>
             </div>
           </details>
         <?php else: ?>

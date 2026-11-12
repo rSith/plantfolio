@@ -17,6 +17,10 @@ body {
   line-height: var(--leading-body);
   color: var(--color-ink);
   background: var(--color-cream);
+  /* Text people type (a nickname, a title, a note, a name) can be one very long word with no space to break at.
+     Without this it pushes its box wider than the screen and the whole page scrolls sideways. Normal words are
+     never split: a word is broken only when it cannot fit on a line by itself. Inherited by every element. */
+  overflow-wrap: anywhere;
 }
 
 h1,

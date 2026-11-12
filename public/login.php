@@ -57,8 +57,11 @@ include __DIR__ . '/../includes/header.php';
       <?php partial('auth-tabs', ['active' => 'login']); ?>
 
       <h1 class="auth-title">Welcome back</h1>
-      <?php if ($next !== ''): ?>
+      <?php // $next is set by "I'm interested" on a listing, and by every members-only page a visitor opened ?>
+      <?php if (str_starts_with($next, 'listing.php')): ?>
         <p class="auth-intro">Log in to show your interest. You will come straight back to the listing.</p>
+      <?php elseif ($next !== ''): ?>
+        <p class="auth-intro">Log in to continue. You will come straight back to the page you opened.</p>
       <?php else: ?>
         <p class="auth-intro">Log in to see what your plants need today.</p>
       <?php endif; ?>

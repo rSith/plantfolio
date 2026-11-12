@@ -78,6 +78,21 @@ function resize_image(string $source, string $target, string $mime, int $width, 
     if (!$image) {
         return false;
     }
+    // A phone held upright stores the picture sideways and adds a note (EXIF "Orientation") telling viewers to turn it.
+    // Re-drawing drops that note, so the turn is done here, or every portrait phone photo would lie on its side.
+    // 3 = upside down, 6 = turn a quarter clockwise, 8 = a quarter anticlockwise (imagerotate() counts anticlockwise).
+    if ($mime === 'image/jpeg' && function_exists('exif_read_data')) {
+        $exif = @exif_read_data($source);
+        $turn = [3 => 180, 6 => -90, 8 => 90][is_array($exif) ? (int) ($exif['Orientation'] ?? 0) : 0] ?? 0;
+        $turned = $turn !== 0 ? imagerotate($image, $turn, 0) : false;
+        if ($turned) {
+            imagedestroy($image);
+            $image  = $turned;
+            $width  = imagesx($image);
+            $height = imagesy($image);
+        }
+    }
+
     $scale = min(1, $max_px / max($width, $height));   // never enlarge a small photo
     $new_w = max(1, (int) round($width * $scale));
     $new_h = max(1, (int) round($height * $scale));

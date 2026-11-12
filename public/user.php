@@ -152,7 +152,7 @@ function review_date($datetime)
 /** The reviewer of a written review, shaped like a users row, so partials/avatar.php can draw them. */
 function review_rater($review)
 {
-    return ['username' => $review['rater_username'], 'full_name' => $review['rater_full_name'], 'avatar' => $review['rater_avatar']];
+    return ['username' => $review['rater_username'] ?? '', 'full_name' => $review['rater_full_name'], 'avatar' => $review['rater_avatar']];
 }
 
 // The owner's note: what other people do not see. Their own pages count everything ($current_user); this page counts
@@ -397,7 +397,12 @@ include __DIR__ . '/../includes/header.php';
               <li class="review">
                 <div class="review-head">
                   <?php partial('avatar', ['member' => review_rater($review), 'size' => 'sm']); ?>
-                  <a class="review-author" href="<?= e(url('user.php?u=' . urlencode($review['rater_username']))) ?>">@<?= e($review['rater_username']) ?></a>
+                  <?php // A writer who deleted their account has no username any more (rater_id is NULL): their name without a link ?>
+                  <?php if ($review['rater_username'] !== null): ?>
+                    <a class="review-author" href="<?= e(url('user.php?u=' . urlencode($review['rater_username']))) ?>">@<?= e($review['rater_username']) ?></a>
+                  <?php else: ?>
+                    <span class="review-author"><?= e($review['rater_full_name']) ?></span>
+                  <?php endif; ?>
                   <?php // The score in figures too ("4/5"): small amber stars on white are hard to count ?>
                   <?php partial('stars', ['score' => $review['score'], 'size' => 'sm', 'show_score' => true]); ?>
                   <time class="review-date" datetime="<?= e(substr($review['created_at'], 0, 10)) ?>"><?= e(review_date($review['created_at'])) ?></time>
@@ -459,7 +464,11 @@ include __DIR__ . '/../includes/header.php';
           <p class="latest-review-by">
             <?php partial('avatar', ['member' => review_rater($latest_review), 'size' => 'sm']); ?>
             <span>
-              <a class="latest-review-author" href="<?= e(url('user.php?u=' . urlencode($latest_review['rater_username']))) ?>">@<?= e($latest_review['rater_username']) ?></a>
+              <?php if ($latest_review['rater_username'] !== null): ?>
+                <a class="latest-review-author" href="<?= e(url('user.php?u=' . urlencode($latest_review['rater_username']))) ?>">@<?= e($latest_review['rater_username']) ?></a>
+              <?php else: ?>
+                <span class="latest-review-author"><?= e($latest_review['rater_full_name']) ?></span>
+              <?php endif; ?>
               · <time datetime="<?= e(substr($latest_review['created_at'], 0, 10)) ?>"><?= e(review_date($latest_review['created_at'])) ?></time>
             </span>
           </p>

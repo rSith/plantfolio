@@ -230,7 +230,7 @@ include __DIR__ . '/../includes/header.php';
         </p>
         <div class="listing-wants">
           <p class="label">Looking for</p>
-          <p><?= e(ucfirst($listing['looking_for'])) ?></p>
+          <p><?= e(ucfirst(listing_wants($listing))) ?></p>
         </div>
       </section>
 

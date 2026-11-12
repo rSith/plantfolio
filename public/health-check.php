@@ -88,11 +88,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // disease gives the plant (disease_guides.status), and the result attached to the plant (ML-16)
             $guide  = disease_guide($result['predicted_label']);
             $status = $guide['status'] ?? (str_ends_with(strtolower($result['predicted_label']), 'healthy') ? 'thriving' : 'needs_attention');
-            add_story_entry($current_user['id'], $plant['id'], [
-                'type' => 'health_check', 'care_task' => null, 'status' => $status, 'source' => 'ml',
-                'prediction_id' => $result['id'], 'note' => prediction_name($result) . ' found by the Health Check.',
-                'photo' => $result['image_path'], 'logged_at' => date('Y-m-d H:i:s'),
-            ]);
+            // One Story entry per result and plant: Save pressed twice (a double click, or Back and Save again)
+            // must not write the same diagnosis into the Story a second time.
+            $saved = db()->prepare('SELECT 1 FROM health_logs WHERE prediction_id = :prediction AND plant_id = :plant');
+            $saved->execute(['prediction' => $result['id'], 'plant' => $plant['id']]);
+            if (!$saved->fetchColumn()) {
+                add_story_entry($current_user['id'], $plant['id'], [
+                    'type' => 'health_check', 'care_task' => null, 'status' => $status, 'source' => 'ml',
+                    'prediction_id' => $result['id'], 'note' => prediction_name($result) . ' found by the Health Check.',
+                    'photo' => $result['image_path'], 'logged_at' => date('Y-m-d H:i:s'),
+                ]);
+            }
             attach_prediction($current_user['id'], $result['id'], $plant['id']);
             header('Location: ' . url('plant.php?id=' . $plant['id']) . '#story-title');
             exit;

@@ -32,7 +32,7 @@ $is_preview = !empty($preview);
       <?php if ($listing['distance_km'] !== null): ?>· <?= $listing['distance_km'] === 0 ? 'in town' : e($listing['distance_km']) . ' km' ?><?php endif; ?>
       · <?= e(time_ago($listing['created_at'])) ?>
     </p>
-    <p class="listing-card-wants"><strong>Looking for:</strong> <?= e($listing['looking_for']) ?></p>
+    <p class="listing-card-wants"><strong>Looking for:</strong> <?= e(listing_wants($listing)) ?></p>
     <div class="listing-card-owner">
       <?php partial('avatar', ['member' => $listing, 'size' => 'sm']); ?>
       <span class="listing-card-username">@<?= e($listing['username']) ?></span>
