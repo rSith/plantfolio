@@ -76,7 +76,7 @@ function care_guide_generate($species, $model = null)
     require_once __DIR__ . '/llm-client.php';
     $keys   = array_keys(care_guide_sections());
     $prompt = 'You are a friendly plant care expert writing for beginners in Sri Lanka (a tropical climate with a '
-            . 'rainy season). Write a short care guide for the plant species "' . $species . '". '
+            . 'rainy season). Write a short care guide for the plant species ' . species_for_prompt($species) . '. '
             . 'Answer with a JSON object with exactly these keys: about, ' . implode(', ', $keys) . '. '
             . 'about: two or three sentences introducing the plant: what it is, where it comes from, what it looks like. '
             . 'Each value is plain text of one or two short sentences, with no lists, no markdown and no HTML. '
@@ -96,6 +96,18 @@ function care_guide_generate($species, $model = null)
     $stmt->execute(['species' => normalise_species($species), 'json' => json_encode($guide, JSON_UNESCAPED_UNICODE),
                     'model' => mb_substr($answer['model'], 0, 50)]);
     return ['state' => 'ready', 'row' => care_guide_get($species)];
+}
+
+/**
+ * A species as the LLM prompt names it: '"Ficus lyrata" (common name: Fiddle-leaf fig)' when our species list knows it,
+ * else just '"<name>"'. With the scientific name alone, llama3 mixed Ficus lyrata up with other figs (tested 12 Nov 2026).
+ */
+function species_for_prompt($species)
+{
+    $stmt = db()->prepare('SELECT common_name FROM plant_species WHERE scientific_name = :name');
+    $stmt->execute(['name' => $species]);
+    $common = $stmt->fetchColumn();
+    return '"' . $species . '"' . ($common !== false && strcasecmp($common, $species) !== 0 ? ' (common name: ' . $common . ')' : '');
 }
 
 /** Forget the saved guide for a species, so the next visit writes a new one (the owner's Regenerate). */
@@ -147,13 +159,19 @@ function care_guide_about($species, $model = null)
     }
 
     require_once __DIR__ . '/llm-client.php';
-    $answer = llm_json('You are a friendly plant expert writing for beginners. Answer with a JSON object with one key, '
-                     . 'about: two or three sentences introducing the plant species "' . $species . '": what it is, '
-                     . 'where it comes from, what it looks like. Plain text only: no markdown, no HTML.', $model);
+    // The answer's shape is shown, because llama3 tends to use the plant's name as the key when only told "one key"
+    $answer = llm_json('You are a friendly plant expert writing for beginners. Introduce the plant species '
+                     . species_for_prompt($species) . ' in two or three sentences: what it is, where it comes from, '
+                     . 'what it looks like. Plain text only: no markdown, no HTML. '
+                     . 'Answer with exactly this JSON shape: {"about": "your sentences"}', $model);
     if (!$answer['ok']) {
         return ['state' => $answer['state']];
     }
     $about = $answer['data']['about'] ?? null;
+    if ($about === null && count($answer['data']) === 1) {
+        // Still one piece of text under another key ({"Ficus lyrata": "…"}): it is the introduction, so keep it
+        $about = reset($answer['data']);
+    }
     if (!is_string($about) || trim($about) === '') {
         return ['state' => 'invalid'];
     }
