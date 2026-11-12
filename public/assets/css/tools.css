@@ -675,6 +675,45 @@
   font-weight: var(--weight-semibold);
 }
 
+/* AI advice for a Pl@ntNet result (disease-guide.js): grey bars while the local LLM writes it, then who wrote it */
+.diagnosis-skeleton span {
+  display: block;
+  flex: 1;
+  height: 10px;
+  margin-top: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--color-neutral-bg);
+  animation: diagnosis-pulse 1.4s ease-in-out infinite;
+}
+
+p.diagnosis-skeleton span + span {
+  width: 60%;
+}
+
+@keyframes diagnosis-pulse {
+  50% { opacity: 0.5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diagnosis-skeleton span {
+    animation: none;
+  }
+}
+
+.diagnosis-ai-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  margin: var(--space-12) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-small);
+}
+
+.diagnosis-ai-note .icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
 .diagnosis-warning {
   margin: var(--space-16) 0 0;
 }

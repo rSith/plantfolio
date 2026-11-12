@@ -114,11 +114,23 @@ function attach_prediction(int $user_id, int $prediction_id, int $plant_id): voi
     $stmt->execute(['plant_id' => $plant_id, 'user_id' => $user_id, 'id' => $prediction_id, 'user_id2' => $user_id]);
 }
 
-/** What the Health Check says about a disease class, from disease_guides: crop, status, cause, symptoms, steps (list). */
+/**
+ * The disease_guides key for a label: our model's whole class name ("Tomato___Early_blight"), or for a Pl@ntNet label
+ * only its EPPO code ("PHYTIN" from "PHYTIN___Phytophthora infestans - Late blight of potato"), which never changes.
+ */
+function disease_guide_key(string $label): string
+{
+    return is_plantnet_disease($label) ? explode('___', $label, 2)[0] : $label;
+}
+
+/**
+ * What the Health Check says about a disease class, from disease_guides: crop, status, cause, symptoms, steps (list).
+ * Our model's guides were written by hand (seed.sql); Pl@ntNet ones by the local LLM (includes/disease-guide.php).
+ */
 function disease_guide(string $label): ?array
 {
     $stmt = db()->prepare('SELECT class_label, crop, cause, symptoms, steps, status FROM disease_guides WHERE class_label = :label');
-    $stmt->execute(['label' => $label]);
+    $stmt->execute(['label' => disease_guide_key($label)]);
     $row = $stmt->fetch();
     if (!$row) {
         return null;

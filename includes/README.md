@@ -15,7 +15,8 @@ Shared PHP logic loaded with `require_once`. Not web-accessible (`.htaccess` den
 | `db.php` | One shared PDO connection from `config/config.php` (exceptions on, emulated prepares off) | CORE-03 · MOD-01 | B (week 8) |
 | `auth.php` | Sessions (`start_session()`), CSRF tokens, `current_user()`, `attempt_login()` with the lockout, `log_in()` / `log_out()`, `require_login()`. Ownership checks come with each page | CORE-09 – CORE-12 · MOD-03 | B |
 | `upload.php` | Secure image upload: `finfo` type check (JPG/PNG), 5 MB, at most 40 megapixels, random names in `public/uploads/<folder>/`, resize to 1600 px when GD is on; `delete_upload()` | CORE-17 · MOD-05 | B |
-| `ml-client.php` | cURL client for the Flask service (multipart image, 10 s timeout, answer checked), `ml_predictions` logging and reading, `disease_guide()` | ML-02, ML-11 · MOD-11 | B (the Flask service itself is not built yet) |
+| `ml-client.php` | cURL client for the Flask service (multipart image, 10 s timeout, answer checked), `ml_predictions` logging and reading, `disease_guide()` and `disease_guide_key()` (a Pl@ntNet result is found by its EPPO code) | ML-02, ML-11 · MOD-11 | B (Flask: `ml-service/app.py`, answers from Pl@ntNet) |
+| `disease-guide.php` | AI advice for a Pl@ntNet Health Check result: `disease_guide_generate()` asks the LLM once per problem and saves it in `disease_guides` (crop empty = written by AI), `disease_guide_clean()` checks the answer | ML-14 (D27) | B |
 
 Every page follows the same pattern:
 ```php

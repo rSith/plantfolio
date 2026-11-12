@@ -148,6 +148,7 @@ $retake_url  = query_url('health-check.php', ['plant' => $plant['id'] ?? '']);
 
 $page_title = 'Plant health check';
 $page_css   = 'tools.css';
+$page_js    = 'disease-guide.js';   // AI advice for a Pl@ntNet result that has none saved yet (does nothing otherwise)
 
 include __DIR__ . '/../includes/header.php';
 ?>
@@ -349,6 +350,21 @@ include __DIR__ . '/../includes/header.php';
                 <li><?= e($step) ?></li>
               <?php endforeach; ?>
             </ol>
+            <?php if ($is_plantnet): ?>
+              <p class="diagnosis-ai-note"><?= icon('sparkles') ?> <span>Advice written by AI. Check it against the leaf.</span></p>
+            <?php endif; ?>
+
+          <?php elseif ($is_plantnet): ?>
+            <?php // No advice saved for this problem yet: grey bars, and disease-guide.js asks the local LLM to write it
+                  // (api/disease-guide.php), as the AI care guide does on the Plant Profile ?>
+            <div class="diagnosis-guide" data-disease-guide data-guide-url="<?= e(url('api/disease-guide.php')) ?>"
+                 data-prediction="<?= e($result['id']) ?>" data-token="<?= e(csrf_token()) ?>">
+              <h3 class="diagnosis-heading" data-guide-part>What we see</h3>
+              <p class="diagnosis-text diagnosis-skeleton" data-guide-part data-guide-symptoms aria-hidden="true"><span></span><span></span></p>
+              <h3 class="diagnosis-heading" data-guide-part>What to do now</h3>
+              <ol class="action-plan diagnosis-skeleton" data-guide-part data-guide-steps aria-hidden="true"><li><span></span></li><li><span></span></li><li><span></span></li></ol>
+              <p class="diagnosis-ai-note" role="status" data-guide-status><?= icon('sparkles') ?> <span>Writing advice with AI. This can take a minute…</span></p>
+            </div>
           <?php endif; ?>
 
           <p class="alert alert-warning diagnosis-warning"><?= icon('triangle-alert') ?> <span>This is a suggestion, not a diagnosis. If more than a third of the plant is affected, get expert advice.</span></p>
