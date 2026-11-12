@@ -1,22 +1,28 @@
 <?php
 // Create Listing (P12, wireframe p19): turns a plant from the member's garden into an exchange listing in a few clicks,
-// with the privacy choices made up front (COM-06, UI half).
+// with the privacy choices made up front (COM-06).
 // listing-form.php starts a new listing. ?plant=43 starts it from Goldie (the "List for exchange" links of My Garden and
 // the Plant Profile already open this address); ?plant=none lists something that is not in the garden, with its own photo.
 // listing-form.php?id=7 edits listing 7 with the same form, filled in, plus "Mark as exchanged" and "Close listing"
 // (p19, UX notes). Members only, and only the owner may edit.
-// Stage F checks the form like stage B will, then moves on without saving. Stage B saves the exchange_listings row
-// (and the photo, CORE-17) and opens the new listing at P11 (p19, element 7).
+// Publish saves the exchange_listings row, its categories and its photo (CORE-17), then opens the listing at P11
+// (p19, element 7). Close listing (edit mode) closes it after a confirmation that names it.
 
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';
+require_once __DIR__ . '/../includes/upload.php';   // the listing's own photo, for something not in the garden
 
 // Members only: a visitor is sent to Log in and comes back here afterwards (includes/auth.php, CORE-10)
 require_login();
 
+// Both forms on this page (Publish, Close listing) carry a CSRF token
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();
+}
+
 // ── Add or edit ─────────────────────────────────────────
 // With ?id= the form edits that listing. Only its owner may, and only while it is open: anyone else, or a closed
-// listing, gets "not found", like the plant form. Stage B checks ownership again when saving.
+// listing, gets "not found", like the plant form. save_listing() checks ownership again when saving.
 // get_text() and ctype_digit() let only a plain number through, as on Listing Detail.
 
 $listing  = null;
@@ -51,6 +57,15 @@ if ($id_param !== '') {
     }
 }
 $is_edit = $listing !== null;
+
+// ── Close listing (edit mode, after the confirmation popup) ──
+// Closed without an exchange: it stays in the member's history, off the Exchange tab. close_listing() closes only the
+// member's own open listing.
+if ($is_edit && $_SERVER['REQUEST_METHOD'] === 'POST' && post_text('action') === 'close') {
+    close_listing($current_user['id'], $listing['id']);
+    header('Location: ' . url('my-exchanges.php?tab=listings'));
+    exit;
+}
 
 // ── Which plant (p19, element 1) ────────────────────────
 // $choice is the member's answer to "1. Which plant?": the id of one of their plants, 'none' for "Not in my garden",
@@ -154,8 +169,8 @@ $water_options    = water_needs();
 // The browser checks the fields first (required, maxlength); these checks repeat them, because the browser's checks
 // can be switched off. Required (p19, UX notes): a plant or a photo, a title, a type and at least one contact method;
 // the town too, because every listing card shows it. An error is printed under its field, and what was typed stays.
-// Stage B, before anything else: check the CSRF token. Then check the photo with finfo (JPG/PNG, 5 MB), resize it to
-// 1600 px, save the row, and open listing.php?id= of the new listing.
+// Then the photo goes through save_upload() (finfo JPG/PNG, 5 MB), save_listing() saves the row and its categories in
+// one transaction, and the browser opens listing.php?id= of the listing.
 
 $errors = [];   // field name => message, printed under that field
 
@@ -212,12 +227,65 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$values['share_email'] && !$values['share_phone']) {
         $errors['share'] = 'Choose at least one way for interested people to contact you.';
     }
+    // The column sizes of exchange_listings (data-dictionary.md): longer text would be refused by the database
+    foreach (['looking_for' => 150, 'size' => 60, 'plant_condition' => 100, 'species' => 150] as $field => $limit) {
+        if (mb_strlen($values[$field]) > $limit) {
+            $errors[$field] = 'Keep this to ' . $limit . ' characters.';
+        }
+    }
+
+    // The photo: a garden plant's own photo; or for something not in the garden a new upload, else the listing's
+    // current one (edit). Saved only once everything else is fine, so a failed save leaves no unused file.
+    $photo = null;
+    if (!$errors) {
+        if ($choice === 'none') {
+            $upload = save_upload('photo', 'listings');
+            if (isset($upload['error'])) {
+                $errors['photo'] = $upload['error'];
+            } else {
+                $photo = $upload['path'] ?? ($has_own_photo ? $listing['photo'] : null);
+            }
+        } else {
+            $photo = $plant['photo'];
+        }
+    }
 
     if (!$errors) {
-        // Stage F: nothing is saved. An edited listing opens its detail page; a new one has no page yet, so the member
-        // goes back to the Exchange tab of Community, where new listings appear (stage B: theirs, at the top).
-        header('Location: ' . ($is_edit ? url('listing.php?id=' . $listing['id']) : url('community.php?tab=exchange')));
-        exit;
+        // The species: the plant's, or for something not in the garden the typed name when it is one of our species
+        // (scientific or common name). A name we do not know leaves species_id NULL (data dictionary).
+        $species_id = $plant['species_id'] ?? null;
+        if ($choice === 'none' && $values['species'] !== '') {
+            foreach ($mock_species as $row) {
+                if (strcasecmp($row['scientific_name'], $values['species']) === 0 || strcasecmp($row['common_name'], $values['species']) === 0) {
+                    $species_id = $row['id'];
+                }
+            }
+        }
+        $saved_id = save_listing($current_user['id'], $is_edit ? $listing['id'] : null, [
+            'plant_id'        => $plant['id'] ?? null,
+            'species_id'      => $species_id,
+            'title'           => $values['title'],
+            'description'     => $values['description'] === '' ? null : $values['description'],
+            'type'            => $values['type'],
+            'looking_for'     => $values['looking_for'] === '' ? null : $values['looking_for'],
+            'town_id'         => $mock_towns[$values['location']]['id'],
+            'km_from_town'    => $values['km_from_town'],
+            'size'            => $values['size'] === '' ? null : $values['size'],
+            'plant_condition' => $values['plant_condition'] === '' ? null : $values['plant_condition'],
+            'light_level'     => $values['light_level'] === '' ? null : $values['light_level'],
+            'water_need'      => $values['water_need'] === '' ? null : $values['water_need'],
+            'photo'           => $photo,
+            'share_email'     => $values['share_email'],
+            'share_phone'     => $values['share_phone'],
+        ], $values['categories']);
+        if ($saved_id !== false) {
+            if ($is_edit && $listing['photo'] !== $photo) {
+                forget_photo($listing['photo']);   // the old photo file, once nothing else uses it
+            }
+            header('Location: ' . url('listing.php?id=' . $saved_id));
+            exit;
+        }
+        $errors['title'] = 'This listing could not be saved: it is closed or not yours.';
     }
 }
 
@@ -281,6 +349,13 @@ include __DIR__ . '/../includes/header.php';
   <?php // multipart/form-data: the only form encoding that can carry a file. The whole two-column layout is inside the
         // form, so Publish in the preview column sends every field. ?>
   <form class="listing-form" method="post" action="<?= e($form_action) ?>" enctype="multipart/form-data">
+    <?= csrf_field() ?>
+    <?php // Text longer than its column: the browser's maxlength stops this, so only a hand-made request gets here ?>
+    <?php foreach (['species' => 'Species', 'looking_for' => 'Looking for', 'size' => 'Size', 'plant_condition' => 'Condition'] as $field => $label): ?>
+      <?php if (isset($errors[$field])): ?>
+        <p class="field-error" role="alert"><?= e($label . ': ' . $errors[$field]) ?></p>
+      <?php endif; ?>
+    <?php endforeach; ?>
     <?= csrf_field() ?>
     <input type="hidden" name="plant" value="<?= e($choice ?? '') ?>">
 
@@ -540,12 +615,34 @@ include __DIR__ . '/../includes/header.php';
                 // interest table of My exchanges (P13). Close listing is destructive, so week 5 asks first (S6). ?>
           <div class="listing-form-manage">
             <a class="btn btn-secondary" href="<?= e(url('my-exchanges.php?tab=received&listing=' . $listing['id'])) ?>"><?= icon('check') ?> Mark as exchanged</a>
-            <?php // Stage F: does nothing yet. Week 5 opens the confirmation that names the listing; stage B closes it. ?>
-            <button type="button" class="btn btn-ghost listing-form-close"><?= icon('x') ?> Close listing</button>
+            <?php // Opens the confirmation below, which names the listing (app.js, data-dialog) ?>
+            <button type="button" class="btn btn-ghost listing-form-close" data-dialog="close-listing" aria-haspopup="dialog"><?= icon('x') ?> Close listing</button>
           </div>
         <?php endif; ?>
       </aside>
     </div>
   </form>
+
+  <?php if ($is_edit): ?>
+    <?php // Close listing confirmation (S6): destructive, so it names the listing; Cancel has the focus. A form of its
+          // own, outside the main form, because forms cannot be nested. ?>
+    <dialog class="modal" id="close-listing" aria-labelledby="close-listing-title">
+      <form class="modal-form" method="post" action="<?= e($form_action) ?>">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="close">
+        <div class="modal-head">
+          <h2 class="modal-title" id="close-listing-title">Close “<?= e($listing['title']) ?>”?</h2>
+          <button class="icon-btn" formmethod="dialog" formnovalidate aria-label="Close"><?= icon('x') ?></button>
+        </div>
+        <div class="modal-body">
+          <p>It leaves the Exchange and takes no more interest. It stays in your history in My exchanges.</p>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-secondary" formmethod="dialog" formnovalidate autofocus>Cancel</button>
+          <button class="btn btn-danger" type="submit"><?= icon('x') ?> Close listing</button>
+        </div>
+      </form>
+    </dialog>
+  <?php endif; ?>
 </div>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

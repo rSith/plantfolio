@@ -272,6 +272,62 @@ function rate_exchange(int $rater_id, int $listing_id, int $score, ?string $comm
     }
 }
 
+/**
+ * Save a listing (COM-06) and its categories in one transaction. $listing_id null: a new listing; otherwise the
+ * member's own open listing is updated (closed or someone else's: nothing changes, false is returned).
+ * $fields: plant_id, species_id, title, description, type, looking_for, town_id, km_from_town, size, plant_condition,
+ * light_level, water_need, photo, share_email, share_phone. Returns the listing id, or false.
+ */
+function save_listing(int $user_id, ?int $listing_id, array $fields, array $categories)
+{
+    $columns = ['plant_id', 'species_id', 'title', 'description', 'type', 'looking_for', 'town_id', 'km_from_town', 'size',
+                'plant_condition', 'light_level', 'water_need', 'photo', 'share_email', 'share_phone'];
+    $params = [];
+    foreach ($columns as $column) {
+        $params[$column] = $fields[$column];
+    }
+    db()->beginTransaction();
+    try {
+        if ($listing_id === null) {
+            $stmt = db()->prepare(
+                'INSERT INTO exchange_listings (user_id, ' . implode(', ', $columns) . ')
+                 VALUES (:user_id, :' . implode(', :', $columns) . ')'
+            );
+            $stmt->execute($params + ['user_id' => $user_id]);
+            $listing_id = (int) db()->lastInsertId();
+        } else {
+            $owner = db()->prepare("SELECT 1 FROM exchange_listings WHERE id = :id AND user_id = :user_id AND status = 'open'");
+            $owner->execute(['id' => $listing_id, 'user_id' => $user_id]);
+            if (!$owner->fetchColumn()) {
+                db()->rollBack();
+                return false;
+            }
+            $set  = implode(', ', array_map(fn ($column) => $column . ' = :' . $column, $columns));
+            $stmt = db()->prepare('UPDATE exchange_listings SET ' . $set . ' WHERE id = :id AND user_id = :user_id');
+            $stmt->execute($params + ['id' => $listing_id, 'user_id' => $user_id]);
+        }
+        // The categories are replaced as a whole: delete the old pairs, insert the chosen ones
+        db()->prepare('DELETE FROM listing_categories WHERE listing_id = :id')->execute(['id' => $listing_id]);
+        $insert = db()->prepare('INSERT INTO listing_categories (listing_id, category) VALUES (:id, :category)');
+        foreach (array_unique($categories) as $category) {
+            $insert->execute(['id' => $listing_id, 'category' => $category]);
+        }
+        db()->commit();
+        return $listing_id;
+    } catch (Throwable $error) {
+        db()->rollBack();
+        throw $error;
+    }
+}
+
+/** Close one of the member's open listings without an exchange (it stays, closed, for the history). */
+function close_listing(int $user_id, int $listing_id): bool
+{
+    $stmt = db()->prepare("UPDATE exchange_listings SET status = 'closed' WHERE id = :id AND user_id = :user_id AND status = 'open'");
+    $stmt->execute(['id' => $listing_id, 'user_id' => $user_id]);
+    return $stmt->rowCount() === 1;
+}
+
 /** The owner has now seen the new interest in one of their listings: those rows turn from 'new' to 'seen'. */
 function mark_interests_seen(int $owner_id, int $listing_id): void
 {
