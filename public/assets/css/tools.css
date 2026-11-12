@@ -380,7 +380,8 @@
 }
 
 .legend-high { background: var(--color-leaf); }
-.legend-medium { background: var(--color-amber); }
+.legend-medium,
+.legend-possible { background: var(--color-amber); }
 .legend-low { background: var(--color-meter-low); }
 
 /* ── Alternatives and honesty note (P07, element 7) ── */

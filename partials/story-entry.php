@@ -46,7 +46,9 @@ $kinds     = ['note' => 'Update', 'photo' => 'Photo', 'health_check' => 'Health 
                 Species identified by AI: <em><?= e($log['predicted_label']) ?></em> · <?= e($percent) ?>% confidence
               <?php else: ?>
                 Health check found <?= e(mb_strtolower(prediction_name(['type' => 'disease', 'predicted_label' => $log['predicted_label']]))) ?>
-                · <?= e(confidence_level($log['confidence'])['label']) ?> confidence, <?= e($percent) ?>%
+                <?php // Only the saved answer is known here; a Pl@ntNet one was saved only as a "Possible match" ?>
+                <?php $level = disease_level([['label' => $log['predicted_label'], 'confidence' => $log['confidence']]]); ?>
+                · <?= e($level['key'] === 'possible' ? $level['label'] : $level['label'] . ' confidence') ?>, <?= e($percent) ?>%
               <?php endif; ?>
             </span>
           </p>

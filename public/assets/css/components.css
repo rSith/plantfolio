@@ -2122,7 +2122,8 @@ textarea.input {
   background: var(--color-leaf);
 }
 
-.confidence-medium .meter-fill {
+.confidence-medium .meter-fill,
+.confidence-possible .meter-fill {   /* "Possible match": Pl@ntNet disease results (disease_level(), D28) */
   background: var(--color-amber);
 }
 

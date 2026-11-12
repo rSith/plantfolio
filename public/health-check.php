@@ -1,6 +1,7 @@
 <?php
-// Plant Health Check (P08, wireframe p15): answers "What is wrong with my plant?" with the disease-detection model, then
-// turns the result into clear, practical next steps (ML-14, ML-16). Members only.
+// Plant Health Check (P08, wireframe p15): answers "What is wrong with my plant?" with the Pl@ntNet disease API (through
+// Flask, decision D27; our own model later if there is time), then turns the result into clear, practical next steps
+// (ML-14, ML-16). Members only. How sure a result is comes from disease_level() (helpers.php, D28).
 // The page has six states, each with its own address in stage F:
 //   health-check.php               → no photo yet; ?plant=47 links the check to Tommy (the Plant Profile's button)
 //   health-check.php?analysing     → S2: the leaf is being analysed (p24)
@@ -72,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
     } elseif ($result && $plant && in_array($action, ['save', 'recheck'], true)
-              && confidence_level($result['confidence'])['key'] !== 'low') {   // a "not sure" result is never saved as an answer
+              && disease_level($result['predictions'])['key'] !== 'low') {   // a "not sure" result is never saved as an answer
         if ($action === 'save') {
             // "Save to Tommy's story" (p15, element 6): a health_check entry linked to this result, with the status the
             // disease gives the plant (disease_guides.status), and the result attached to the plant (ML-16)
@@ -106,19 +107,24 @@ $is_offline   = !$result && !$is_analysing && isset($_GET['offline']);
 $offline_photo = $is_offline ? ($_SESSION['ml_offline_photo'] ?? null) : null;
 $photo = $result ?? $offline_photo ?? (($is_analysing || $is_offline) ? $mock_health_results[7] : null);
 
-// The model only knows the crops it was trained on. A linked plant of another species is never guessed at (p24, S3).
-// Without a linked plant the page cannot tell, so it trusts the model's own confidence.
+// Our own model (if we train one) only knows the crops it was trained on: a linked plant of another species is never
+// guessed at (p24, S3). Pl@ntNet decides for itself which plants it knows, so its results skip this check.
 $plant_species = $plant ? ($mock_species[$plant['species_id']] ?? null) : null;
-$is_supported  = !$plant_species || in_array($plant_species['common_name'], $mock_supported_crops, true);
+$is_plantnet   = $result && is_plantnet_disease($result['predictions'][0]['label']);
+$is_supported  = $is_plantnet || !$plant_species || in_array($plant_species['common_name'], $mock_supported_crops, true);
 
 if ($result) {
     $top          = $result['predictions'][0];
-    $top_level    = confidence_level($top['confidence']);
+    $top_level    = disease_level($result['predictions']);
     $is_unsure    = $top_level['key'] === 'low';
     $guide        = disease_guide($top['label']);
     $is_healthy   = str_ends_with(strtolower($top['label']), 'healthy');
-    // "Tomato leaf": the crop from the guide, or the first part of the class name ("Pepper,_bell" gives "Pepper, bell")
-    $crop         = $guide['crop'] ?? str_replace('_', ' ', explode('___', $top['label'])[0]);
+    // "Tomato leaf": our model's crop from the guide or the class name ("Pepper,_bell" gives "Pepper, bell");
+    // Pl@ntNet names no crop, so the linked plant's species is used, or no tag at all
+    $crop         = $is_plantnet ? ($plant['common_name'] ?? null)
+                                 : ($guide['crop'] ?? str_replace('_', ' ', explode('___', $top['label'])[0]));
+    // The line under the name: our guide's cause, or Pl@ntNet's scientific name ("Phytophthora infestans")
+    $cause        = ($guide['cause'] ?? '') !== '' ? $guide['cause'] : disease_scientific_name($top['label']);
     $others_words = implode(' · ', array_map(
         fn ($option) => prediction_name(['type' => 'disease', 'predicted_label' => $option['label']]) . ' ' . round($option['confidence'] * 100) . '%',
         array_slice($result['predictions'], 1)
@@ -137,7 +143,6 @@ function plant_label($plant)
     return $plant['nickname'] . ' · ' . $plant['common_name'] . ($plant['collection_name'] ? ', ' . $plant['collection_name'] : '');
 }
 
-$more_count  = count($mock_supported_crops) - 6;   // p15: "tomato, potato, pepper, apple, grape, corn and 8 more crops"
 $story_url   = $plant ? url('plant.php?id=' . $plant['id']) : url('garden.php');
 $retake_url  = query_url('health-check.php', ['plant' => $plant['id'] ?? '']);
 
@@ -151,7 +156,7 @@ include __DIR__ . '/../includes/header.php';
     <div>
       <p class="label tool-eyebrow"><?= icon('activity') ?> Plant tools</p>
       <h1 class="tool-title">Plant health check</h1>
-      <p class="tool-intro">Upload a photo of an affected leaf. We'll check it for common diseases and suggest what to do.</p>
+      <p class="tool-intro">Upload a photo of an affected leaf. We'll check it for common diseases and pests and suggest what to do.</p>
     </div>
     <?php partial('tool-switch', ['active' => 'health']); ?>
   </div>
@@ -224,14 +229,10 @@ include __DIR__ . '/../includes/header.php';
             // It opens by itself when the plant is not one of them. ?>
       <section class="form-card tool-scope" id="scope" aria-labelledby="scope-title">
         <h2 class="tool-card-title" id="scope-title">What this tool can check</h2>
-        <p class="tool-scope-text">Leaf diseases on tomato, potato, pepper, apple, grape, corn and <?= e($more_count) ?> more crops. Houseplant support is planned.</p>
-        <details class="tool-scope-more"<?= $is_supported ? '' : ' open' ?>>
-          <summary>See supported plants</summary>
-          <ul class="crop-list">
-            <?php foreach ($mock_supported_crops as $crop_name): ?>
-              <li><?= e($crop_name) ?></li>
-            <?php endforeach; ?>
-          </ul>
+        <p class="tool-scope-text">About 2,500 plant diseases and pests, from the Pl@ntNet database. It knows crops, fruit trees and garden plants best; houseplant problems are matched less often.</p>
+        <details class="tool-scope-more">
+          <summary>How sure is it?</summary>
+          <p class="text-small">Pl@ntNet compares your photo with thousands of diseases at once, so even a right answer often scores only 15–25%. PlantFolio shows a <strong>Possible match</strong> when one answer clearly stands out (at least 10%, and twice the next one); otherwise it says it is not sure. Always compare the leaf with the description.</p>
         </details>
       </section>
     </div>
@@ -290,11 +291,12 @@ include __DIR__ . '/../includes/header.php';
         ]); ?>
 
       <?php elseif ($result && $is_unsure): ?>
-        <?php // S3: below 60% no disease is named. The member is told how to get a clearer answer. ?>
+        <?php // S3: no clear answer, so no disease is named. The member is told how to get a clearer answer. ?>
         <?php partial('not-sure', [
             'confidence' => $top['confidence'],
-            'title'      => "We couldn't check this leaf confidently",
-            'text'       => 'Try a sharp photo of one affected leaf in daylight. If the plant gets worse, ask a local agriculture officer.',
+            'title'      => $is_plantnet ? 'No clear problem found' : "We couldn't check this leaf confidently",
+            'text'       => ($is_plantnet ? 'The photo does not clearly match a disease or pest. If the plant looks well, it probably is. ' : '')
+                            . 'Try a sharp photo of one affected leaf in daylight. If the plant gets worse, ask a local agriculture officer.',
             'actions'    => [
                 ['label' => 'Retake photo',           'url' => $retake_url, 'icon' => 'camera'],
                 ['label' => 'Log an update yourself', 'url' => $story_url,  'icon' => 'pencil'],
@@ -315,18 +317,20 @@ include __DIR__ . '/../includes/header.php';
             <?php elseif ($top_level['key'] === 'high'): ?>
               <span class="badge badge-sick">Likely disease</span>
             <?php else: ?>
-              <span class="badge badge-needs-attention">Possible disease</span>
+              <span class="badge badge-needs-attention"><?= $is_plantnet ? 'Possible problem' : 'Possible disease' ?></span>
             <?php endif; ?>
-            <span class="badge badge-neutral"><?= e($crop) ?> leaf</span>
+            <?php if ($crop !== null): ?>
+              <span class="badge badge-neutral"><?= e($crop) ?> leaf</span>
+            <?php endif; ?>
           </div>
 
           <h2 class="match-name" id="diagnosis-title"><?= e(prediction_name(['type' => 'disease', 'predicted_label' => $top['label']])) ?></h2>
-          <?php if ($guide): ?>
-            <p class="scientific-name diagnosis-cause"><?= e($guide['cause']) ?></p>
+          <?php if ($cause !== null): ?>
+            <p class="scientific-name diagnosis-cause"><?= e($cause) ?></p>
           <?php endif; ?>
 
           <div class="diagnosis-confidence">
-            <?php partial('confidence-meter', ['prediction' => $top]); ?>
+            <?php partial('confidence-meter', ['prediction' => $top, 'level' => $top_level]); ?>
             <?php if ($others_words !== ''): ?>
               <p class="confidence-note">Other possibilities: <?= e($others_words) ?></p>
             <?php endif; ?>
@@ -374,11 +378,10 @@ include __DIR__ . '/../includes/header.php';
         <?php // Before a photo: what the result will look like ?>
         <section class="form-card tool-waiting" aria-labelledby="waiting-title">
           <h2 class="tool-card-title tool-waiting-title" id="waiting-title"><?= icon('activity') ?> Your diagnosis appears here</h2>
-          <p class="text-small">PlantFolio checks the leaf for the diseases it knows, says how sure it is, and suggests what to do today. Nothing is saved until you choose to.</p>
+          <p class="text-small">PlantFolio checks the leaf for the diseases and pests it knows, says how sure it is, and suggests what to do today. Nothing is saved until you choose to.</p>
           <ul class="confidence-legend">
-            <li><span class="legend-dot legend-high" aria-hidden="true"></span><span><strong>High</strong> · 80% or more</span></li>
-            <li><span class="legend-dot legend-medium" aria-hidden="true"></span><span><strong>Medium</strong> · 60 to 79%</span></li>
-            <li><span class="legend-dot legend-low" aria-hidden="true"></span><span><strong>Not sure</strong> · below 60%, so no disease is named</span></li>
+            <li><span class="legend-dot legend-possible" aria-hidden="true"></span><span><strong>Possible match</strong> · one answer clearly stands out</span></li>
+            <li><span class="legend-dot legend-low" aria-hidden="true"></span><span><strong>Not sure</strong> · no clear answer, so no problem is named</span></li>
           </ul>
         </section>
       <?php endif; ?>

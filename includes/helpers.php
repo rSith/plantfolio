@@ -563,8 +563,40 @@ function confidence_level($confidence)
 }
 
 /**
- * Words for an ML result. A species result already holds a name; a disease result holds the model's class name,
- * "Tomato___Early_blight", which becomes "Early blight": the part after the plant name, underscores as spaces.
+ * Whether a disease label came from the Pl@ntNet disease API: "PHYTIN___Phytophthora infestans - Late blight of potato",
+ * an EPPO code of 5–6 capitals or digits, then the name. Our own model's labels start with a crop ("Tomato___…").
+ */
+function is_plantnet_disease($label)
+{
+    return (bool) preg_match('/^[0-9A-Z]{5,6}___/', (string) $label);
+}
+
+/**
+ * The confidence word for a Health Check result. $predictions is the top 3, best first ('label', 'confidence').
+ * Our own model's results use the fixed words (confidence_level()). Pl@ntNet spreads its score over about 2,500
+ * diseases and pests, so even a right answer scores only 15–25% and would always be "Not sure" (tested 12 Nov 2026).
+ * For its results only (decision D28): "Possible match" when the top answer is at least 10% and at least twice the
+ * second one, otherwise "Not sure". Pl@ntNet results never get High or Medium.
+ */
+function disease_level($predictions)
+{
+    $top = $predictions[0];
+    if (!is_plantnet_disease($top['label'])) {
+        return confidence_level($top['confidence']);
+    }
+    $second = (float) ($predictions[1]['confidence'] ?? 0);
+    if (round($top['confidence'] * 100) >= 10 && $top['confidence'] >= 2 * $second) {
+        return ['key' => 'possible', 'label' => 'Possible match'];
+    }
+
+    return ['key' => 'low', 'label' => 'Not sure'];
+}
+
+/**
+ * Words for an ML result. A species result already holds a name. A disease result holds a class name:
+ * our model's "Tomato___Early_blight" becomes "Early blight" (the part after the plant name, underscores as spaces);
+ * Pl@ntNet's "PHYTIN___Phytophthora infestans - Late blight of potato" becomes "Late blight of potato" (the common name
+ * after " - "), or the scientific name when Pl@ntNet gives no common name ("STEMSP___Stemphylium sp.").
  */
 function prediction_name($prediction)
 {
@@ -572,7 +604,25 @@ function prediction_name($prediction)
         return $prediction['common_name'] ?? $prediction['predicted_label'];
     }
 
-    $parts = explode('___', $prediction['predicted_label']);
+    $parts = explode('___', $prediction['predicted_label'], 2);
+    if (is_plantnet_disease($prediction['predicted_label'])) {
+        $names = explode(' - ', $parts[1], 2);
+        return ucfirst(trim($names[1] ?? $names[0]));
+    }
 
     return ucfirst(strtolower(str_replace('_', ' ', end($parts))));
+}
+
+/**
+ * The scientific name in a Pl@ntNet disease label ("Phytophthora infestans"), shown under the common name as the cause;
+ * null for our own model's labels and when the name is already the only name.
+ */
+function disease_scientific_name($label)
+{
+    if (!is_plantnet_disease($label)) {
+        return null;
+    }
+    $names = explode(' - ', explode('___', $label, 2)[1], 2);
+
+    return isset($names[1]) ? trim($names[0]) : null;
 }
