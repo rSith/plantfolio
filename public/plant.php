@@ -58,6 +58,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();   // every form on this page carries the token
 }
 
+// ── Regenerate the AI care guide (owner only): forget the saved one; the page then writes a new one ──
+if ($is_owner && $_SERVER['REQUEST_METHOD'] === 'POST' && post_text('form') === 'regenerate_guide') {
+    $species = care_guide_species($plant);
+    if ($species !== null) {
+        care_guide_forget($species);
+    }
+    header('Location: ' . url('plant.php?id=' . $plant['id']) . '#care-guide');
+    exit;
+}
+
 // ── Like (COM-15): another member's public plant; toggle_like() checks both rules again in its SQL ──
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_text('form') === 'like') {
     if ($current_user && !$is_owner) {
@@ -221,7 +231,7 @@ if (in_array($guide_preview, ['generating', 'offline', 'invalid', 'no-species'],
 $collection_url = url('garden.php?collection=' . $plant['collection_id']);
 $page_title     = $plant['nickname'];
 $page_css       = 'plant.css';
-$page_js        = 'plant.js';   // the Add photo and Add to story popups, Done on reminders (UI only in stage F)
+$page_js        = ['plant.js', 'care-guide.js'];   // the Add photo and Add to story popups, Done on reminders (UI only in stage F)
 
 // The navigation follows the breadcrumb: your own plant is part of My Garden, anyone else's is part of Explore
 $nav_area = $is_owner ? 'garden' : 'community';

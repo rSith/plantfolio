@@ -58,10 +58,10 @@ if ($is_member) {
   <?php endif; ?>
   <?php // defer: the script waits until the whole page is read, so the elements it looks for exist ?>
   <script src="<?= e(asset_url('assets/js/app.js')) ?>" defer></script>
-  <?php // A page may add one script of its own, like $page_css: $page_js = 'plant.js' ?>
-  <?php if (!empty($page_js)): ?>
-    <script src="<?= e(asset_url('assets/js/' . $page_js)) ?>" defer></script>
-  <?php endif; ?>
+  <?php // A page may add its own scripts, like $page_css: $page_js = 'plant.js', or a list: ['plant.js', 'care-guide.js'] ?>
+  <?php foreach ((array) ($page_js ?? []) as $script): ?>
+    <script src="<?= e(asset_url('assets/js/' . $script)) ?>" defer></script>
+  <?php endforeach; ?>
 </head>
 <body<?= $show_bottom_bar ? ' class="has-bottom-bar"' : '' ?>>
   <a class="skip-link" href="#main">Skip to content</a>

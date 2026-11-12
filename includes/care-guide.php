@@ -61,6 +61,50 @@ function care_guide_get($species)
 }
 
 /**
+ * Write a care guide for a species with the local LLM and save it, unless one is saved already.
+ * Returns ['state' => 'ready', 'row' => care_guide_get() row] or ['state' => 'offline' | 'invalid'] (nothing saved).
+ * The answer is saved only when all five sections are present (care_guide_clean()). INSERT IGNORE: if two visitors
+ * asked at the same moment, the second answer is simply dropped (UNIQUE species).
+ */
+function care_guide_generate($species, $model = null)
+{
+    $row = care_guide_get($species);
+    if ($row) {
+        return ['state' => 'ready', 'row' => $row];
+    }
+
+    require_once __DIR__ . '/llm-client.php';
+    $keys   = array_keys(care_guide_sections());
+    $prompt = 'You are a friendly plant care expert writing for beginners in Sri Lanka (a tropical climate with a '
+            . 'rainy season). Write a short care guide for the plant species "' . $species . '". '
+            . 'Answer with a JSON object with exactly these keys: ' . implode(', ', $keys) . '. '
+            . 'Each value is plain text of one or two short sentences, with no lists, no markdown and no HTML. '
+            . 'light: how much light it needs. soil_fertilizer: the soil and how often to feed it. '
+            . 'watering: when and how much to water. disease_control: the common problems and how to prevent them. '
+            . 'structure_pruning: support, pruning and repotting.';
+    $answer = llm_json($prompt, $model);
+    if (!$answer['ok']) {
+        return ['state' => $answer['state']];
+    }
+    $guide = care_guide_clean($answer['data']);
+    if ($guide === null) {
+        return ['state' => 'invalid'];   // a missing or empty section: nothing is saved
+    }
+
+    $stmt = db()->prepare('INSERT IGNORE INTO care_guides (species, guide_json, model_used) VALUES (:species, :json, :model)');
+    $stmt->execute(['species' => normalise_species($species), 'json' => json_encode($guide, JSON_UNESCAPED_UNICODE),
+                    'model' => mb_substr($answer['model'], 0, 50)]);
+    return ['state' => 'ready', 'row' => care_guide_get($species)];
+}
+
+/** Forget the saved guide for a species, so the next visit writes a new one (the owner's Regenerate). */
+function care_guide_forget($species)
+{
+    $stmt = db()->prepare('DELETE FROM care_guides WHERE species = :species');
+    $stmt->execute(['species' => normalise_species($species)]);
+}
+
+/**
  * Keep exactly the five sections, each a non-empty piece of text, or return null when any is missing. Used for the
  * saved rows and for the LLM's answer before it is saved (an AI answer is checked like any other input).
  */

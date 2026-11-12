@@ -29,6 +29,12 @@ return [
     'ml_service_url'     => 'http://127.0.0.1:5000',
     'ml_timeout_seconds' => 10,
 
+    // AI care guide: a local LLM through Ollama (https://ollama.com), no API key. Install it, run `ollama pull llama3.2`,
+    // and keep Ollama running. Another installed model works too: change llm_model (e.g. 'llama3:latest').
+    'llm_url'     => 'http://127.0.0.1:11434',
+    'llm_model'   => 'llama3.2',
+    'llm_timeout' => 120,   // seconds; a small laptop can take a minute or two to write a guide
+
     // Uploads (JPG/PNG only, checked on the server)
     'upload_dir'    => __DIR__ . '/../public/uploads',
     'max_upload_mb' => 5,

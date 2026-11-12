@@ -1,6 +1,6 @@
 <?php
 // AI care guide card on the Plant Profile (P05), in the right column under the actions: five sections
-// an AI wrote for the plant's species, saved once per species in care_guides (new feature, 2026-11-11, UI half).
+// an AI wrote for the plant's species, saved once per species in care_guides (Phase 5).
 // Look: a white card with a title, the species and date, five small cards in a grid and a footer (11 Nov).
 // Expects:
 //   $plant     — the plants row (id, nickname)
@@ -10,13 +10,11 @@
 //   $guide     — for 'ready': the decoded guide_json, one sentence or two per key of care_guide_sections()
 //   $guide_row — for 'ready': the care_guides row (created_at)
 //   $species   — the species name the guide is for
-// Stage B: the 'generating' card is replaced by the real guide when care-guide.js gets it from api/care-guide.php.
+// The 'generating' card is filled in by care-guide.js, which asks api/care-guide.php to write the guide.
 // Every AI sentence is printed with e(), like any text a person typed.
 
 $plant_id   = (int) $plant['id'];
 $retry_url  = url('plant.php?id=' . $plant_id . '#care-guide');
-// Stage F: Regenerate shows the Generating state. Stage B: a POST form with a CSRF token, owner only.
-$regen_url  = url('plant.php?id=' . $plant_id . '&guide=generating#care-guide');
 
 // The three things that can go wrong, each with a friendly title, what it means, and what to do next
 $problems = [
@@ -36,7 +34,8 @@ $problems = [
     ],
 ];
 ?>
-<section class="ai-guide" id="care-guide" aria-labelledby="ai-guide-title">
+<section class="ai-guide" id="care-guide" aria-labelledby="ai-guide-title" data-guide-state="<?= e($state) ?>"
+         data-guide-url="<?= e(url('api/care-guide.php')) ?>" data-plant="<?= e($plant_id) ?>" data-token="<?= e(csrf_token()) ?>">
   <div class="ai-guide-head">
     <h2 class="ai-guide-title" id="ai-guide-title"><?= icon('sparkles') ?> AI care guide</h2>
     <?php if ($state === 'ready'): ?>
@@ -59,7 +58,7 @@ $problems = [
           <?php if ($state === 'ready'): ?>
             <dd><?= e($guide[$key]) ?></dd>
           <?php else: ?>
-            <dd class="ai-guide-skeleton"><span></span><span></span></dd>
+            <dd class="ai-guide-skeleton" data-guide-key="<?= e($key) ?>"><span></span><span></span></dd>
           <?php endif; ?>
         </div>
       <?php endforeach; ?>
@@ -68,7 +67,12 @@ $problems = [
       <div class="ai-guide-foot">
         <p class="ai-guide-note"><?= icon('info') ?> AI-generated guidance. May not be fully accurate.</p>
         <?php if ($is_owner): ?>
-          <a class="btn btn-ghost btn-sm" href="<?= e($regen_url) ?>"><?= icon('refresh-cw') ?> Regenerate</a>
+          <?php // Owner only: forgets the saved guide (for every plant of this species) and writes a new one ?>
+          <form method="post" action="<?= e(url('plant.php?id=' . $plant_id)) ?>">
+            <?= csrf_field() ?>
+            <input type="hidden" name="form" value="regenerate_guide">
+            <button class="btn btn-ghost btn-sm"><?= icon('refresh-cw') ?> Regenerate</button>
+          </form>
         <?php endif; ?>
       </div>
     <?php endif; ?>
