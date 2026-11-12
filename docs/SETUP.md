@@ -127,7 +127,8 @@ Leave the `ml_service_url` and `llm_url` lines as they are: online they simply c
 
 | What you see | What to do |
 |---|---|
-| "Sorry, PlantFolio is having trouble right now" | The database settings in `config/config.php` are wrong. Copy the four values again from **MySQL Databases** |
+| "Sorry, PlantFolio is having trouble right now" | The database settings in `config/config.php` are wrong. Copy the four values again from **MySQL Databases**. The database password is the **hosting account** password (client area → Manage → account details), not the one you log in to profreehost.com with. To see the exact reason, set `app_env` to `'development'` for one page load, then set it back |
+| File Manager says "Failed to load file: Could not read file" | Open the folder first (double-click `config`), then edit the file from inside it, not from the expanded tree |
 | Page without colours or styles, or links to `localhost` | `base_url` is wrong: it must be your site's address followed by `/public` |
 | **500 Internal Server Error** on every page | The host refused a line in `public/.htaccess`. Rename that file to `_htaccess` and try again; tell your team, because then folder lists are visible |
 | 404 on every page | The files are inside an extra folder (`htdocs/plantfolio/…`). Move them up into `htdocs`, or add `/plantfolio` to `base_url` |
