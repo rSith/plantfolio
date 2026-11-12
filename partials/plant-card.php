@@ -58,7 +58,7 @@ $offer       = ($community && !empty($plant['listing_id'])) ? ($plant['listing_t
             <?= icon(listing_type($offer)['icon']) ?> <?= e($offer_words[$offer] ?? $offer_words['swap']) ?><span class="visually-hidden">: listing for <?= e($plant['nickname']) ?></span>
           </a>
         <?php endif; ?>
-        <?php // Not a button: there is no like feature yet (COM-15 is optional), so it must not look clickable ?>
+        <?php // Plain text, not a button: a plant is liked on its own page (plant.php), so the card must not look clickable ?>
         <span class="plant-card-likes"><?= icon('heart') ?> <?= e($plant['like_count']) ?><span class="visually-hidden"> <?= $plant['like_count'] === 1 ? 'like' : 'likes' ?></span></span>
       </div>
 

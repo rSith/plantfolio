@@ -57,6 +57,15 @@ $page_url        = url('plant.php?id=' . $plant['id']);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();   // every form on this page carries the token
 }
+
+// ── Like (COM-15): another member's public plant; toggle_like() checks both rules again in its SQL ──
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_text('form') === 'like') {
+    if ($current_user && !$is_owner) {
+        toggle_like($current_user['id'], $plant['id']);
+    }
+    header('Location: ' . url('plant.php?id=' . $plant['id']));
+    exit;
+}
 if ($is_owner && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (post_text('form') === 'story') {
         // ── Add to story (CORE-19) ──
@@ -184,6 +193,7 @@ if (!$photos) {
 // The thumbnail of the photo the large frame shows first, so it can be marked as chosen
 $shown_photo = array_search($plant['photo'], array_column($photos, 'path'), true);
 $like_count = $mock_like_counts[$plant['id']] ?? 0;
+$liked      = $current_user && !$is_owner && has_liked($current_user['id'], $plant['id']);
 
 // The owner, joined from users (public columns only). Visitors see an owner card instead of the edit controls.
 $owner     = $mock_users[$plant['user_id']];
@@ -275,11 +285,15 @@ include __DIR__ . '/../includes/header.php';
             <a class="btn btn-secondary btn-sm" href="<?= e(url('health-check.php?plant=' . $plant['id'])) ?>"><?= icon('activity') ?> Health check</a>
             <a class="btn btn-secondary btn-sm" href="<?= e(url('listing-form.php?plant=' . $plant['id'])) ?>"><?= icon('repeat') ?> List for exchange</a>
           <?php elseif ($current_user): ?>
-            <?php // Read-only view (p12, UX notes): a like button instead of the edit controls.
-                  // Stage F: does nothing yet. Stage B saves the like (COM-15, a Could task). ?>
-            <button type="button" class="btn btn-secondary btn-sm" aria-pressed="false"><?= icon('heart') ?> Like · <?= e($like_count) ?></button>
+            <?php // Read-only view (p12, UX notes): a like button instead of the edit controls (COM-15). A small form,
+                  // so it works without JavaScript; aria-pressed tells a screen reader whether it is liked. ?>
+            <form method="post" action="<?= e(url('plant.php?id=' . $plant['id'])) ?>">
+              <?= csrf_field() ?>
+              <input type="hidden" name="form" value="like">
+              <button class="btn btn-secondary btn-sm" aria-pressed="<?= $liked ? 'true' : 'false' ?>"><?= icon('heart') ?> <?= $liked ? 'Liked' : 'Like' ?> · <?= e($like_count) ?></button>
+            </form>
           <?php else: ?>
-            <a class="btn btn-secondary btn-sm" href="<?= e(url('login.php')) ?>"><?= icon('heart') ?> Log in to like · <?= e($like_count) ?></a>
+            <a class="btn btn-secondary btn-sm" href="<?= e(query_url('login.php', ['next' => 'plant.php?id=' . $plant['id']])) ?>"><?= icon('heart') ?> Log in to like · <?= e($like_count) ?></a>
           <?php endif; ?>
         </div>
       </div>

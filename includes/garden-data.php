@@ -279,6 +279,34 @@ function latest_public_prediction(string $type): ?array
     return $row ?: null;
 }
 
+// ── Likes (COM-15) ───────────────────────────────────────────────────────────
+
+/** Has this member liked this plant? */
+function has_liked(int $user_id, int $plant_id): bool
+{
+    $stmt = db()->prepare('SELECT 1 FROM plant_likes WHERE plant_id = :plant_id AND user_id = :user_id');
+    $stmt->execute(['plant_id' => $plant_id, 'user_id' => $user_id]);
+    return (bool) $stmt->fetchColumn();
+}
+
+/**
+ * Like or unlike another member's PUBLIC plant. Your own plant and private plants cannot be liked: the INSERT copies
+ * the plant only when both rules hold. UNIQUE (plant_id, user_id) keeps it to one like per member.
+ */
+function toggle_like(int $user_id, int $plant_id): void
+{
+    if (has_liked($user_id, $plant_id)) {
+        $stmt = db()->prepare('DELETE FROM plant_likes WHERE plant_id = :plant_id AND user_id = :user_id');
+        $stmt->execute(['plant_id' => $plant_id, 'user_id' => $user_id]);
+        return;
+    }
+    $stmt = db()->prepare(
+        'INSERT IGNORE INTO plant_likes (plant_id, user_id)
+         SELECT p.id, :user_id FROM plants p WHERE p.id = :plant_id AND p.is_public = 1 AND p.user_id <> :user_id2'
+    );
+    $stmt->execute(['user_id' => $user_id, 'plant_id' => $plant_id, 'user_id2' => $user_id]);
+}
+
 // ── Collections: saving (CORE-13) ────────────────────────────────────────────
 // Every statement carries "AND user_id = :user_id": that is the ownership check. A hand-made request with another
 // member's collection or plant id changes nothing, because no row matches.
