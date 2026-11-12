@@ -4,16 +4,18 @@ Shared PHP logic loaded with `require_once`. Not web-accessible (`.htaccess` den
 
 | File | Purpose | Task · Module | Stage |
 |---|---|---|---|
-| `helpers.php` | `e()` output escaping, date and "due in N days" formatting, status-label helpers | MOD-01 | F (week 1) |
-| `mock-data.php` | Arrays shaped like future query results (wireframe sample content). Shrinks as pages are wired; deleted at Gate 2 | MOD-01 | F only |
-| `care-guide.php` | AI care guide: the five sections, `care_guide_species()` (which name a plant's guide is for) and `normalise_species()` (the cache key). Stage B adds reading and saving `care_guides` | new, no Task Sheet ID yet | F, then B |
+| `helpers.php` | `e()` output escaping, date and "due in N days" formatting, status-label helpers, `photo_url()`; also sends the security headers and hides errors outside development | MOD-01 | F, then B |
+| `mock-data.php` | Started as arrays shaped like query results. Since the backend build it refills almost every array from the database (garden-data.php, exchange-data.php) for whoever is logged in, so the pages did not change; what it still fakes are the stage F previews (`?ai`, `?analysing`, `?offline`) and the model's supported crops. Next: pages call the data functions directly and this file goes | MOD-01 | F → B |
+| `care-guide.php` | AI care guide: the five sections, `care_guide_species()`, `normalise_species()` (the cache key), `care_guide_get()`, `care_guide_generate()` (asks the LLM once per species, saves only with all five sections), `care_guide_forget()` | AI care guide | F, then B |
+| `llm-client.php` | `llm_json()`: one prompt to the local LLM (Ollama, `/api/generate`, JSON), with offline/invalid answers told apart. Settings `llm_url`, `llm_model`, `llm_timeout` | AI care guide | B |
+| `garden-data.php` | Every query of the member's garden: plants, collections, reminders, Story, photos, likes, Landing counts; and the writes (collections, plants, Story, reminders, delete, likes), each with its ownership check in the SQL | CORE-13 – CORE-27, COM-15 | B |
+| `exchange-data.php` | Every query of the exchange: listings, interests, ratings, towns, other members' public collections, trader numbers, `listing_contact()`; and the writes (listing, interest, exchange, rating, seen) | COM-05 – COM-13 | B |
 | `reminder-form.php` | Add a reminder: choices, server-side checks and saving (`reminder_form_save()`), Undo and the toast. Shared by the Dashboard and the Plant Profile | CORE-22, CORE-23 | F, then B |
 | `header.php` / `footer.php` | Public and logged-in top navigation, mobile bottom bar, footer; active page highlight. Session check added in stage B | CORE-06 · MOD-01 | F → B |
-| `flash.php` | Toast messages (with Undo) and inline form errors | CORE-05 · MOD-01 | F → B |
 | `db.php` | One shared PDO connection from `config/config.php` (exceptions on, emulated prepares off) | CORE-03 · MOD-01 | B (week 8) |
 | `auth.php` | Sessions (`start_session()`), CSRF tokens, `current_user()`, `attempt_login()` with the lockout, `log_in()` / `log_out()`, `require_login()`. Ownership checks come with each page | CORE-09 – CORE-12 · MOD-03 | B |
-| `upload.php` | Secure image upload: `finfo` MIME check, 5 MB limit, random names, resize to 1600 px | CORE-17 · MOD-05 | B (week 9) |
-| `ml-client.php` | cURL client for the Flask service (multipart image, 10 s timeout, offline fallback) and `ml_predictions` logging | ML-02, ML-11 · MOD-11 | M (week 11+) |
+| `upload.php` | Secure image upload: `finfo` type check (JPG/PNG), 5 MB, at most 40 megapixels, random names in `public/uploads/<folder>/`, resize to 1600 px when GD is on; `delete_upload()` | CORE-17 · MOD-05 | B |
+| `ml-client.php` | cURL client for the Flask service (multipart image, 10 s timeout, answer checked), `ml_predictions` logging and reading, `disease_guide()` | ML-02, ML-11 · MOD-11 | B (the Flask service itself is not built yet) |
 
 Every page follows the same pattern:
 ```php
