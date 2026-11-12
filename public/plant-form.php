@@ -57,6 +57,8 @@ $is_edit = $plant !== null;
 // saved only once every other field is fine, so a failed save leaves no unused file behind.
 $add_errors = [];   // field name => message, printed under that field
 $add_posted = null; // the sent values, to fill the form again after an error
+// A photo was chosen and sent (even a refused one). After an error the browser shows the photo field empty again.
+$photo_sent = isset($_FILES['photo']['error']) && !is_array($_FILES['photo']['error']) && $_FILES['photo']['error'] !== UPLOAD_ERR_NO_FILE;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
@@ -345,6 +347,13 @@ include __DIR__ . '/../includes/header.php';
   <?php // multipart/form-data: the only form encoding that can carry a file ?>
   <form class="plant-form" method="post" action="<?= e($form_action) ?>" enctype="multipart/form-data">
     <?= csrf_field() ?>
+    <?php // A failed save comes back looking almost like the empty form, so say so at the top, where the page opens.
+          // Browsers never refill a file field, so a chosen photo is always lost and must be chosen again. ?>
+    <?php if ($add_errors): ?>
+      <p class="alert alert-danger form-errors" role="alert"><?= icon('triangle-alert') ?>
+        <span><?= $is_edit ? 'Your changes were not saved.' : 'Your plant was not saved.' ?>
+          Please check <?= e(count_words(count($add_errors), 'field', 'fields')) ?> below.<?= $photo_sent ? ' Then choose your photo again.' : '' ?></span></p>
+    <?php endif; ?>
     <div class="plant-form-grid">
       <div class="plant-form-side">
         <?php // Photo upload (p13, element 1). The <label> is the drop area: a click anywhere on it opens the file
