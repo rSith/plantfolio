@@ -11,6 +11,7 @@
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';
 require_once __DIR__ . '/../includes/upload.php';   // the plant photo (CORE-17)
+require_once __DIR__ . '/../includes/ml-client.php'; // "Add to my garden" from a Plant Identifier result
 
 // Members only: a visitor is sent to Log in and comes back here afterwards (includes/auth.php, CORE-10)
 require_login();
@@ -263,10 +264,7 @@ if (!$is_edit && $like_id !== null) {
 
 $ai               = null;
 $prediction_param = get_text('prediction');
-$from_identify    = ctype_digit($prediction_param) ? ($mock_identify_results[(int) $prediction_param] ?? null) : null;
-if ($from_identify && $from_identify['user_id'] !== $current_user['id']) {
-    $from_identify = null;
-}
+$from_identify    = ctype_digit($prediction_param) ? get_prediction($current_user['id'], (int) $prediction_param, 'species') : null;
 
 if (!$is_edit && ($from_identify || isset($_GET['ai']))) {
     if ($from_identify) {

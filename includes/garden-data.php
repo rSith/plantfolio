@@ -486,7 +486,8 @@ function refresh_plant_health(int $plant_id): void
 }
 
 /**
- * Add an entry to one of the member's plants' Story. $entry: type, care_task, status, note, photo, logged_at.
+ * Add an entry to one of the member's plants' Story. $entry: type, care_task, status, note, photo, logged_at, and for a
+ * saved AI result source 'ml' and prediction_id.
  * Returns the new id, or null when the plant is not theirs.
  */
 function add_story_entry(int $user_id, int $plant_id, array $entry): ?int
@@ -497,13 +498,13 @@ function add_story_entry(int $user_id, int $plant_id, array $entry): ?int
     db()->beginTransaction();
     try {
         $stmt = db()->prepare(
-            "INSERT INTO health_logs (plant_id, type, care_task, status, source, note, photo, logged_at)
-             VALUES (:plant_id, :type, :care_task, :status, 'manual', :note, :photo, :logged_at)"
+            'INSERT INTO health_logs (plant_id, prediction_id, type, care_task, status, source, note, photo, logged_at)
+             VALUES (:plant_id, :prediction_id, :type, :care_task, :status, :source, :note, :photo, :logged_at)'
         );
         $stmt->execute([
-            'plant_id' => $plant_id, 'type' => $entry['type'], 'care_task' => $entry['care_task'],
-            'status' => $entry['status'], 'note' => $entry['note'], 'photo' => $entry['photo'],
-            'logged_at' => $entry['logged_at'],
+            'plant_id' => $plant_id, 'prediction_id' => $entry['prediction_id'] ?? null, 'type' => $entry['type'],
+            'care_task' => $entry['care_task'], 'status' => $entry['status'], 'source' => $entry['source'] ?? 'manual',
+            'note' => $entry['note'], 'photo' => $entry['photo'], 'logged_at' => $entry['logged_at'],
         ]);
         $id = (int) db()->lastInsertId();
         if ($entry['status'] !== null) {
@@ -690,9 +691,10 @@ function forget_photo(?string $path): void
     $stmt = db()->prepare(
         'SELECT (SELECT COUNT(*) FROM plants WHERE photo = :a) + (SELECT COUNT(*) FROM plant_photos WHERE path = :b)
               + (SELECT COUNT(*) FROM health_logs WHERE photo = :c) + (SELECT COUNT(*) FROM exchange_listings WHERE photo = :d)
-              + (SELECT COUNT(*) FROM listing_photos WHERE path = :e) + (SELECT COUNT(*) FROM users WHERE avatar = :f)'
+              + (SELECT COUNT(*) FROM listing_photos WHERE path = :e) + (SELECT COUNT(*) FROM users WHERE avatar = :f)
+              + (SELECT COUNT(*) FROM ml_predictions WHERE image_path = :g)'
     );
-    $stmt->execute(['a' => $path, 'b' => $path, 'c' => $path, 'd' => $path, 'e' => $path, 'f' => $path]);
+    $stmt->execute(['a' => $path, 'b' => $path, 'c' => $path, 'd' => $path, 'e' => $path, 'f' => $path, 'g' => $path]);
     if ((int) $stmt->fetchColumn() === 0) {
         require_once __DIR__ . '/upload.php';
         delete_upload($path);

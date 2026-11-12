@@ -1,6 +1,6 @@
 <?php
 // Plant Health Check (P08, wireframe p15): answers "What is wrong with my plant?" with the disease-detection model, then
-// turns the result into clear, practical next steps (ML-14, UI half). Members only.
+// turns the result into clear, practical next steps (ML-14, ML-16). Members only.
 // The page has six states, each with its own address in stage F:
 //   health-check.php               → no photo yet; ?plant=47 links the check to Tommy (the Plant Profile's button)
 //   health-check.php?analysing     → S2: the leaf is being analysed (p24)
@@ -8,11 +8,14 @@
 //   health-check.php?prediction=8  → S3: the model is not sure, so no diagnosis is given (p24)
 //   health-check.php?prediction=9  → S3: a plant the model does not know (Monty), so it does not guess (p24)
 //   health-check.php?offline       → the ML service did not answer: log the update by hand
-// &plant= changes the plant a result is attached to (&plant=none: none). Stage M: PHP saves the photo, sends it to
-// Flask with cURL, stores the answer in ml_predictions and opens health-check.php?prediction= of the new row.
+// &plant= changes the plant a result is attached to (&plant=none: none). Sending a leaf: PHP checks and saves the
+// photo, sends it to Flask with cURL (includes/ml-client.php), logs the answer in ml_predictions and opens
+// health-check.php?prediction= of the new row; no answer: ?offline. Save adds the result to the plant's Story.
 
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';
+require_once __DIR__ . '/../includes/upload.php';
+require_once __DIR__ . '/../includes/ml-client.php';
 
 // Members only: a visitor is sent to Log in and comes back here afterwards (includes/auth.php, CORE-10)
 require_login();
@@ -23,10 +26,7 @@ $my_plants = array_column($mock_plants, null, 'id');
 // ?prediction= must be one of the member's own results, as on the Plant Identifier.
 
 $prediction_param = get_text('prediction');
-$result = ctype_digit($prediction_param) ? ($mock_health_results[(int) $prediction_param] ?? null) : null;
-if ($result && $result['user_id'] !== $current_user['id']) {
-    $result = null;
-}
+$result = ctype_digit($prediction_param) ? get_prediction($current_user['id'], (int) $prediction_param, 'disease') : null;
 
 // ── Which plant (p15, element 1) ────────────────────────
 // ?plant= wins (the plant menu, the Plant Profile's button); otherwise the plant the result is attached to.
@@ -43,30 +43,56 @@ $plant = $plant_param !== '' ? chosen_plant($plant_param, $my_plants)
                              : ($result && $result['plant_id'] !== null ? ($my_plants[$result['plant_id']] ?? null) : null);
 
 // ── Check a leaf · Save · Re-check (Post/Redirect/Get) ──
-// Stage B, before anything else: the CSRF token. Then, for a photo: finfo (JPG/PNG) and 5 MB, as on the plant form.
+// The CSRF token first. Then, for a photo: finfo (JPG/PNG) and 5 MB in save_upload(), as on the plant form.
 
 $photo_error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();
     $action      = post_text('action');
     $plant_value = $plant ? $plant['id'] : 'none';
 
     if ($action === 'check') {
-        // A file arrived when PHP reports no upload error for it; a hand-made photo[] makes 'error' a list
-        if (($_FILES['photo']['error'] ?? null) === UPLOAD_ERR_OK) {
-            // Stage F: every leaf is the early blight result, attached to the plant that was chosen
-            header('Location: ' . query_url('health-check.php', ['prediction' => 7, 'plant' => $plant_value]));
+        $upload = save_upload('photo', 'scans');
+        if (isset($upload['error'])) {
+            $photo_error = $upload['error'];
+        } elseif ($upload['path'] === null) {
+            $photo_error = 'Choose a photo of the leaf first.';
+        } else {
+            $file   = rtrim(config('upload_dir'), '/\\') . '/' . $upload['path'];
+            $answer = ml_predict('disease', $file, (new finfo(FILEINFO_MIME_TYPE))->file($file));
+            if (!$answer['ok']) {
+                $_SESSION['ml_offline_photo'] = ['image_path' => $upload['path'], 'upload_name' => $_FILES['photo']['name'],
+                                                 'upload_size' => (int) $_FILES['photo']['size'], 'created_at' => date('Y-m-d H:i:s')];
+                header('Location: ' . query_url('health-check.php', ['offline' => 1, 'plant' => $plant_value]));
+                exit;
+            }
+            $id = save_prediction($current_user['id'], $plant['id'] ?? null, 'disease', $answer, $upload['path'],
+                                  $_FILES['photo']['name'], (int) $_FILES['photo']['size']);
+            header('Location: ' . query_url('health-check.php', ['prediction' => $id, 'plant' => $plant_value]));
             exit;
         }
-        $photo_error = 'Choose a photo of the leaf first.';
-    } elseif ($result && $plant && in_array($action, ['save', 'recheck'], true)) {
+    } elseif ($result && $plant && in_array($action, ['save', 'recheck'], true)
+              && confidence_level($result['confidence'])['key'] !== 'low') {   // a "not sure" result is never saved as an answer
         if ($action === 'save') {
-            // "Save to Tommy's story" (p15, element 6). Stage B: INSERT INTO health_logs (plant_id, status, note, photo,
-            // source) VALUES (?, ?, ?, ?, 'ml'), UPDATE plants SET health_status, and ml_predictions.plant_id = ?.
-            // Stage F saves nothing and opens the story, as Save on the plant form opens the profile.
-            header('Location: ' . url('plant.php?id=' . $plant['id']));
+            // "Save to Tommy's story" (p15, element 6): a health_check entry linked to this result, with the status the
+            // disease gives the plant (disease_guides.status), and the result attached to the plant (ML-16)
+            $guide  = disease_guide($result['predicted_label']);
+            $status = $guide['status'] ?? (str_ends_with(strtolower($result['predicted_label']), 'healthy') ? 'thriving' : 'needs_attention');
+            add_story_entry($current_user['id'], $plant['id'], [
+                'type' => 'health_check', 'care_task' => null, 'status' => $status, 'source' => 'ml',
+                'prediction_id' => $result['id'], 'note' => prediction_name($result) . ' found by the Health Check.',
+                'photo' => $result['image_path'], 'logged_at' => date('Y-m-d H:i:s'),
+            ]);
+            attach_prediction($current_user['id'], $result['id'], $plant['id']);
+            header('Location: ' . url('plant.php?id=' . $plant['id']) . '#story-title');
             exit;
         }
-        // "Remind me to re-check in 7 days". Stage B: a care_reminders row (task recheck, DES-07).
+        // "Remind me to re-check in 7 days": a one-off recheck reminder (DES-07); a second one moves its date
+        save_reminder($current_user['id'], [
+            'plant_id' => $plant['id'], 'task' => 'recheck', 'remind_time' => '08:00:00', 'repeat_type' => 'once',
+            'repeat_days' => [], 'interval_days' => null, 'last_done' => null,
+            'next_due' => date('Y-m-d', strtotime('+7 days')),
+        ]);
         header('Location: ' . query_url('health-check.php', ['prediction' => $result['id'], 'plant' => $plant['id'], 'reminder' => 1]));
         exit;
     }
@@ -76,8 +102,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $is_analysing = !$result && isset($_GET['analysing']);
 $is_offline   = !$result && !$is_analysing && isset($_GET['offline']);
-// The analysing and offline previews need a photo to show: the one of result 7
-$photo = $result ?? (($is_analysing || $is_offline) ? $mock_health_results[7] : null);
+// After a real "couldn't reach", the member's own photo; the stage F previews show the sample result 7
+$offline_photo = $is_offline ? ($_SESSION['ml_offline_photo'] ?? null) : null;
+$photo = $result ?? $offline_photo ?? (($is_analysing || $is_offline) ? $mock_health_results[7] : null);
 
 // The model only knows the crops it was trained on. A linked plant of another species is never guessed at (p24, S3).
 // Without a linked plant the page cannot tell, so it trusts the model's own confidence.
@@ -88,7 +115,7 @@ if ($result) {
     $top          = $result['predictions'][0];
     $top_level    = confidence_level($top['confidence']);
     $is_unsure    = $top_level['key'] === 'low';
-    $guide        = $mock_disease_guide[$top['label']] ?? null;
+    $guide        = disease_guide($top['label']);
     $is_healthy   = str_ends_with(strtolower($top['label']), 'healthy');
     // "Tomato leaf": the crop from the guide, or the first part of the class name ("Pepper,_bell" gives "Pepper, bell")
     $crop         = $guide['crop'] ?? str_replace('_', ' ', explode('___', $top['label'])[0]);
@@ -177,6 +204,7 @@ include __DIR__ . '/../includes/header.php';
           </div>
           <?php // One file field; "Check this photo" appears once a photo is chosen (tools.css, :has(), no JavaScript) ?>
           <form class="tool-photo-foot tool-photo-foot-stacked" method="post" action="<?= e(url('health-check.php')) ?>" enctype="multipart/form-data">
+            <?= csrf_field() ?>
             <input type="hidden" name="action" value="check">
             <input type="hidden" name="plant" value="<?= e($plant['id'] ?? 'none') ?>">
             <span class="tool-photo-name" id="tool-photo-name">Uploaded <?= e(date('j M, H:i', strtotime($photo['created_at']))) ?> · <?= e($photo['upload_name']) ?></span>
@@ -331,6 +359,7 @@ include __DIR__ . '/../includes/header.php';
                 <button class="btn btn-primary" type="submit"><?= icon('check') ?> Save to <?= e($plant['nickname']) ?>'s story</button>
               </form>
               <form method="post" action="<?= e($plant_url($plant['id'])) ?>">
+                <?= csrf_field() ?>
                 <input type="hidden" name="action" value="recheck">
                 <input type="hidden" name="plant" value="<?= e($plant['id']) ?>">
                 <button class="btn btn-secondary" type="submit"><?= icon('calendar') ?> Remind me to re-check in 7 days</button>

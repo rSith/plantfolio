@@ -1,54 +1,70 @@
 <?php
 // Plant Identifier (P07, wireframe p14): answers "What is this plant?" from one photo and hands the result straight
-// into Add Plant (ML-12, UI half). Members only.
+// into Add Plant (ML-12). Members only.
 // The page has five states, each with its own address in stage F:
 //   identify.php                → no photo yet: the upload box, the photo tips and what the result will look like
 //   identify.php?analysing      → S2: the photo is being analysed (p24)
 //   identify.php?prediction=5   → a result: the top match, care chips, Add to my garden and the alternatives (p14)
 //   identify.php?prediction=6   → S3: the model is not sure, so no answer is given (p24)
 //   identify.php?offline        → the ML service did not answer: go on by hand (the site never breaks because of ML)
-// Stage F: sending a photo opens result 5. Stage M: PHP saves and resizes the photo, sends it to Flask with cURL
-// (includes/ml-client.php), stores the answer in ml_predictions and opens identify.php?prediction= of the new row.
+// Sending a photo: PHP checks and saves it (includes/upload.php), sends it to Flask with cURL (includes/ml-client.php),
+// logs the answer in ml_predictions and opens identify.php?prediction= of the new row. No answer: ?offline.
+// ?analysing and ?offline without a photo of the member's are still the stage F previews (the sample result 5).
 
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';
+require_once __DIR__ . '/../includes/upload.php';
+require_once __DIR__ . '/../includes/ml-client.php';
 
 // Members only: a visitor is sent to Log in and comes back here afterwards (includes/auth.php, CORE-10)
 require_login();
 
 // ── Sending a photo (Post/Redirect/Get) ─────────────────
-// The upload box and the Retake / Upload new buttons each have their own file field. Stage B, first: the CSRF token,
-// then the photo's real type with finfo (JPG/PNG) and its size (5 MB), as on the plant form.
+// The upload box and the Retake / Upload new buttons each have their own file field. The CSRF token first, then the
+// photo's real type (finfo, JPG/PNG) and size (5 MB) in save_upload(), as on the plant form.
 
 $photo_error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $sent = false;
-    foreach (['photo', 'photo_camera', 'photo_upload'] as $field) {
+    check_csrf();
+    $field = null;
+    foreach (['photo', 'photo_camera', 'photo_upload'] as $name) {
         // No upload error means a file arrived. A hand-made photo[] makes 'error' a list: not a photo.
-        if (($_FILES[$field]['error'] ?? null) === UPLOAD_ERR_OK) {
-            $sent = true;
+        if (($_FILES[$name]['error'] ?? null) === UPLOAD_ERR_OK) {
+            $field = $name;
         }
     }
-    if ($sent) {
-        header('Location: ' . url('identify.php?prediction=5'));
+    $upload = $field ? save_upload($field, 'scans') : ['path' => null];
+    if (isset($upload['error'])) {
+        $photo_error = $upload['error'];
+    } elseif ($upload['path'] === null) {
+        $photo_error = 'Choose a photo of your plant first.';
+    } else {
+        $file   = rtrim(config('upload_dir'), '/\\') . '/' . $upload['path'];
+        $answer = ml_predict('species', $file, (new finfo(FILEINFO_MIME_TYPE))->file($file));
+        if (!$answer['ok']) {
+            // Flask is not running or too slow: the page says so, with the member's own photo, and offers the manual way
+            $_SESSION['ml_offline_photo'] = ['image_path' => $upload['path'], 'upload_name' => $_FILES[$field]['name'],
+                                             'upload_size' => (int) $_FILES[$field]['size'], 'created_at' => date('Y-m-d H:i:s')];
+            header('Location: ' . url('identify.php?offline'));
+            exit;
+        }
+        $id = save_prediction($current_user['id'], null, 'species', $answer, $upload['path'], $_FILES[$field]['name'], (int) $_FILES[$field]['size']);
+        header('Location: ' . url('identify.php?prediction=' . $id));
         exit;
     }
-    $photo_error = 'Choose a photo of your plant first.';
 }
 
 // ── Which state ─────────────────────────────────────────
 // ?prediction= must be one of the member's own results: another member's photo is none of their business.
 
 $prediction_param = get_text('prediction');
-$result = ctype_digit($prediction_param) ? ($mock_identify_results[(int) $prediction_param] ?? null) : null;
-if ($result && $result['user_id'] !== $current_user['id']) {
-    $result = null;
-}
+$result = ctype_digit($prediction_param) ? get_prediction($current_user['id'], (int) $prediction_param, 'species') : null;
 
 $is_analysing = !$result && isset($_GET['analysing']);
 $is_offline   = !$result && !$is_analysing && isset($_GET['offline']);
-// The analysing and offline previews need a photo to show: the one of result 5
-$photo = $result ?? (($is_analysing || $is_offline) ? $mock_identify_results[5] : null);
+// After a real "couldn't reach", the member's own photo; the stage F previews show the sample result 5
+$offline_photo = $is_offline ? ($_SESSION['ml_offline_photo'] ?? null) : null;
+$photo = $result ?? $offline_photo ?? (($is_analysing || $is_offline) ? $mock_identify_results[5] : null);
 
 $species_by_name = array_column($mock_species, null, 'scientific_name');
 
@@ -127,6 +143,7 @@ include __DIR__ . '/../includes/header.php';
                 // novalidate lets the form go with only one of the two filled in; the server checks that one is.
                 // While analysing, every button is disabled, so the photo is not sent twice (p24, S2). ?>
           <form class="tool-photo-foot" method="post" action="<?= e(url('identify.php')) ?>" enctype="multipart/form-data" novalidate>
+            <?= csrf_field() ?>
             <span class="tool-photo-name" id="tool-photo-name"><?= e($photo['upload_name']) ?> · <?= e(number_format($photo['upload_size'] / 1048576, 1)) ?> MB</span>
             <span class="tool-photo-actions">
               <?php if ($is_analysing): ?>

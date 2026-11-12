@@ -356,7 +356,6 @@ include __DIR__ . '/../includes/header.php';
         <p class="field-error" role="alert"><?= e($label . ': ' . $errors[$field]) ?></p>
       <?php endif; ?>
     <?php endforeach; ?>
-    <?= csrf_field() ?>
     <input type="hidden" name="plant" value="<?= e($choice ?? '') ?>">
 
     <div class="listing-form-grid">

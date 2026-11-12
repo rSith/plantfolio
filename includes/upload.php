@@ -7,7 +7,7 @@
 require_once __DIR__ . '/helpers.php';   // config()
 
 const UPLOAD_TYPES   = ['image/jpeg' => 'jpg', 'image/png' => 'png'];   // what finfo must say the content is
-const UPLOAD_FOLDERS = ['avatars', 'plants', 'stories', 'listings'];
+const UPLOAD_FOLDERS = ['avatars', 'plants', 'stories', 'listings', 'scans'];   // scans: photos sent to the ML service
 const UPLOAD_MAX_PIXELS = 40000000;   // 40 megapixels: refuse "image bombs" that unpack to gigabytes in memory
 
 /**
