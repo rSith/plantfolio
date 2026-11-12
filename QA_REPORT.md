@@ -111,7 +111,7 @@ No design token, component or file was renamed or moved. No library was added.
 | Our own MobileNetV2 disease model | NOT TESTED – it does not exist. Since decision D27 the Health Check uses the Pl@ntNet disease API (`ml-service/models/` is empty). The README and the report text should say so |
 | Accuracy of the AI answers | Out of scope for bug testing. One real photo: species "Ficus lyrata" 71% (Medium), disease "Unknown parasitic pathogen" 44% (see item 4 below) |
 | Email reminders | The switch is disabled in the UI; there is no code behind it |
-| The Vercel preview (`vercel.json`, `public/vercel-router.php`) | Not deployed during this test |
+| The Vercel preview | Not deployed during this test (its files were removed in the release cleanup afterwards) |
 | "Health-status colours only for health status" by eye | Checked in the CSS instead: see item 9 below |
 
 ## 6. Remaining risks and next steps before submission
@@ -125,7 +125,7 @@ No design token, component or file was renamed or moved. No library was added.
 2. **Set `app_env` to something other than `development` for the demo.** With `development`, a PHP error prints file
    paths on the page.
 3. **Photos kept after "couldn't reach".** When the ML service does not answer, the uploaded photo stays in
-   `uploads/scans/` with no row pointing at it (already noted in REVIEW.md). A small clean-up of unreferenced scans
+   `uploads/scans/` with no row pointing at it (already noted in docs/REVIEW.md). A small clean-up of unreferenced scans
    older than a day would close it.
 4. **Pl@ntNet's "Unknown parasitic pathogen" (code `ZZXXZZ`) is shown as a "Possible match"** and can be saved to the
    Story. It is the API's way of saying "something, but I don't know what". Consider treating that code as "Not sure".

@@ -1,15 +1,13 @@
 <?php
 // Plant Identifier (P07, wireframe p14): answers "What is this plant?" from one photo and hands the result straight
 // into Add Plant (ML-12). Members only.
-// The page has five states, each with its own address in stage F:
+// The page has four states, each with its own address:
 //   identify.php                → no photo yet: the upload box, the photo tips and what the result will look like
-//   identify.php?analysing      → S2: the photo is being analysed (p24)
 //   identify.php?prediction=5   → a result: the top match, care chips, Add to my garden and the alternatives (p14)
 //   identify.php?prediction=6   → S3: the model is not sure, so no answer is given (p24)
 //   identify.php?offline        → the ML service did not answer: go on by hand (the site never breaks because of ML)
 // Sending a photo: PHP checks and saves it (includes/upload.php), sends it to Flask with cURL (includes/ml-client.php),
 // logs the answer in ml_predictions and opens identify.php?prediction= of the new row. No answer: ?offline.
-// ?analysing and ?offline without a photo of the member's are still the stage F previews (the sample result 5).
 
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';
@@ -61,11 +59,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $prediction_param = get_text('prediction');
 $result = ctype_digit($prediction_param) ? get_prediction($current_user['id'], (int) $prediction_param, 'species') : null;
 
-$is_analysing = !$result && isset($_GET['analysing']);
-$is_offline   = !$result && !$is_analysing && isset($_GET['offline']);
-// After a real "couldn't reach", the member's own photo; the stage F previews show the sample result 5
+$is_offline = !$result && isset($_GET['offline']);
+// After a "couldn't reach", the member's own photo (kept in the session)
 $offline_photo = $is_offline ? ($_SESSION['ml_offline_photo'] ?? null) : null;
-$photo = $result ?? $offline_photo ?? (($is_analysing || $is_offline) ? $mock_identify_results[5] : null);
+$photo = $result ?? $offline_photo;   // no photo yet: the page shows the upload box
 
 $species_by_name = array_column($mock_species, null, 'scientific_name');
 
@@ -148,32 +145,25 @@ include __DIR__ . '/../includes/header.php';
         </form>
       <?php else: ?>
         <?php // Photo preview (p14, element 2): the photo with Retake (the phone camera) and Upload new ?>
-        <section class="form-card tool-photo<?= $is_analysing ? ' is-analysing' : '' ?>" aria-labelledby="photo-title">
+        <section class="form-card tool-photo" aria-labelledby="photo-title">
           <h2 class="visually-hidden" id="photo-title">Your photo</h2>
           <div class="tool-photo-frame">
             <img src="<?= e(photo_url($photo['image_path'])) ?>" alt="Your photo, <?= e($photo['upload_name']) ?>" id="tool-photo-current">
-            <?php if ($is_analysing): ?><span class="tool-photo-scan" aria-hidden="true"></span><?php endif; ?>
           </div>
           <?php // Two file fields: capture="environment" opens the rear camera at once; the other offers the photo
                 // library too. Choosing a photo shows "Identify this photo" (tools.css, :has(), no JavaScript).
-                // novalidate lets the form go with only one of the two filled in; the server checks that one is.
-                // While analysing, every button is disabled, so the photo is not sent twice (p24, S2). ?>
+                // novalidate lets the form go with only one of the two filled in; the server checks that one is. ?>
           <form class="tool-photo-foot" method="post" action="<?= e(url('identify.php')) ?>" enctype="multipart/form-data" novalidate>
             <?= csrf_field() ?>
             <span class="tool-photo-name" id="tool-photo-name"><?= e($photo['upload_name']) ?> · <?= e(number_format($photo['upload_size'] / 1048576, 1)) ?> MB</span>
             <span class="tool-photo-actions">
-              <?php if ($is_analysing): ?>
-                <button type="button" class="btn btn-secondary btn-sm" disabled><?= icon('camera') ?> Retake</button>
-                <button type="button" class="btn btn-secondary btn-sm" disabled><?= icon('upload') ?> Upload new</button>
-              <?php else: ?>
-                <label class="btn btn-secondary btn-sm" for="photo-camera"><?= icon('camera') ?> Retake</label>
-                <input class="visually-hidden" type="file" id="photo-camera" name="photo_camera" accept="image/jpeg,image/png" capture="environment" required
-                       data-photo-input data-photo-hint="tool-photo-name" data-photo-preview="tool-photo-current">
-                <label class="btn btn-secondary btn-sm" for="photo-upload"><?= icon('upload') ?> Upload new</label>
-                <input class="visually-hidden" type="file" id="photo-upload" name="photo_upload" accept="image/jpeg,image/png" required
-                       data-photo-input data-photo-hint="tool-photo-name" data-photo-preview="tool-photo-current">
-                <button class="btn btn-primary btn-sm tool-photo-send" type="submit"><?= icon('sparkles') ?> Identify this photo</button>
-              <?php endif; ?>
+              <label class="btn btn-secondary btn-sm" for="photo-camera"><?= icon('camera') ?> Retake</label>
+              <input class="visually-hidden" type="file" id="photo-camera" name="photo_camera" accept="image/jpeg,image/png" capture="environment" required
+                     data-photo-input data-photo-hint="tool-photo-name" data-photo-preview="tool-photo-current">
+              <label class="btn btn-secondary btn-sm" for="photo-upload"><?= icon('upload') ?> Upload new</label>
+              <input class="visually-hidden" type="file" id="photo-upload" name="photo_upload" accept="image/jpeg,image/png" required
+                     data-photo-input data-photo-hint="tool-photo-name" data-photo-preview="tool-photo-current">
+              <button class="btn btn-primary btn-sm tool-photo-send" type="submit"><?= icon('sparkles') ?> Identify this photo</button>
             </span>
           </form>
         </section>
@@ -192,10 +182,7 @@ include __DIR__ . '/../includes/header.php';
     </div>
 
     <div class="tool-main">
-      <?php if ($is_analysing): ?>
-        <?php partial('analysing-state', ['title' => 'Analysing leaves…', 'cancel_url' => url('identify.php')]); ?>
-
-      <?php elseif ($is_offline): ?>
+      <?php if ($is_offline): ?>
         <?php // Flask is offline or took longer than 10 seconds: the page says so honestly and offers the manual way ?>
         <section class="form-card tool-offline" aria-labelledby="offline-title">
           <span class="badge badge-neutral"><?= icon('clock') ?> Not available right now</span>

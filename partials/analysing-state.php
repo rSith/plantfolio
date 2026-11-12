@@ -1,9 +1,9 @@
 <?php
 // Analysing a photo (state S2, wireframe p24): shown while the Flask service runs the model (ML-17, UI half).
 // Expects $title — what is happening, e.g. "Analysing leaves…" — and $cancel_url, the page to go back to.
-// role="status" makes a screen reader announce the title. The moving bar only shows that something is happening:
-// stage F shows this state with ?analysing; stage M shows it while PHP waits for Flask (10 seconds at most), and after
-// that time the page offers to try again or to go on by hand, so a slow service never leaves the member stuck.
+// role="status" makes a screen reader announce the title. The moving bar only shows that something is happening.
+// Shown in the style guide only since the release cleanup: the pages wait for Flask (10 seconds at most) before they
+// draw, then show the result or the "couldn't reach" state, so a slow service never leaves the member stuck.
 ?>
 <section class="form-card analysing" aria-labelledby="analysing-title" aria-busy="true">
   <h2 class="analysing-title" id="analysing-title" role="status"><span class="spinner" aria-hidden="true"></span> <?= e($title) ?></h2>

@@ -3,14 +3,15 @@
 
 A mobile-responsive web platform where plant lovers build a profile for every plant they own, track its health, trade plants with others, and diagnose problems from a photo. Built for the **Plant Care & Exchange Community** coursework brief — B.Sc. (Hons) Computer Science, Wayamba University of Sri Lanka — and extended with two machine-learning features: plant species recognition and plant disease detection.
 
-> **Status — 4 Oct 2026:** planning and design are complete (proposal, 25-page wireframes, clickable Figma prototype, this repo).
-> **Next:** frontend-first build starts **Monday 5 Oct 2026** — all 15 pages with mock data in weeks 1–7, then PHP + MySQL, then ML.
-> See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+> **Status — 12 Nov 2026:** all 15 pages are built and wired to PHP + MySQL; the Plant Identifier and Health Check work
+> through the Pl@ntNet API, the AI care guide through a local LLM (Ollama). A full QA pass is done ([`QA_REPORT.md`](QA_REPORT.md)).
+> **Next:** testing on real phones, the usability test, the report and the release.
+> **Install it:** [`docs/SETUP.md`](docs/SETUP.md) (XAMPP on your computer, or free hosting online).
 
 ## Features
 **Core (coursework brief)** — secure sign-up and login · plant profiles with species care information · named collections (public or private) · health tracking with a dated plant story · care reminders with a due/overdue dashboard · search and discovery (plants and `@usernames`) · exchange marketplace with interest requests and contact reveal · trader ratings · responsive design for phone, tablet and desktop.
 
-**ML enhancements** — ✦ *Plant Identifier*: top-3 species from a photo, applied to a new plant in one click · ✦ *Health Check*: a CNN predicts leaf disease with a confidence score and an action plan. Both are helpers: below 60 % confidence they say "Not sure", and nothing is saved without the user's OK.
+**AI enhancements** — ✦ *Plant Identifier*: top-3 species from a photo (Pl@ntNet API), applied to a new plant in one click · ✦ *Health Check*: likely disease or pest from a leaf photo (Pl@ntNet disease API) with practical next steps · ✦ *AI care guide*: light, soil, watering, disease control and pruning for each species, written once by a local LLM (Ollama) and saved. All are helpers: when unsure they say "Not sure", and nothing is saved without the user's OK. A disease model of our own (MobileNetV2, PlantVillage) is future work.
 
 ## Design
 | | |
@@ -27,7 +28,8 @@ To present the prototype: open the **🌿 Prototype** page → **Present** → p
 | Front end | HTML5, hand-written CSS with design tokens (no CSS framework), vanilla JavaScript · mobile-first from 375 px · Lora + Poppins, Lucide icons |
 | Back end | Plain PHP 8+ with PDO (no framework) |
 | Database | MySQL (InnoDB, utf8mb4) |
-| ML service | Python 3.10+, Flask, TensorFlow/Keras — models trained on Google Colab, called from PHP over REST |
+| ML service | Python 3.10+, Flask — forwards photos to the Pl@ntNet API; called from PHP over REST (TensorFlow/Keras kept for our own model later) |
+| AI care guide | Ollama with a local LLM (`llama3.2`), called from PHP; answers cached in the database |
 | Local server | XAMPP (Apache + PHP + MySQL) |
 | Tools | VS Code, Git + GitHub (`main` ← `develop` ← `feature/*`), Figma |
 
@@ -51,32 +53,27 @@ plantfolio/
 │   ├── api/         #   small JSON endpoints for fetch() calls
 │   ├── assets/      #   css/ (variables, components, layout) · js/ · img/
 │   └── uploads/     #   user photos (git-ignored)
-├── includes/        # mock-data.php (frontend stage), header/footer, helpers, db, auth, upload, ml-client
+├── includes/        # header/footer, helpers, db, auth, upload, ml-client, llm-client, data functions
 ├── partials/        # plant-card.php, listing-card.php and other reusable pieces
 ├── config/          # config.example.php (config.php is git-ignored)
 ├── database/        # schema.sql, seed.sql, ERD, species care data
-├── ml-service/      # Flask API, notebooks/, models/ (git-ignored)
-├── docs/            # Proposal, wireframes, roadmap, conventions, report drafts
+├── ml-service/      # Flask API (Pl@ntNet), notebooks/, models/ (git-ignored)
+├── docs/            # Proposal, wireframes, roadmap, SETUP guide, build notes (PROGRESS, DECISIONS, REVIEW)
 ├── .github/         # Pull-request template
 └── CLAUDE.md        # Guide for Claude Code (stack, rules, design tokens)
 ```
 
 ## Run it locally
-1. Install **XAMPP** (PHP 8+), **Git** and **VS Code**.
-2. Clone into the XAMPP web folder and switch to `develop`:
+Full steps, including free online hosting: **[`docs/SETUP.md`](docs/SETUP.md)**. In short:
+1. Install **XAMPP** (PHP 8.1+) and clone into the XAMPP web folder:
    ```bash
    cd C:/xampp/htdocs        # macOS: /Applications/XAMPP/htdocs
    git clone https://github.com/rSith/plantfolio.git
-   cd plantfolio
-   git checkout develop
    ```
-   *(`develop` is created once by the leader in task PLN-09; until then use `main`.)*
-3. Create your local config: `cp config/config.example.php config/config.php`, then edit it.
-4. Start **Apache** in the XAMPP Control Panel and open <http://localhost/plantfolio/public/>.
-5. **From week 8 (stage B):** start **MySQL**, create a database called `plantfolio` in phpMyAdmin and import `database/schema.sql`, then `database/seed.sql`.
-6. **From week 11 (stage M):** start the ML service — see [`ml-service/README.md`](ml-service/README.md). The site still works without it.
-
-During stage F no database is needed — pages read from `includes/mock-data.php`.
+2. Start **Apache** and **MySQL**, create a database called `plantfolio` in phpMyAdmin and import `database/schema.sql`, then `database/seed.sql`.
+3. Create your config: `cp config/config.example.php config/config.php`.
+4. Open <http://localhost/plantfolio/> and log in as `nimali.grows` (demo password in [`database/README.md`](database/README.md)).
+5. Optional: the ML service ([`ml-service/README.md`](ml-service/README.md)) and Ollama for the AI tools. The site works without them.
 
 ## How we work
 Branching, commits and pull requests are described in [CONTRIBUTING.md](CONTRIBUTING.md). Tasks, the test plan, risks and the weekly review live in the **PlantFolio Task Sheet**.

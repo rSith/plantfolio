@@ -16,9 +16,9 @@ development, so teach as you build.
 
 | | |
 |---|---|
-| **Done** | Week 0: proposal · UX & wireframe document · Figma prototype · repo skeleton. **Stage F (closed 11 Nov 2026):** all pages UI built with mock data, QA pass done, schema changes from stage F accepted into `database/` |
-| **Current stage** | **B — wire to PHP + MySQL**, starting with CORE-01 `schema.sql` (18 tables, see [`database/README.md`](database/README.md)) |
-| **Next stages** | M — ML service (time-boxed) · D — test, report, submit |
+| **Done** | Week 0: proposal · wireframes · Figma · repo. **Stage F** (11 Nov 2026): every page UI. **Stage B** (12 Nov): all pages wired to PHP + MySQL (18 tables). **Stage M** (12 Nov): Identifier and Health Check on the Pl@ntNet API through Flask (D26, D27), AI care guide with Ollama. Full QA pass, 16 bugs fixed ([`QA_REPORT.md`](QA_REPORT.md)); release cleanup (stage F previews and Vercel files removed) |
+| **Current stage** | **D — test, report, submit**: real phones, usability test, report, hosting on ProFreeHost ([`docs/SETUP.md`](docs/SETUP.md)) |
+| **Next stages** | Release `v1.0` · own disease model only if time allows |
 | **Build order** | [`docs/ROADMAP.md`](docs/ROADMAP.md) — follow it week by week |
 | **Task definitions** | PlantFolio Task Sheet (IDs like `CORE-14`, `COM-07`, `ML-12`) |
 

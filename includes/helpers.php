@@ -23,18 +23,13 @@ function config($key)
     static $config = null;
 
     if ($config === null) {
-        // config.php is git-ignored, so a host that builds from GitHub (the Vercel preview) never has it.
-        // There the committed template supplies the defaults, which hold no secrets in stage F.
+        // config.php is git-ignored; a copy without it (a fresh clone) falls back to the committed template's defaults.
         $file   = __DIR__ . '/../config/config.php';
         $config = require (is_file($file) ? $file : __DIR__ . '/../config/config.example.php');
 
-        // Settings from the host's environment win over the file: BASE_URL is set in the Vercel dashboard.
-        // Without it, a Vercel deployment (which sets VERCEL=1) uses the address it was opened at,
-        // so every preview link works without changing anything.
+        // Settings from the host's environment win over the file, for hosts that set them in a dashboard
         if (getenv('BASE_URL')) {
             $config['base_url'] = getenv('BASE_URL');
-        } elseif (getenv('VERCEL') && isset($_SERVER['HTTP_HOST'])) {
-            $config['base_url'] = 'https://' . $_SERVER['HTTP_HOST'];
         }
         if (getenv('APP_ENV')) {
             $config['app_env'] = getenv('APP_ENV');
@@ -73,24 +68,7 @@ if (!headers_sent() && PHP_SAPI !== 'cli') {
  */
 function url($path = '')
 {
-    $address = rtrim(config('base_url'), '/') . '/' . ltrim($path, '/');
-
-    // Stage F preview: on a page shown as a brand-new member (?empty=1, mock-data.php), every link to one of our pages
-    // keeps empty=1, so that browser tab stays in the preview while another tab shows the full garden. The mark goes
-    // before a #part, and never on images, styles or scripts.
-    if (!empty($GLOBALS['preview_empty'])) {
-        [$before, $hash] = array_pad(explode('#', $address, 2), 2, null);
-        if (str_ends_with(strtok($before, '?'), '.php')) {
-            $address = $before . (str_contains($before, '?') ? '&' : '?') . 'empty=1' . ($hash !== null ? '#' . $hash : '');
-        }
-    }
-    return $address;
-}
-
-/** Stage F preview: the hidden field that keeps ?empty=1 in a GET form (a GET form replaces the address's query). */
-function preview_field()
-{
-    return !empty($GLOBALS['preview_empty']) ? '<input type="hidden" name="empty" value="1">' : '';
+    return rtrim(config('base_url'), '/') . '/' . ltrim($path, '/');
 }
 
 /**
@@ -117,7 +95,7 @@ function query_url($page, array $params)
     // An empty list ([]) is dropped too: http_build_query() would print nothing for it and leave a bare "?"
     $params = array_filter($params, fn ($value) => $value !== null && $value !== '' && $value !== []);
 
-    $address = url($page);   // may already end in ?empty=1 (the new-member preview)
+    $address = url($page);
 
     return $address . ($params ? (str_contains($address, '?') ? '&' : '?') . http_build_query($params) : '');
 }

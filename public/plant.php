@@ -225,11 +225,6 @@ if ($guide_species === null) {
 } else {
     $guide_state = $guide ? 'ready' : 'generating';
 }
-// Stage F previews of the other states, like identify.php?offline: &guide=generating, offline, invalid or no-species
-$guide_preview = get_text('guide');
-if (in_array($guide_preview, ['generating', 'offline', 'invalid', 'no-species'], true)) {
-    $guide_state = $guide_preview;
-}
 
 $collection_url = url('garden.php?collection=' . $plant['collection_id']);
 $page_title     = $plant['nickname'];

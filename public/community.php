@@ -411,7 +411,6 @@ include __DIR__ . '/../includes/header.php';
     <?php // One GET form for the search AND the sidebar: the sidebar's fields sit further down the page and join it
           // with form="community-form", so Search and Apply both send the word and every filter together. ?>
     <form class="community-search" id="community-form" method="get" action="<?= e(url('community.php')) ?>" role="search">
-      <?= preview_field() ?>
       <input type="hidden" name="tab" value="<?= e($tab) ?>">
       <?php if ($state['sort'] !== ''): ?>
         <input type="hidden" name="sort" value="<?= e($sort) ?>">

@@ -57,13 +57,6 @@ $current_user = $session_user === null ? null : $session_user + [
     'rating_avg' => 0, 'rating_count' => 0, 'new_interest_count' => 0,
 ];
 
-// Preview switch: ?empty=1 shows Nimali as a brand-new member, before her first plant (state S1). It belongs to the
-// address, not the session, so each browser tab keeps its own: url() (helpers.php) copies empty=1 onto every link and
-// form of such a page, and a page opened without it shows her full garden. (In a session, a second tab opened as a
-// new member would have turned the first tab's next page empty too.) A real new member gets the same view from the
-// bridge above, without ?empty=1.
-$preview_empty = isset($_GET['empty']);
-
 // Nimali's plants — rows of `plants` (wireframe p11), each joined with:
 //   plant_species  → scientific_name, common_name
 //   collections    → collection_name
@@ -631,171 +624,12 @@ $mock_community_plants = [
 
 // ── Add a plant: the AI suggestion (P06, ML-13) ─────────
 
-// What the Flask service answers for an uploaded photo (POST /predict/species, ml-service/README.md):
-// the model version and the top 3 species, most likely first. Stage M: includes/ml-client.php receives this
-// from cURL, json_decode()s it into exactly this shape, and stores the top result in ml_predictions.
-// upload_name and upload_size describe the photo that was sent; they come from $_FILES, not from Flask.
-$mock_species_result = [
-    'model_version' => 'species-mobilenetv2-v1',
-    'upload_name'   => 'monty.jpg',
-    'upload_size'   => 2516582,   // bytes: 2.4 MB
-    'image_path'    => 'mock/monty.svg',
-    'predictions'   => [
-        ['label' => 'Monstera deliciosa',          'confidence' => 0.91],
-        ['label' => 'Philodendron bipinnatifidum', 'confidence' => 0.06],
-        ['label' => 'Epipremnum pinnatum',         'confidence' => 0.02],
-    ],
-];
-
-// The same photo when the model is not sure (state S3, wireframe p24): below 60% it is never shown as an answer.
-$mock_species_result_unsure = array_merge($mock_species_result, [
-    'predictions' => [
-        ['label' => 'Philodendron bipinnatifidum', 'confidence' => 0.48],
-        ['label' => 'Monstera deliciosa',          'confidence' => 0.31],
-        ['label' => 'Epipremnum pinnatum',         'confidence' => 0.12],
-    ],
-]);
-
-// ── Plant Identifier (P07, ML-12) ───────────────────────
-
-// Results of the Plant Identifier, keyed by id: rows of `ml_predictions` with type 'species' (predicted_label and
-// confidence are the top result), plus what the page shows about them:
-//   predictions — the whole top 3 Flask answered (POST /predict/species). ml_predictions keeps only the top result, so
-//                 the runners-up need a place of their own to be shown again later: a proposed `alternatives` column
-//                 (JSON text) for DES-07/DES-10, or the page shows only the top result on a second visit.
-//   upload_name, upload_size — the photo as it was sent (from $_FILES, like $mock_species_result above).
-// Every prediction is stored, so its accuracy can be measured for the report (p14, UX notes), and each result has its
-// own address: identify.php?prediction=5. "Add to my garden" opens plant-form.php?prediction=5 with the same result.
-// 5 is p14 as drawn (the peace lily, 88%); 6 is the same kind of photo when the model is not sure (S3, p24: 42%).
-// Taken a few minutes ago, so "Uploaded" always reads as just now.
-$mock_identify_results = [
-    5 => ['id' => 5, 'user_id' => 1, 'plant_id' => null, 'type' => 'species',
-          'predicted_label' => 'Spathiphyllum wallisii', 'confidence' => 0.88,
-          'image_path' => 'mock/lily.svg', 'model_version' => 'species-mobilenetv2-v1',
-          'created_at' => date('Y-m-d H:i:s', strtotime('-3 minutes')),
-          'upload_name' => 'lily.jpg', 'upload_size' => 1992294,   // bytes: 1.9 MB
-          'predictions' => [
-              ['label' => 'Spathiphyllum wallisii', 'confidence' => 0.88],
-              ['label' => 'Anthurium andraeanum',   'confidence' => 0.07],
-              ['label' => 'Aglaonema commutatum',   'confidence' => 0.03],
-          ]],
-    6 => ['id' => 6, 'user_id' => 1, 'plant_id' => null, 'type' => 'species',
-          'predicted_label' => 'Spathiphyllum wallisii', 'confidence' => 0.42,
-          'image_path' => 'mock/lily.svg', 'model_version' => 'species-mobilenetv2-v1',
-          'created_at' => date('Y-m-d H:i:s', strtotime('-2 minutes')),
-          'upload_name' => 'IMG_2041.jpg', 'upload_size' => 3250586,   // 3.1 MB
-          'predictions' => [
-              ['label' => 'Spathiphyllum wallisii', 'confidence' => 0.42],
-              ['label' => 'Anthurium andraeanum',   'confidence' => 0.31],
-              ['label' => 'Aglaonema commutatum',   'confidence' => 0.14],
-          ]],
-];
-
-// ── Health Check (P08, ML-14) ───────────────────────────
-
-// Results of the Health Check, keyed by id: rows of `ml_predictions` with type 'disease', shaped like the identifier's
-// results above (predictions is Flask's top 3 from POST /predict/disease; predicted_label is a class name of the
-// PlantVillage model, turned into words by prediction_name()). plant_id is the plant the check is attached to (p15,
-// element 1), or null. Each result has its own address: health-check.php?prediction=7.
-//   7 — p15 as drawn: a new photo of Tommy's lower leaf, early blight at 92% (yesterday's check is in Tommy's story)
-//   8 — the same leaf when the model is not sure (S3): no diagnosis is given
-//   9 — a leaf of Monty: the model knows no monstera diseases, so the page says so instead of guessing (S3, p24),
-//       whatever Flask answered
-$mock_health_results = [
-    7 => ['id' => 7, 'user_id' => 1, 'plant_id' => 47, 'type' => 'disease',
-          'predicted_label' => 'Tomato___Early_blight', 'confidence' => 0.92,
-          'image_path' => 'mock/tomato-leaf.svg', 'model_version' => 'disease-mobilenetv2-v1',
-          'created_at' => date('Y-m-d H:i:s', strtotime('-4 minutes')),
-          'upload_name' => 'tommy-lower-leaf.jpg', 'upload_size' => 2306867,   // 2.2 MB
-          'predictions' => [
-              ['label' => 'Tomato___Early_blight',       'confidence' => 0.92],
-              ['label' => 'Tomato___Septoria_leaf_spot', 'confidence' => 0.05],
-              ['label' => 'Tomato___healthy',            'confidence' => 0.02],
-          ]],
-    8 => ['id' => 8, 'user_id' => 1, 'plant_id' => 47, 'type' => 'disease',
-          'predicted_label' => 'Tomato___Septoria_leaf_spot', 'confidence' => 0.44,
-          'image_path' => 'mock/tomato-leaf.svg', 'model_version' => 'disease-mobilenetv2-v1',
-          'created_at' => date('Y-m-d H:i:s', strtotime('-3 minutes')),
-          'upload_name' => 'IMG_2077.jpg', 'upload_size' => 3565158,   // 3.4 MB
-          'predictions' => [
-              ['label' => 'Tomato___Septoria_leaf_spot', 'confidence' => 0.44],
-              ['label' => 'Tomato___Early_blight',       'confidence' => 0.38],
-              ['label' => 'Tomato___Bacterial_spot',     'confidence' => 0.11],
-          ]],
-    9 => ['id' => 9, 'user_id' => 1, 'plant_id' => 42, 'type' => 'disease',
-          'predicted_label' => 'Pepper,_bell___Bacterial_spot', 'confidence' => 0.37,
-          'image_path' => 'mock/monty.svg', 'model_version' => 'disease-mobilenetv2-v1',
-          'created_at' => date('Y-m-d H:i:s', strtotime('-2 minutes')),
-          'upload_name' => 'monty-leaf.jpg', 'upload_size' => 1887437,   // 1.8 MB
-          'predictions' => [
-              ['label' => 'Pepper,_bell___Bacterial_spot', 'confidence' => 0.37],
-              ['label' => 'Tomato___Target_Spot',          'confidence' => 0.21],
-              ['label' => 'Grape___Esca_(Black_Measles)',  'confidence' => 0.12],
-          ]],
-];
-
 // The crops the disease model was trained on: the 14 plants of the PlantVillage dataset (ml-service/README.md).
 // Stage M reads them from the model's class list (GET /health); p15's scope statement names six and "8 more".
 // A plant is checked only when its species' common name is one of these.
 $mock_supported_crops = ['Apple', 'Blueberry', 'Cherry', 'Corn', 'Grape', 'Orange', 'Peach', 'Pepper', 'Potato',
                          'Raspberry', 'Soybean', 'Squash', 'Strawberry', 'Tomato'];
 
-// What the Health Check says about a result, keyed by the model's class name (p15, elements 3 to 5): the cause, what
-// the disease looks like in everyday words, and four steps to follow today. Not a table of the proposal: a proposed
-// `disease_guides` table, or a PHP or JSON file kept next to the model's class list, to decide in DES-07/DES-10.
-// status is the health_status a saved result gives the plant. Only the classes of the mock results have a guide here;
-// a class without one still shows its name and confidence. Early blight's words are p15's; the others are written
-// from general plant-care advice.
-$mock_disease_guide = [
-    'Tomato___Early_blight' => [
-        'crop'     => 'Tomato',
-        'status'   => 'sick',
-        'cause'    => 'Caused by the fungus Alternaria solani',
-        'symptoms' => 'Dark brown spots with rings, like a target, on older lower leaves. Yellowing around the spots is common.',
-        'steps'    => [
-            'Remove the spotted lower leaves and bin them. Do not compost them.',
-            'Water at the base in the morning and keep the leaves dry.',
-            'Give plants more space so air can move between them.',
-            'If spots keep spreading, ask a local agriculture officer about a suitable fungicide.',
-        ],
-    ],
-    'Tomato___Septoria_leaf_spot' => [
-        'crop'     => 'Tomato',
-        'status'   => 'sick',
-        'cause'    => 'Caused by the fungus Septoria lycopersici',
-        'symptoms' => 'Many small round spots with grey centres and dark edges, starting on the lowest leaves.',
-        'steps'    => [
-            'Pick off the spotted leaves and bin them.',
-            'Water the soil, not the leaves.',
-            'Spread mulch under the plant so soil does not splash onto the leaves.',
-            'If it spreads to the upper leaves, ask a local agriculture officer for advice.',
-        ],
-    ],
-    'Tomato___Bacterial_spot' => [
-        'crop'     => 'Tomato',
-        'status'   => 'sick',
-        'cause'    => 'Caused by Xanthomonas bacteria',
-        'symptoms' => 'Small dark, greasy-looking spots on leaves and fruit, sometimes with a yellow edge.',
-        'steps'    => [
-            'Remove the worst leaves and wash your hands and tools afterwards.',
-            'Keep the leaves dry: water at the base in the morning.',
-            'Do not work with the plants while they are wet.',
-            'Ask a local agriculture officer before using any spray.',
-        ],
-    ],
-    'Tomato___healthy' => [
-        'crop'     => 'Tomato',
-        'status'   => 'thriving',
-        'cause'    => 'No disease found',
-        'symptoms' => 'The leaf shows none of the diseases the model knows.',
-        'steps'    => [
-            'Keep watering at the base, not over the leaves.',
-            'Remove yellowing lower leaves as the plant grows.',
-            'Check the lower leaves again every week or two.',
-            'Log a photo now and then, so changes are easy to spot.',
-        ],
-    ],
-];
 
 // Likes per public plant: COUNT(*) on the optional plant_likes table (COM-15), keyed by plant id.
 // Private plants (Vera, Pearl) cannot be seen by others, so they have none.
@@ -980,9 +814,6 @@ $mock_received_interests = [
 ];
 
 
-// The new-member preview ($preview_empty, set near the top from ?empty=1): every page agrees, because every link of
-// such a page carries empty=1. It empties only her own rows. The Landing page ignores it: its collage borrows Monty
-// as a public sample.
 // ── Stage B, step 3.1: the garden data comes from the database ─────────────────
 // The arrays above keep their names and shapes, but are refilled from the database here (includes/garden-data.php),
 // for whoever is logged in. Every page that reads them now shows real rows without changing. The preview code below
@@ -1034,41 +865,6 @@ $mock_rating_counts         = rating_counts();
 $mock_community_collections = others_public_collections($viewer_id);
 $mock_preview_ratings       = $viewer_id ? ratings_with_names($viewer_id) : [];   // the ratings the viewer gave
 
-// (Since step 3.1 a real member's garden comes from the database, so only the ?empty=1 preview needs emptying.)
-if ($preview_empty && $current_user && current_page() !== 'index.php') {
-    $current_user['plant_count']        = 0;
-    $current_user['collection_count']   = 0;
-    $current_user['new_interest_count'] = 0;
-    $current_user['swap_count']         = 0;
-    $current_user['rating_avg']         = 0;
-    $current_user['rating_count']       = 0;
-
-    // Only her plants' likes go; other members' plants keep theirs. This line must run before $mock_plants is emptied.
-    $mock_like_counts   = array_diff_key($mock_like_counts, array_flip(array_column($mock_plants, 'id')));
-    $mock_plants        = [];
-    $mock_collections   = [];
-    $mock_plant_reminders = [];
-    $mock_reminders     = [];
-    $mock_received_interests = [];
-
-    // A new account has no listings yet, and nothing to count on its public profile
-    $mock_listings = array_values(array_filter($mock_listings, fn ($listing) => $listing['user_id'] !== $current_user['id']));
-    $mock_users[$current_user['id']] = array_merge($mock_users[$current_user['id']], [
-        'plant_count' => 0, 'collection_count' => 0, 'swap_count' => 0, 'rating_avg' => 0, 'rating_count' => 0,
-    ]);
-    // No ratings received and no reviews written: a brand-new member has finished no exchange yet. The other members
-    // keep their counts and averages (those rows are theirs, not hers), so on their profiles the ratings behind her
-    // reviews count as ratings without a comment, and every number still adds up.
-    $mock_user_ratings  = array_values(array_filter(
-        $mock_user_ratings,
-        fn ($rating) => $rating['rated_id'] !== $current_user['id'] && $rating['rater_id'] !== $current_user['id']
-    ));
-    $mock_rating_counts = array_values(array_filter($mock_rating_counts, fn ($row) => $row['rated_id'] !== $current_user['id']));
-
-    // The interests she sent are hers too. Interests she sends after ?empty come from the session, below.
-    $mock_listing_interests = [];
-}
-
 // Every public plant in the community, as Explore (P09) searches them: Nimali's public plants and everyone else's,
 // each joined with its owner (users: username, full_name, avatar, location), plus two calculated columns:
 //   like_count  — COUNT(*) on plant_likes
@@ -1076,7 +872,7 @@ if ($preview_empty && $current_user && current_page() !== 'index.php') {
 //   listing_id, listing_type — that open listing's id and type (swap, free or either), null when there is none,
 //                  so the Community card's "Swap"/"Free" badge can link to it. Stage B: LEFT JOIN exchange_listings
 //                  ON exchange_listings.plant_id = plants.id AND exchange_listings.status = 'open'.
-// Built here, after the ?empty switch, so a brand-new Nimali has no plants in it. Stage B: one query with
+// Stage B: one query with
 // WHERE plants.is_public = 1, so a private plant can never reach the page.
 $open_listing_by_plant = [];
 foreach ($mock_listings as $listing) {

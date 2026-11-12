@@ -2,9 +2,8 @@
 // Plant Health Check (P08, wireframe p15): answers "What is wrong with my plant?" with the Pl@ntNet disease API (through
 // Flask, decision D27; our own model later if there is time), then turns the result into clear, practical next steps
 // (ML-14, ML-16). Members only. How sure a result is comes from disease_level() (helpers.php, D28).
-// The page has six states, each with its own address in stage F:
+// The page has five states, each with its own address:
 //   health-check.php               → no photo yet; ?plant=47 links the check to Tommy (the Plant Profile's button)
-//   health-check.php?analysing     → S2: the leaf is being analysed (p24)
 //   health-check.php?prediction=7  → a diagnosis: what we see, what to do now, save and follow up (p15)
 //   health-check.php?prediction=8  → S3: the model is not sure, so no diagnosis is given (p24)
 //   health-check.php?prediction=9  → S3: a plant the model does not know (Monty), so it does not guess (p24)
@@ -116,11 +115,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // ── Which state ─────────────────────────────────────────
 
-$is_analysing = !$result && isset($_GET['analysing']);
-$is_offline   = !$result && !$is_analysing && isset($_GET['offline']);
-// After a real "couldn't reach", the member's own photo; the stage F previews show the sample result 7
+$is_offline = !$result && isset($_GET['offline']);
+// After a "couldn't reach", the member's own photo (kept in the session)
 $offline_photo = $is_offline ? ($_SESSION['ml_offline_photo'] ?? null) : null;
-$photo = $result ?? $offline_photo ?? (($is_analysing || $is_offline) ? $mock_health_results[7] : null);
+$photo = $result ?? $offline_photo;   // no photo yet: the page shows the upload box
 
 // Our own model (if we train one) only knows the crops it was trained on: a linked plant of another species is never
 // guessed at (p24, S3). Pl@ntNet decides for itself which plants it knows, so its results skip this check.
@@ -231,11 +229,10 @@ include __DIR__ . '/../includes/header.php';
         </form>
       <?php else: ?>
         <?php // Leaf photo (p15, element 2): the photo with its time, and a quick way to try another photo ?>
-        <section class="form-card tool-photo<?= $is_analysing ? ' is-analysing' : '' ?>" aria-labelledby="photo-title">
+        <section class="form-card tool-photo" aria-labelledby="photo-title">
           <h2 class="visually-hidden" id="photo-title">Your photo</h2>
           <div class="tool-photo-frame">
             <img src="<?= e(photo_url($photo['image_path'])) ?>" alt="Your photo of the leaf, <?= e($photo['upload_name']) ?>" id="tool-photo-current">
-            <?php if ($is_analysing): ?><span class="tool-photo-scan" aria-hidden="true"></span><?php endif; ?>
           </div>
           <?php // One file field; "Check this photo" appears once a photo is chosen (tools.css, :has(), no JavaScript) ?>
           <form class="tool-photo-foot tool-photo-foot-stacked" method="post" action="<?= e(url('health-check.php')) ?>" enctype="multipart/form-data">
@@ -243,14 +240,10 @@ include __DIR__ . '/../includes/header.php';
             <input type="hidden" name="action" value="check">
             <input type="hidden" name="plant" value="<?= e($plant['id'] ?? 'none') ?>">
             <span class="tool-photo-name" id="tool-photo-name">Uploaded <?= e(date('j M, H:i', strtotime($photo['created_at']))) ?> · <?= e($photo['upload_name']) ?></span>
-            <?php if ($is_analysing): ?>
-              <button type="button" class="btn btn-secondary btn-sm" disabled><?= icon('refresh-cw') ?> Check another photo</button>
-            <?php else: ?>
-              <label class="btn btn-secondary btn-sm" for="another-photo"><?= icon('refresh-cw') ?> Check another photo</label>
-              <input class="visually-hidden" type="file" id="another-photo" name="photo" accept="image/jpeg,image/png" required
-                     data-photo-input data-photo-hint="tool-photo-name" data-photo-preview="tool-photo-current">
-              <button class="btn btn-primary btn-sm tool-photo-send" type="submit"><?= icon('activity') ?> Check this photo</button>
-            <?php endif; ?>
+            <label class="btn btn-secondary btn-sm" for="another-photo"><?= icon('refresh-cw') ?> Check another photo</label>
+            <input class="visually-hidden" type="file" id="another-photo" name="photo" accept="image/jpeg,image/png" required
+                   data-photo-input data-photo-hint="tool-photo-name" data-photo-preview="tool-photo-current">
+            <button class="btn btn-primary btn-sm tool-photo-send" type="submit"><?= icon('activity') ?> Check this photo</button>
           </form>
         </section>
       <?php endif; ?>
@@ -293,10 +286,7 @@ include __DIR__ . '/../includes/header.php';
         </div>
       <?php endif; ?>
 
-      <?php if ($is_analysing): ?>
-        <?php partial('analysing-state', ['title' => 'Analysing the leaf…', 'cancel_url' => $retake_url]); ?>
-
-      <?php elseif ($is_offline): ?>
+      <?php if ($is_offline): ?>
         <?php // Flask is offline or took longer than 10 seconds: say so, and offer the manual way ?>
         <section class="form-card tool-offline" aria-labelledby="offline-title">
           <span class="badge badge-neutral"><?= icon('clock') ?> Not available right now</span>

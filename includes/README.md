@@ -5,7 +5,7 @@ Shared PHP logic loaded with `require_once`. Not web-accessible (`.htaccess` den
 | File | Purpose | Task · Module | Stage |
 |---|---|---|---|
 | `helpers.php` | `e()` output escaping, date and "due in N days" formatting, status-label helpers, `photo_url()`; also sends the security headers and hides errors outside development | MOD-01 | F, then B |
-| `mock-data.php` | Started as arrays shaped like query results. Since the backend build it refills almost every array from the database (garden-data.php, exchange-data.php) for whoever is logged in, so the pages did not change; what it still fakes are the stage F previews (`?ai`, `?analysing`, `?offline`) and the model's supported crops. Next: pages call the data functions directly and this file goes | MOD-01 | F → B |
+| `mock-data.php` | Started as arrays shaped like query results. Since the backend build it refills almost every array from the database (garden-data.php, exchange-data.php) for whoever is logged in, so the pages did not change; what it still holds by hand is the model's supported crops and the sign-up panel's quote (the stage F previews were removed in the release cleanup). Next: pages call the data functions directly and this file goes | MOD-01 | F → B |
 | `care-guide.php` | AI care guide: the five sections, `care_guide_species()`, `normalise_species()` (the cache key), `care_guide_get()`, `care_guide_generate()` (asks the LLM once per species, saves only with all five sections), `care_guide_forget()` | AI care guide | F, then B |
 | `llm-client.php` | `llm_json()`: one prompt to the local LLM (Ollama, `/api/generate`, JSON), with offline/invalid answers told apart. Settings `llm_url`, `llm_model`, `llm_timeout` | AI care guide | B |
 | `garden-data.php` | Every query of the member's garden: plants, collections, reminders, Story, photos, likes, Landing counts; and the writes (collections, plants, Story, reminders, delete, likes), each with its ownership check in the SQL | CORE-13 – CORE-27, COM-15 | B |
@@ -33,10 +33,7 @@ include __DIR__ . '/../includes/header.php';
 ## Logging in to preview the site
 
 Since CORE-09 the login is real (`auth.php`): a new browser is a **visitor**. Log in as Nimali with `nimali.grows` and
-the demo password from [`database/README.md`](../database/README.md) to see her full mock garden, or **Create account**
+the demo password from [`database/README.md`](../database/README.md) to see her full demo garden, or **Create account**
 to see the site as a brand-new member with no plants. **Log out** (account menu) makes the browser a visitor again.
 The old `?member` and `?guest` shortcuts are gone: they let anyone see a member's pages without a password.
 
-| Add | You see |
-|---|---|
-| `?empty` | While logged in as Nimali: her pages as a brand-new member with no plants yet (state S1) |

@@ -4,6 +4,12 @@
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';
 
+// A tool for building the pages, not part of the site: on a hosted copy (app_env other than development) it does not exist
+if (config('app_env') !== 'development') {
+    http_response_code(404);
+    exit('Not found');
+}
+
 $page_title = 'Style guide';
 $page_css   = 'styleguide.css';   // this page's own layout rules, loaded by header.php
 

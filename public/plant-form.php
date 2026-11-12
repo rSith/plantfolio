@@ -353,15 +353,9 @@ if (!$is_edit && $like_id !== null) {
 $ai            = null;
 $from_identify = $from_result;   // read above, before saving (the member's own species result, or null)
 
-if (!$is_edit && ($from_identify || isset($_GET['ai']))) {
-    if ($from_identify) {
-        $ai      = $from_identify;
-        $ai_base = 'plant-form.php?prediction=' . $from_identify['id'];
-    } else {
-        $ai_mode = get_text('ai') === 'unsure' ? 'unsure' : 'sure';
-        $ai      = $ai_mode === 'unsure' ? $mock_species_result_unsure : $mock_species_result;
-        $ai_base = 'plant-form.php?ai' . ($ai_mode === 'unsure' ? '=unsure' : '');
-    }
+if (!$is_edit && $from_identify) {
+    $ai      = $from_identify;
+    $ai_base = 'plant-form.php?prediction=' . $from_identify['id'];
 
     $top        = $ai['predictions'][0];
     $top_level  = confidence_level($top['confidence']);
@@ -393,7 +387,7 @@ if (!$is_edit && ($from_identify || isset($_GET['ai']))) {
         }
     }
 
-    // Links that keep the preview: plant-form.php?ai&pick=1, plant-form.php?prediction=5&pick=1
+    // Links that keep the result: plant-form.php?prediction=5&pick=1
     $ai_url = fn ($pick) => url($ai_base . '&pick=' . $pick);
 }
 
