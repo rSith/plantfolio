@@ -30,8 +30,8 @@ The package holds no passwords, API keys, member photos or database dumps.
 
 **You need:** [XAMPP](https://www.apachefriends.org) with PHP 8.1 or newer (Apache and MySQL/MariaDB).
 
-1. **Copy the files.** Unzip the package into `C:\xampp\htdocs\` so that you have `C:\xampp\htdocs\plantfolio\public\…`.
-   The folder must be called `plantfolio`, or change `base_url` in step 3 to match.
+1. **Copy the files.** Right-click `plantfolio.zip` → **Extract All** → extract to `C:\xampp\htdocs\plantfolio`, so that
+   you have `C:\xampp\htdocs\plantfolio\public\…`. The folder must be called `plantfolio`, or change `base_url` in step 3.
 2. **Make the database.**
    1. Start **Apache** and **MySQL** in the XAMPP Control Panel.
    2. Open <http://localhost/phpmyadmin>, then **New** → name `plantfolio` → collation `utf8mb4_unicode_ci` → **Create**.
