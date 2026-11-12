@@ -1151,10 +1151,13 @@ textarea.input {
               transform var(--transition-fast);
 }
 
-/* aspect-ratio keeps every photo 4:3 whatever its real shape; object-fit crops instead of stretching */
+/* aspect-ratio keeps every photo 4:3 whatever its real shape; object-fit crops instead of stretching.
+   min-height: 0 is needed for that: by default a box is never shorter than its content, so a portrait photo
+   (taller than 4:3) made the whole card grow to the photo's height. */
 .card-media {
   position: relative;
   aspect-ratio: 4 / 3;
+  min-height: 0;
   background: var(--color-neutral-bg);   /* one calm colour behind every photo, so the health badges stand out */
 }
 
