@@ -11,7 +11,8 @@
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';
 require_once __DIR__ . '/../includes/upload.php';   // the plant photo (CORE-17)
-require_once __DIR__ . '/../includes/ml-client.php'; // "Add to my garden" from a Plant Identifier result
+require_once __DIR__ . '/../includes/ml-client.php'; // Identify plant, and "Add to my garden" from a Plant Identifier result
+require_once __DIR__ . '/../includes/care-guide.php'; // "About <species>" is saved with the species' care guide
 
 // Members only: a visitor is sent to Log in and comes back here afterwards (includes/auth.php, CORE-10)
 require_login();
@@ -60,7 +61,58 @@ $add_posted = null; // the sent values, to fill the form again after an error
 // A photo was chosen and sent (even a refused one). After an error the browser shows the photo field empty again.
 $photo_sent = isset($_FILES['photo']['error']) && !is_array($_FILES['photo']['error']) && $_FILES['photo']['error'] !== UPLOAD_ERR_NO_FILE;
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+// ── Identify plant (ML-13): ask the Plant Identifier before the plant is saved ──
+// "Identify plant" is a second submit button of the same form (action=identify, formnovalidate, so an empty Nickname
+// does not stop it). The photo is saved in uploads/scans/, sent to Flask (Pl@ntNet), the answer is logged, and the form
+// reopens as ?prediction=<id>: Species filled by AI, the top 3, the species' reminders. What the member already typed
+// travels in the session (plant_form_draft), so nothing is lost. If Flask does not answer, the photo is kept for this
+// form (plant_form_photo) and the form says so. No plant is saved until Save plant (p13, UX notes).
+$is_identify = !$is_edit && $_SERVER['REQUEST_METHOD'] === 'POST' && post_text('action') === 'identify';
+if ($is_identify) {
+    check_csrf();
+    $acquired_in = post_text('acquired_on');
+    $draft = [
+        'nickname'      => mb_substr(preg_replace('/\s+/u', ' ', trim(post_text('nickname'))), 0, 55),
+        'species'       => mb_substr(preg_replace('/\s+/u', ' ', trim(post_text('species'))), 0, 150),
+        'quantity'      => ctype_digit(post_text('quantity')) ? post_text('quantity') : '1',
+        'collection_id' => ctype_digit(post_text('collection_id')) ? (int) post_text('collection_id') : null,
+        'acquired_on'   => preg_match('/^\d{4}-\d{2}-\d{2}$/', $acquired_in) ? $acquired_in : date('Y-m-d'),
+        'health_status' => in_array(post_text('health_status'), ['thriving', 'stable', 'needs_attention', 'sick'], true) ? post_text('health_status') : 'thriving',
+        'is_public'     => post_text('is_public') === '0' ? 0 : 1,
+    ];   // only shown again in the form: Save plant checks every field as usual
+
+    $upload = save_upload('photo', 'scans');
+    $kept   = $_SESSION['plant_form_photo'] ?? null;   // a photo this form already sent while Flask was offline
+    if (isset($upload['error'])) {
+        $add_errors['photo'] = $upload['error'];
+    } elseif ($upload['path'] === null && !$kept) {
+        $add_errors['photo'] = 'Choose a photo first, then press Identify plant.';
+    } else {
+        $photo_info = $upload['path'] !== null
+            ? ['path' => $upload['path'], 'upload_name' => $_FILES['photo']['name'], 'upload_size' => (int) $_FILES['photo']['size']]
+            : $kept;
+        $_SESSION['plant_form_draft'] = $draft;
+        $file   = rtrim(config('upload_dir'), '/\\') . '/' . $photo_info['path'];
+        $answer = ml_predict('species', $file, (new finfo(FILEINFO_MIME_TYPE))->file($file));
+        if ($answer['ok']) {
+            unset($_SESSION['plant_form_photo']);
+            $id = save_prediction($current_user['id'], null, 'species', $answer, $photo_info['path'],
+                                  $photo_info['upload_name'], $photo_info['upload_size']);
+            header('Location: ' . url('plant-form.php?prediction=' . $id));
+            exit;
+        }
+        $_SESSION['plant_form_photo'] = $photo_info;
+        header('Location: ' . url('plant-form.php?identify=offline'));
+        exit;
+    }
+    $add_posted = $draft;   // the photo was refused: the same form again, with what was typed
+}
+
+// A Plant Identifier result this form was opened with (?prediction=, the member's own): Save keeps its photo
+$from_result = !$is_edit && ctype_digit(get_text('prediction'))
+    ? get_prediction($current_user['id'], (int) get_text('prediction'), 'species') : null;
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$is_identify) {
     check_csrf();
 
     $nickname   = preg_replace('/\s+/u', ' ', trim(post_text('nickname')));
@@ -135,6 +187,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $photo = $upload['path'];
         }
     }
+    // Add without a new upload: the photo that was identified (the result's own photo, or the one kept while Flask
+    // was offline). Read from the database or the session, never from the form, so no other file can be named.
+    if ($photo === null && !$is_edit && !$add_errors) {
+        $photo = $from_result['image_path'] ?? ($_SESSION['plant_form_photo']['path'] ?? null);
+    }
     if ($photo === null) {
         $photo = $species['photo'] ?? null;
     }
@@ -163,6 +220,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $ids   = add_plants($current_user['id'], $fields, (int) $quantity, $reminders);
         $count = count($ids);
+        if ($from_result) {
+            attach_prediction($current_user['id'], $from_result['id'], $ids[0]);   // the AI result belongs to this plant now (ML-11)
+        }
+        unset($_SESSION['plant_form_photo'], $_SESSION['plant_form_draft']);
         $_SESSION['collection_toast'] = $count === 1
             ? 'Plant added: ' . $nickname
             : $count . ' ' . mb_strtolower($species['common_name'] ?? ($species_in !== '' ? $species_in : 'new')) . ' plants added';
@@ -198,6 +259,29 @@ $reminder_values = [
     'fertilise' => ['enabled' => true, 'interval_days' => 30, 'start' => date('Y-m-d', strtotime('+30 days'))],
 ];
 $reminder_source = 'Pick a species to use its care guide. Change them anytime.';
+
+// After Identify plant: what the member had typed, and on ?identify=offline the photo kept for this form. Both stay
+// while the form is on that result (the "Use" links reload it); a fresh Add form forgets them, so an old photo or
+// nickname never turns up on a new plant.
+$draft_quantity  = null;
+$identify_failed = !$is_edit && get_text('identify') === 'offline' && isset($_SESSION['plant_form_photo']);
+if (!$is_edit && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    if ($from_result || $identify_failed) {
+        if (isset($_SESSION['plant_form_draft'])) {
+            $draft_quantity = $_SESSION['plant_form_draft']['quantity'];
+            $values = array_merge($values, array_diff_key($_SESSION['plant_form_draft'], ['quantity' => true]));
+        }
+    } else {
+        unset($_SESSION['plant_form_draft']);
+    }
+    if (!$identify_failed) {
+        unset($_SESSION['plant_form_photo']);
+    }
+}
+$kept_photo = !$is_edit ? ($_SESSION['plant_form_photo'] ?? null) : null;
+if ($kept_photo) {
+    $values['photo'] = $kept_photo['path'];
+}
 
 if ($is_edit) {
     $values = [
@@ -264,9 +348,8 @@ if (!$is_edit && $like_id !== null) {
 // From the Plant Identifier (P07): ?prediction=5 is "Add to my garden" (p14, element 6). The form opens with that
 // result's photo, its top 3 and the reminders of its species, just like ?ai. Only the member's own results count.
 
-$ai               = null;
-$prediction_param = get_text('prediction');
-$from_identify    = ctype_digit($prediction_param) ? get_prediction($current_user['id'], (int) $prediction_param, 'species') : null;
+$ai            = null;
+$from_identify = $from_result;   // read above, before saving (the member's own species result, or null)
 
 if (!$is_edit && ($from_identify || isset($_GET['ai']))) {
     if ($from_identify) {
@@ -312,13 +395,32 @@ if (!$is_edit && ($from_identify || isset($_GET['ai']))) {
     $ai_url = fn ($pick) => url($ai_base . '&pick=' . $pick);
 }
 
+// "About <species>" under the photo, for the species the AI filled in from a real result: the saved text, or null
+// when the LLM still has to write it (plant-form.js). Keyed like the care guide, so both are written together.
+$about = null;
+if ($from_identify && $applied !== null) {
+    $about_species = $ai['predictions'][$applied]['label'];
+    $about = [
+        'name' => $species_by_name[$about_species]['common_name'] ?? $about_species,
+        'text' => care_guide_get($about_species)['guide']['about'] ?? null,
+    ];
+}
+
 $plant_url   = $is_edit ? url('plant.php?id=' . $plant['id']) : null;
 
 
-$form_action = url('plant-form.php' . ($is_edit ? '?id=' . $plant['id'] : ''));
+// Save posts back to the same address: ?id= (Edit), ?prediction=&pick= (a result: its photo is kept and it is linked
+// to the new plant) or ?identify=offline (the kept photo)
+if ($is_edit) {
+    $form_action = url('plant-form.php?id=' . $plant['id']);
+} elseif ($from_identify) {
+    $form_action = url($ai_base . '&pick=' . $pick);
+} else {
+    $form_action = url('plant-form.php' . ($identify_failed ? '?identify=offline' : ''));
+}
 
 // After an error, the form shows what the member sent, not the defaults
-$quantity_value = '1';
+$quantity_value = $draft_quantity ?? '1';
 if ($add_posted) {
     $quantity_value = $add_posted['quantity'];
     unset($add_posted['quantity']);
@@ -329,6 +431,7 @@ $health_options = ['thriving', 'stable', 'needs_attention', 'sick'];
 
 $page_title      = $is_edit ? 'Edit ' . $plant['nickname'] : 'Add a plant';
 $page_css        = 'plant-form.css';
+$page_js         = 'plant-form.js';   // "Identifying…" on the Identify button, and writing "About <species>" (ML-13)
 $hide_bottom_bar = true;   // the sticky save bar takes the bottom of a phone screen instead (p23)
 
 include __DIR__ . '/../includes/header.php';
@@ -381,6 +484,8 @@ include __DIR__ . '/../includes/header.php';
                  data-photo-input data-photo-hint="photo-hint" data-photo-preview="plant-photo-preview">
           <?php if ($ai): ?>
             <p class="field-hint photo-hint" id="photo-hint"><?= icon('image') ?> <?= e($ai['upload_name']) ?> · <?= e(number_format($ai['upload_size'] / 1048576, 1)) ?> MB · uploaded</p>
+          <?php elseif ($kept_photo): ?>
+            <p class="field-hint photo-hint" id="photo-hint"><?= icon('image') ?> <?= e($kept_photo['upload_name']) ?> · <?= e(number_format($kept_photo['upload_size'] / 1048576, 1)) ?> MB · uploaded</p>
           <?php else: ?>
             <p class="field-hint photo-hint" id="photo-hint"><?= icon('info') ?> JPG or PNG, up to 5 MB.</p>
           <?php endif; ?>
@@ -388,6 +493,32 @@ include __DIR__ . '/../includes/header.php';
             <p class="field-error" id="photo-error" role="alert"><?= e($add_errors['photo']) ?></p>
           <?php endif; ?>
         </section>
+
+        <?php if (!$is_edit): ?>
+          <?php // Identify plant (ML-13): a second submit button of the same form. formnovalidate: the photo is checked
+                // before the nickname is typed. plant-form.js shows "Identifying…" while Pl@ntNet answers. ?>
+          <div class="photo-identify">
+            <button class="btn btn-secondary btn-sm" type="submit" name="action" value="identify" formnovalidate data-identify-button>
+              <?= icon('sparkles') ?> <span>Identify plant</span>
+            </button>
+          </div>
+        <?php endif; ?>
+
+        <?php if ($about): ?>
+          <?php // About the species the AI filled in: a few sentences by the local LLM, saved with the species' care guide
+                // (care_guides). When none is saved yet, plant-form.js asks api/species-about.php to write it. ?>
+          <section class="form-card about-card" aria-labelledby="about-title"
+                   <?= $about['text'] === null ? 'data-species-about data-about-url="' . e(url('api/species-about.php')) . '" data-prediction="' . e($from_identify['id']) . '" data-pick="' . e($applied) . '" data-token="' . e(csrf_token()) . '"' : '' ?>>
+            <h2 class="ai-title" id="about-title"><?= icon('leaf') ?> About <?= e($about['name']) ?></h2>
+            <?php if ($about['text'] !== null): ?>
+              <p class="about-text"><?= e($about['text']) ?></p>
+              <p class="about-note"><?= icon('sparkles') ?> <span>Written by AI</span></p>
+            <?php else: ?>
+              <p class="about-text about-skeleton" data-about-text aria-hidden="true"><span></span><span></span><span></span></p>
+              <p class="about-note" role="status" data-about-status><?= icon('sparkles') ?> <span>Writing with AI. This can take a minute…</span></p>
+            <?php endif; ?>
+          </section>
+        <?php endif; ?>
 
         <?php if ($ai): ?>
           <?php // AI suggestion (p13, element 2): the top species with its confidence, two alternatives with Use,
@@ -439,7 +570,12 @@ include __DIR__ . '/../includes/header.php';
           <?php // Until a photo is analysed, the suggestion card explains what will happen (p13, elements 2–3) ?>
           <section class="form-card ai-card ai-card-waiting" aria-labelledby="ai-title">
             <h2 class="ai-title" id="ai-title"><?= icon('sparkles') ?> Suggested species</h2>
-            <p class="text-small">Add a photo and PlantFolio suggests the species, with how sure it is. You can always type the species yourself.</p>
+            <?php if ($identify_failed): ?>
+              <?php // Flask did not answer: the photo is kept, the form stays manual (the site never breaks because of ML) ?>
+              <p class="alert alert-warning ai-unsure" role="status"><?= icon('info') ?> <span>We couldn't identify the plant right now. Your photo is kept: type the species yourself, or press Identify plant again in a few minutes.</span></p>
+            <?php else: ?>
+              <p class="text-small">Add a photo and press <strong>Identify plant</strong>: PlantFolio suggests the species, with how sure it is. You can always type the species yourself.</p>
+            <?php endif; ?>
           </section>
         <?php endif; ?>
       </div>

@@ -77,7 +77,8 @@ function care_guide_generate($species, $model = null)
     $keys   = array_keys(care_guide_sections());
     $prompt = 'You are a friendly plant care expert writing for beginners in Sri Lanka (a tropical climate with a '
             . 'rainy season). Write a short care guide for the plant species "' . $species . '". '
-            . 'Answer with a JSON object with exactly these keys: ' . implode(', ', $keys) . '. '
+            . 'Answer with a JSON object with exactly these keys: about, ' . implode(', ', $keys) . '. '
+            . 'about: two or three sentences introducing the plant: what it is, where it comes from, what it looks like. '
             . 'Each value is plain text of one or two short sentences, with no lists, no markdown and no HTML. '
             . 'light: how much light it needs. soil_fertilizer: the soil and how often to feed it. '
             . 'watering: when and how much to water. disease_control: the common problems and how to prevent them. '
@@ -107,6 +108,8 @@ function care_guide_forget($species)
 /**
  * Keep exactly the five sections, each a non-empty piece of text, or return null when any is missing. Used for the
  * saved rows and for the LLM's answer before it is saved (an AI answer is checked like any other input).
+ * 'about' (a short introduction shown on Add plant, ML-13) is kept when it is there but never required, so guides
+ * saved before it existed still count.
  */
 function care_guide_clean($guide)
 {
@@ -121,5 +124,42 @@ function care_guide_clean($guide)
         }
         $clean[$key] = trim($text);
     }
+    if (is_string($guide['about'] ?? null) && trim($guide['about']) !== '') {
+        $clean['about'] = mb_substr(trim($guide['about']), 0, 1000);
+    }
     return $clean;
+}
+
+/**
+ * The "About <species>" text for Add plant (ML-13), writing it with the LLM when it is not saved yet.
+ * No guide for the species: the whole care guide is written, with 'about' in the same answer, so the new plant's
+ * profile opens with its guide ready. A guide saved before 'about' existed gets only the about text added to its row.
+ * Returns ['state' => 'ready', 'about' => '…'] or ['state' => 'offline' | 'invalid'] (nothing saved).
+ */
+function care_guide_about($species, $model = null)
+{
+    $result = care_guide_generate($species, $model);
+    if ($result['state'] !== 'ready') {
+        return $result;
+    }
+    if (isset($result['row']['guide']['about'])) {
+        return ['state' => 'ready', 'about' => $result['row']['guide']['about']];
+    }
+
+    require_once __DIR__ . '/llm-client.php';
+    $answer = llm_json('You are a friendly plant expert writing for beginners. Answer with a JSON object with one key, '
+                     . 'about: two or three sentences introducing the plant species "' . $species . '": what it is, '
+                     . 'where it comes from, what it looks like. Plain text only: no markdown, no HTML.', $model);
+    if (!$answer['ok']) {
+        return ['state' => $answer['state']];
+    }
+    $about = $answer['data']['about'] ?? null;
+    if (!is_string($about) || trim($about) === '') {
+        return ['state' => 'invalid'];
+    }
+    $about = mb_substr(trim($about), 0, 1000);
+    // JSON_SET adds the one key to the saved JSON and leaves the five sections as they are
+    $stmt = db()->prepare("UPDATE care_guides SET guide_json = JSON_SET(guide_json, '$.about', :about) WHERE species = :species");
+    $stmt->execute(['about' => $about, 'species' => normalise_species($species)]);
+    return ['state' => 'ready', 'about' => $about];
 }
