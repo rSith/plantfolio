@@ -3,7 +3,8 @@
 PlantFolio is a mobile-responsive web platform where plant lovers build a profile for every plant,
 track its health, swap plants and diagnose problems from a photo. It is our group coursework for the
 **Plant Care & Exchange Community** brief (B.Sc. (Hons) Computer Science, Wayamba University of Sri Lanka),
-extended with two ML features: plant species recognition and plant disease detection.
+extended with two ML features: plant species recognition and plant disease detection, plus an
+AI care guide on each plant's profile, written by a local LLM.
 
 **Who you're working with:** Ranshitha, the team leader and lead developer. I build every module with
 your help; six teammates (no web experience) review, test and present. I'm a beginner at web
@@ -36,10 +37,12 @@ development, so teach as you build.
 | Database | **MySQL** (InnoDB, utf8mb4) through **PDO** prepared statements | No ORM |
 | Local server | **XAMPP** (Apache + PHP + MySQL) | |
 | ML service | **Python 3.10+, Flask, TensorFlow/Keras**, trained on Google Colab | Separate service, called from PHP with cURL |
+| AI care guide (LLM) | **Ollama** running locally, model `llama3.2` | Free, no API key. Called from PHP with cURL (`includes/llm-client.php`); answers are cached in `care_guides` |
 | Version control | Git + GitHub — `main` ← `develop` ← `feature/*` | See [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 **Do not use:** Flask/Jinja/SQLAlchemy for the website (Python is *only* for the ML service), Node.js,
 npm build steps, Composer packages, Docker, MongoDB, or any CSS/JS framework — unless I approve it first.
+Ollama is approved (11 Nov 2026) only for the AI care guide. No paid LLM APIs and no API keys in the code.
 
 ---
 
@@ -48,13 +51,22 @@ npm build steps, Composer packages, Docker, MongoDB, or any CSS/JS framework —
 ```
 Browser ──HTTP──▶ PHP pages (public/*.php)
                      │  require includes/  (db, auth, header, flash)  ·  render partials/
-                     ├──PDO──▶ MySQL (10+ tables)
+                     ├──PDO──▶ MySQL (18 tables)
                      ├──saves──▶ public/uploads/  (resized photos)
-                     └──cURL──▶ Flask ML service (localhost:5000)  /predict/species · /predict/disease
+                     ├──cURL──▶ Flask ML service (localhost:5000)  /predict/species · /predict/disease
+                     └──cURL──▶ Ollama LLM (localhost:11434)  /api/generate  → AI care guide
 ```
 
 - The browser only ever talks to PHP. PHP sends photos to Flask, stores the JSON reply in `ml_predictions`.
 - If Flask is offline, pages fall back to manual entry — the site must never break because of ML.
+- **AI care guide:** one guide per species. `care_guide_species()` picks the name (scientific name, or the
+  typed `custom_species`), `normalise_species()` makes the cache key. If `care_guides` has a row, show it;
+  if not, the card shows "Generating", `care-guide.js` calls `public/api/care-guide.php`, which asks Ollama
+  for JSON with exactly five keys (`light`, `soil_fertilizer`, `watering`, `disease_control`,
+  `structure_pruning`) and saves it only when all five are present. Ollama offline or a bad answer shows a
+  friendly card (states `offline`, `invalid`, `no-species`) and saves nothing. Every AI sentence is printed with `e()`.
+- Ollama runs only on my laptop, so the care guide works on XAMPP, not on a hosted copy. Keep the
+  provider, URL and model name in `config/config.php` so a free hosted API (e.g. Gemini) could be swapped in later.
 - Pages are **server-rendered**. Forms POST normally first; `fetch()` is added later only where the
   wireframes ask for no-reload actions (username check, Mark done, likes).
 
@@ -67,16 +79,17 @@ PlantFolio/
 ├── public/                 # Web root — the only folder Apache should serve
 │   ├── index.php … settings.php   # one file per page (table below)
 │   ├── styleguide.php      # component gallery (dev only, week 1)
-│   ├── api/                # small JSON endpoints for fetch() (e.g. check-username.php)
+│   ├── api/                # small JSON endpoints for fetch() (e.g. check-username.php, care-guide.php)
 │   ├── assets/
-│   │   ├── css/            # variables.css (tokens) · components.css · layout.css
-│   │   ├── js/             # app.js · forms.js · filters.js
+│   │   ├── css/            # variables.css (tokens) · components.css · layout.css · one file per page (plant.css …)
+│   │   ├── js/             # app.js (shared) · one file per page that needs it (plant.js, community.js, care-guide.js)
 │   │   └── img/            # logo, icons, mock/ photos for the frontend stage
 │   └── uploads/            # user photos (git-ignored)
 ├── includes/               # shared PHP logic — not web-accessible
 │   ├── mock-data.php       # frontend stage only: arrays shaped like DB rows
 │   ├── header.php · footer.php · flash.php · helpers.php
-│   ├── db.php · auth.php · upload.php · ml-client.php   # backend + ML stages
+│   ├── care-guide.php · community-data.php · reminder-form.php   # page logic shared between pages
+│   ├── db.php · auth.php · upload.php · ml-client.php · llm-client.php   # backend + ML stages
 ├── partials/               # reusable UI pieces (plant-card.php, listing-card.php …)
 ├── config/                 # config.example.php (committed) · config.php (git-ignored)
 ├── database/               # schema.sql · seed.sql · erd.png · species.csv
@@ -111,11 +124,23 @@ Don't add top-level folders or move files without asking — teammates' READMEs 
 Explore and Exchange were merged into one page, **Community**, on 11 Nov 2026; `explore.php` and `exchange.php` now only
 redirect (301) to it, keeping their query string.
 
+**Plant Profile (P05) decisions, 11 Nov 2026** (these replace the wireframe where they differ):
+- No tabs. Order: photo, Quick facts and Reminders on the left; name, buttons and the AI care guide on the
+  right; the Story full width below (timeline at most 760 px).
+- No health status badge in the header; each Story entry shows its own status.
+- Owner buttons: **Edit** (primary, opens `plant-form.php?id=`), Health check, List for exchange.
+  There is no "Log update" button any more.
+- Story updates use the **"Add to <name>'s story"** popup on `plant.php` (opened by "+ Add to story" next to the
+  Story heading, or by `plant.php?id=…&story=1` from Edit plant). Kinds: care tasks, Note, Milestone; optional photo and status.
+- Story entries look different by `health_logs.type` (`note`, `photo`, `care`, `health_check`, `milestone`),
+  drawn by `partials/story-entry.php`. Reminders have **Done**, which adds a `care` entry and moves the next date on.
+
 `about.php` is an extra page: the footer links (wireframe p4) and the sign-up checkbox (p9) need somewhere to
 lead. It has three sections, `#about`, `#guidelines` and `#contact`. Its contact details are samples until final delivery.
 
 Shared states S1–S6 (empty garden, analysing, low confidence, rate modal, log-update modal,
-confirm + toast) are on wireframe p24; mobile layouts on p23.
+confirm + toast) are on wireframe p24; mobile layouts on p23. The log-update modal (S5) is now the
+"Add to story" popup on P05.
 
 ---
 
@@ -170,7 +195,7 @@ Database values: `thriving`, `stable`, `needs_attention`, `sick`. Red is used on
 - **Layout:** 8-point spacing (4, 8, 12, 16, 24, 32, 48) · corners: inputs 10 px, cards 14 px, badges fully round ·
   12-column grid, 1040 px content, 24 px gutters.
 - **Breakpoints (mobile-first):** base styles for phones, `min-width: 768px` tablet, `min-width: 1024px` desktop.
-  Mobile has a bottom bar (Home, Garden, +, Exchange, Profile); touch targets at least 44 × 44 px.
+  Mobile has a bottom bar (Home, Garden, +, Community, Profile); touch targets at least 44 × 44 px.
 - **Images:** cards 4:3, thumbnails 1:1; uploads resized to 1600 px on the long side; JPG/PNG up to 5 MB.
 - **AI confidence words are fixed:** High ≥ 80% (green) · Medium 60–79% (amber) · Not sure < 60% (grey).
   AI suggests, the user decides — nothing is saved until the user presses Save.
@@ -296,6 +321,8 @@ the PlantFolio folder.
 - [ ] Site opens at <http://localhost/plantfolio/public/>
 - [ ] Stage B: database `plantfolio` created and `database/schema.sql` + `seed.sql` imported
 - [ ] Stage M: `ml-service/venv` created and `pip install -r requirements.txt` done
+- [ ] AI care guide (stage B): Ollama running (<http://localhost:11434> shows "Ollama is running") and
+      `ollama pull llama3.2` done
 
 ## If something breaks
 
