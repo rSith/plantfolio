@@ -48,6 +48,25 @@ function config($key)
 // wrong for several hours every evening. The fallback covers a config.php copied before this setting existed.
 date_default_timezone_set(config('timezone') ?? 'Asia/Colombo');
 
+// Errors: shown on screen only while developing. Anywhere else they go to the PHP error log, and a crash answers 500
+// instead of a page that shows file paths and code (security rules; DEP-02).
+if (config('app_env') !== 'development') {
+    ini_set('display_errors', '0');
+    ini_set('log_errors', '1');
+}
+
+// Security headers on every page and API answer, sent before any output:
+//   X-Frame-Options: no other site may show PlantFolio inside a frame, so it cannot trick a member into clicking a
+//                    button they cannot see (clickjacking)
+//   X-Content-Type-Options: the browser must trust the file type the server names, never guess it from the bytes
+//                    (an uploaded file can then only ever be an image)
+//   Referrer-Policy: other sites learn which site a visitor came from, never the full address (it can hold ?q= etc.)
+if (!headers_sent() && PHP_SAPI !== 'cli') {
+    header('X-Frame-Options: DENY');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+}
+
 /**
  * Build a full address from a path inside public/, e.g. url('assets/css/variables.css').
  * Every link and file address goes through here, so moving the site means changing base_url only.
