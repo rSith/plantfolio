@@ -39,6 +39,14 @@ $disease_result = latest_public_prediction('disease');
 $open_listings  = array_filter($mock_listings, fn ($listing) => $listing['status'] === 'open');
 $fresh_listings = array_slice($open_listings, 0, 4);
 
+// The stats strip under the hero: real counts, public rows only (garden-data.php site_counts()).
+$stats = [
+    ['icon' => 'users',     'value' => $member_text,                                   'label' => 'plant lovers'],
+    ['icon' => 'sprout',    'value' => number_format($counts['public_plant_count']),   'label' => 'plants shared'],
+    ['icon' => 'repeat',    'value' => number_format($counts['open_listing_count']),   'label' => 'looking for a new home'],
+    ['icon' => 'book-open', 'value' => number_format($counts['story_count']),          'label' => 'moments in plant stories'],
+];
+
 // "How it works": three steps that mirror the product, add → track → swap (wireframe p8, element 4).
 $steps = [
     ['icon' => 'camera',  'title' => 'Add your plants',
@@ -55,6 +63,9 @@ $page_css   = 'landing.css';
 include __DIR__ . '/../includes/header.php';
 ?>
 <section class="hero">
+  <?php // Two large outline leaves behind the hero: decoration only, so screen readers skip them ?>
+  <span class="hero-leaf hero-leaf-1" aria-hidden="true"><?= icon('leaf') ?></span>
+  <span class="hero-leaf hero-leaf-2" aria-hidden="true"><?= icon('leaf') ?></span>
   <div class="container hero-inner">
     <div class="hero-text">
       <p class="hero-tag"><?= icon('leaf') ?> Plant care &amp; exchange community</p>
@@ -118,18 +129,31 @@ include __DIR__ . '/../includes/header.php';
   </div>
 </section>
 
+<section class="stats" aria-label="PlantFolio in numbers">
+  <ul class="container stats-list">
+    <?php foreach ($stats as $stat): ?>
+      <li class="stat">
+        <span class="stat-icon"><?= icon($stat['icon']) ?></span>
+        <span class="stat-value"><?= e($stat['value']) ?></span>
+        <span class="stat-label"><?= e($stat['label']) ?></span>
+      </li>
+    <?php endforeach; ?>
+  </ul>
+</section>
+
 <?php // The header's "How it works" link jumps here (index.php#how-it-works) ?>
 <section class="landing-section how" id="how-it-works" aria-labelledby="how-title">
   <div class="container">
-    <div class="section-head">
+    <div class="section-head" data-reveal>
       <p class="label">How it works</p>
       <h2 id="how-title">Three simple habits for happier plants</h2>
     </div>
-    <ol class="steps">
+    <ol class="steps" data-reveal-group>
       <?php foreach ($steps as $number => $step): ?>
         <li class="step">
           <span class="step-icon"><?= icon($step['icon']) ?></span>
-          <h3><?= e($number + 1) ?> · <?= e($step['title']) ?></h3>
+          <p class="label step-number">Step <?= e($number + 1) ?></p>
+          <h3><?= e($step['title']) ?></h3>
           <p><?= e($step['text']) ?></p>
         </li>
       <?php endforeach; ?>
@@ -139,13 +163,13 @@ include __DIR__ . '/../includes/header.php';
 
 <section class="landing-section tools" aria-labelledby="tools-title">
   <div class="container">
-    <div class="section-head">
+    <div class="section-head" data-reveal>
       <p class="label"><?= icon('sparkles') ?> Smart tools</p>
       <h2 id="tools-title">A second opinion when you need one</h2>
       <p class="section-lead">Two helpers built on machine learning. They suggest, you decide: nothing is saved until you press Save,
         and when the model is not sure, it says so.</p>
     </div>
-    <div class="tool-grid">
+    <div class="tool-grid" data-reveal-group>
       <article class="tool-card">
         <span class="step-icon"><?= icon('sparkles') ?></span>
         <h3>Plant Identifier</h3>
@@ -183,7 +207,7 @@ include __DIR__ . '/../includes/header.php';
 <?php // id="fresh": the visitor header's Exchange link jumps here ?>
 <section class="landing-section fresh" id="fresh" aria-labelledby="fresh-title">
   <div class="container">
-    <div class="fresh-head">
+    <div class="fresh-head" data-reveal>
       <div>
         <p class="label">Fresh on the exchange</p>
         <h2 id="fresh-title">Plants looking for a new home</h2>
@@ -194,6 +218,21 @@ include __DIR__ . '/../includes/header.php';
       <?php foreach ($fresh_listings as $listing): ?>
         <?php partial('listing-card', ['listing' => $listing]); ?>
       <?php endforeach; ?>
+    </div>
+  </div>
+</section>
+
+<?php // The last word before the footer: one clear way in, for a visitor who has scrolled the whole page ?>
+<section class="landing-cta" aria-labelledby="cta-title">
+  <div class="container">
+    <div class="cta-panel" data-reveal>
+      <span class="cta-leaf" aria-hidden="true"><?= icon('sprout') ?></span>
+      <h2 id="cta-title">Every plant has a story. Start writing yours.</h2>
+      <p>It's free and takes a minute. Add your first plant from a photo, and PlantFolio helps with the rest.</p>
+      <div class="cta-actions">
+        <a class="btn btn-light btn-lg" href="<?= e(url('register.php')) ?>">Start your garden</a>
+        <a class="cta-link" href="<?= e(url('community.php?tab=exchange')) ?>">Browse the exchange <?= icon('arrow-right') ?></a>
+      </div>
     </div>
   </div>
 </section>

@@ -206,7 +206,9 @@ function site_counts(): array
 {
     return db()->query(
         "SELECT (SELECT COUNT(*) FROM users) AS member_count,
-                (SELECT COUNT(*) FROM exchange_listings WHERE status = 'open') AS open_listing_count"
+                (SELECT COUNT(*) FROM exchange_listings WHERE status = 'open') AS open_listing_count,
+                (SELECT COUNT(*) FROM plants WHERE is_public = 1) AS public_plant_count,
+                (SELECT COUNT(*) FROM health_logs h JOIN plants p ON p.id = h.plant_id WHERE p.is_public = 1) AS story_count"
     )->fetch();
 }
 
