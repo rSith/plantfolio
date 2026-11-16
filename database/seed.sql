@@ -114,8 +114,8 @@ INSERT INTO collections (id, user_id, name, is_public) VALUES
 
 -- plants: Nimali's 12 (42-49, 62-65) and 11 of other members (51-61). Same ids as the mock data, so plant.php?id=42 is still Monty
 INSERT INTO plants (id, user_id, collection_id, species_id, custom_species, nickname, photo, acquired_on, health_status, is_public, created_at) VALUES
-    (42, 1, 1, 1, NULL, 'Monty', 'mock/monty.svg', '2025-03-20', 'thriving', 1, '2025-03-20 10:00:00'),
-    (43, 1, 1, 2, NULL, 'Goldie', 'mock/goldie.svg', '2025-04-02', 'needs_attention', 1, '2025-04-02 10:00:00'),
+    (42, 1, 1, 1, NULL, 'Monty', 'mock/monty.jpg', '2025-03-20', 'thriving', 1, '2025-03-20 10:00:00'),
+    (43, 1, 1, 2, NULL, 'Goldie', 'mock/goldie.jpg', '2025-04-02', 'needs_attention', 1, '2025-04-02 10:00:00'),
     (44, 1, 1, 3, NULL, 'Sergeant', 'mock/sergeant.svg', '2025-05-11', 'thriving', 1, '2025-05-11 10:00:00'),
     (45, 1, 1, 4, NULL, 'Figgy', 'mock/figgy.svg', '2025-06-18', 'stable', 1, '2025-06-18 10:00:00'),
     (64, 1, 1, 3, NULL, 'Stripes', 'mock/sergeant.svg', '2025-05-11', 'sick', 1, '2025-05-11 10:00:00'),
@@ -140,7 +140,7 @@ INSERT INTO plants (id, user_id, collection_id, species_id, custom_species, nick
 
 -- plant_photos: extra gallery photos
 INSERT INTO plant_photos (id, plant_id, path, created_at) VALUES
-    (204, 42, 'mock/monty.svg', TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '18:20:00')),
+    (204, 42, 'mock/monty.jpg', TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '18:20:00')),
     (203, 42, 'mock/monty.svg', TIMESTAMP(CURDATE() - INTERVAL 31 DAY, '16:00:00')),
     (202, 42, 'mock/monty.svg', '2026-01-10 09:00:00'),
     (201, 42, 'mock/monty.svg', '2025-03-20 10:00:00'),

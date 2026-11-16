@@ -56,6 +56,12 @@ include __DIR__ . '/../includes/header.php';
       <p>Members swap cuttings and spare plants with people nearby, and two smart tools help along the way:
         one suggests the species from a photo, the other looks for signs of disease on a leaf.</p>
       <p>The site is a group project by Computer Science students at Wayamba University of Sri Lanka.</p>
+      <?php // Required by the photos' Creative Commons licences: title, author, source and licence for each one ?>
+      <p class="text-small">Sample plant photos from Wikimedia Commons:
+        <a href="https://commons.wikimedia.org/wiki/File:Epipremnum_aureum_(Golden_Pothos).jpg">Golden Pothos</a> by Slyronit,
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> (cropped) ·
+        <a href="https://commons.wikimedia.org/wiki/File:HK_SW_Leaves_with_holes.JPG">Leaves with holes</a> by Princesleaf,
+        <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</p>
     </section>
 
     <section id="guidelines" aria-labelledby="guidelines-title">

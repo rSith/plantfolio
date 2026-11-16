@@ -157,6 +157,13 @@
   }
 }
 
+@keyframes landing-float-card {
+  50% {
+    translate: 0 -10px;
+    rotate: 0.75deg;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .hero-text > * {
     animation: landing-rise var(--duration-reveal) var(--ease-out) both;
@@ -167,12 +174,16 @@
   .hero-text > :nth-child(4) { animation-delay: 240ms; }
   .hero-text > :nth-child(5) { animation-delay: 320ms; }
 
+  /* The cards float too, slower than the chips and out of step with each other, so the picture never moves as one
+     block. `rotate` adds a small sway on top of the card's own tilt (transform), as `translate` does for the lift. */
   .collage-card {
-    animation: landing-rise var(--duration-reveal) var(--ease-out) 200ms both;
+    animation: landing-rise var(--duration-reveal) var(--ease-out) 200ms both,
+               landing-float-card 8s ease-in-out 1s infinite;
   }
 
   .collage-card-side {
-    animation-delay: 320ms;
+    animation-delay: 320ms, 3s;
+    animation-duration: var(--duration-reveal), 9s;
   }
 
   /* Two animations on one property: the float, listed second, takes over once its delay is over */
