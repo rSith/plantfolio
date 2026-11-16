@@ -450,7 +450,7 @@ include __DIR__ . '/../includes/header.php';
           ],
       ]); ?>
     <?php elseif ($plants && $view === 'grid'): ?>
-      <div class="plant-grid">
+      <div class="plant-grid" data-reveal-group>
         <?php foreach ($grid_items as $number => $item): ?>
           <?php if (count($item['plants']) === 1): ?>
             <?php partial('plant-card', ['plant' => $item['plants'][0], 'menu' => true, 'simple' => true]); ?>

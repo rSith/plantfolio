@@ -302,7 +302,7 @@ include __DIR__ . '/../includes/header.php';
       <?php if ($tab === 'collections'): ?>
         <?php // Collection cards (p21, element 5): a three-photo collage per public collection; private ones never get here ?>
         <?php if ($collections): ?>
-          <div class="collection-grid">
+          <div class="collection-grid" data-reveal-group>
             <?php foreach ($collections as $collection): ?>
               <article class="card collection-card">
                 <?php // The photos only repeat what the name says, so they are decorative (alt=""); one large, two small ?>

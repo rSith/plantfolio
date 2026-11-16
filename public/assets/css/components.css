@@ -145,7 +145,20 @@ img {
   text-decoration: none;
   cursor: pointer;
   transition: background-color var(--transition-fast), border-color var(--transition-fast),
-              color var(--transition-fast);
+              color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+}
+
+/* A pressed button shrinks a little, like a real button under a finger: the tap feels answered at once */
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Filled buttons rise on hover. Only for a mouse: on a touch screen :hover sticks after a tap. */
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover,
+  .btn-accent:hover {
+    box-shadow: var(--shadow-btn);
+  }
 }
 
 .btn-primary {
@@ -1235,12 +1248,57 @@ textarea.input {
   outline-offset: -2px;
 }
 
-.plant-card:hover,
-.listing-card:hover,
-.person-card:hover {
-  border-color: var(--color-line-strong);
-  box-shadow: var(--shadow-card);
-  transform: translateY(-2px);
+/* Only for a mouse: on a phone a tapped card would stay lifted after the finger leaves */
+@media (hover: hover) and (pointer: fine) {
+  .plant-card:hover,
+  .listing-card:hover,
+  .person-card:hover {
+    border-color: var(--color-line-strong);
+    box-shadow: var(--shadow-card);
+    transform: translateY(-2px);
+  }
+}
+
+/* The photo zooms slowly inside its frame on hover. Only on cards without the ⋯ menu: the menu's dropdown lives in
+   .card-media, and the overflow: hidden that keeps the zoom inside the frame would cut the dropdown off. */
+.listing-card .card-media,
+.plant-card-community .card-media {
+  overflow: hidden;
+}
+
+.listing-card .card-media img,
+.plant-card-community .card-media img {
+  transition: transform var(--duration-slow) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .listing-card:hover .card-media img,
+  .plant-card-community:hover .card-media img {
+    transform: scale(1.04);
+  }
+}
+
+/* ── Scroll reveal (app.js) ─────────────────────────── */
+/* app.js adds .reveal only to parts that start below the screen, and only when motion is allowed, so without JavaScript
+   (or with reduced motion) everything is simply visible. --reveal-delay staggers cards that arrive together. */
+.reveal {
+  opacity: 0;
+  transform: translateY(var(--reveal-distance));
+  transition: opacity var(--duration-reveal) var(--ease-out), transform var(--duration-reveal) var(--ease-out);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* A printed page has no scrolling, so nothing may wait to appear */
+@media print {
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* Plant card (p11) */

@@ -190,7 +190,7 @@ include __DIR__ . '/../includes/header.php';
       </div>
       <a class="tool-link" href="<?= e(url('community.php?tab=exchange')) ?>">See all <?= e($counts['open_listing_count']) ?> listings <?= icon('arrow-right') ?></a>
     </div>
-    <div class="fresh-grid">
+    <div class="fresh-grid" data-reveal-group>
       <?php foreach ($fresh_listings as $listing): ?>
         <?php partial('listing-card', ['listing' => $listing]); ?>
       <?php endforeach; ?>
