@@ -70,6 +70,16 @@ img {
   height: auto;
 }
 
+/* Phones: no grey flash over a tapped link or button (each control has its own :active look instead), and no
+   double-tap-to-zoom wait, so a tap answers at once */
+a,
+button,
+summary,
+label {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
 /* Only appears for keyboard users (Tab), not on mouse clicks */
 :focus-visible {
   outline: var(--focus-outline);

@@ -294,3 +294,39 @@ if (motionAllowed && 'IntersectionObserver' in window) {
   document.querySelectorAll('[data-reveal]').forEach(prepare);
   document.querySelectorAll('[data-reveal-group]').forEach((group) => Array.from(group.children).forEach(prepare));
 }
+
+// Back to top (footer.php): shown once the member has scrolled one and a half screens down. A click glides up (the
+// smooth scrolling is in layout.css, off with reduced motion) and moves keyboard focus to the top of the page too,
+// so the next Tab starts from the header instead of from the bottom.
+const backToTop = document.querySelector('[data-back-to-top]');
+if (backToTop) {
+  let ticking = false;
+  const update = () => {
+    const show = window.scrollY > window.innerHeight * 1.5;
+    if (show) {
+      backToTop.hidden = false;
+      requestAnimationFrame(() => backToTop.classList.add('is-shown'));   // one frame later, so the fade runs
+    } else {
+      backToTop.classList.remove('is-shown');
+      backToTop.hidden = true;
+    }
+    ticking = false;
+  };
+
+  // Scroll fires many times a second: work at most once per frame
+  window.addEventListener('scroll', () => {
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(update);
+    }
+  }, { passive: true });
+
+  backToTop.addEventListener('click', (event) => {
+    event.preventDefault();
+    window.scrollTo({ top: 0 });
+    const logo = document.querySelector('.site-header .logo');
+    if (logo) {
+      logo.focus({ preventScroll: true });
+    }
+  });
+}

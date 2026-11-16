@@ -46,6 +46,10 @@ if ($show_bottom_bar) {
     </div>
   </footer>
 
+  <?php // Back to top: app.js shows it once the page has been scrolled well down. "#top" is the HTML way to say
+        // "the top of the page", so the link works even without JavaScript. ?>
+  <a class="back-to-top" href="#top" data-back-to-top hidden><?= icon('arrow-up') ?><span class="visually-hidden">Back to top</span></a>
+
   <?php if ($show_bottom_bar): ?>
     <!-- Phones only: layout.css hides this bar from 768px, where the top navigation takes over -->
     <nav class="bottom-bar" aria-label="Main">

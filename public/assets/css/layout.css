@@ -8,6 +8,19 @@ html {
   scroll-padding-top: calc(var(--header-height) + var(--space-16));
 }
 
+/* Phone: the fixed bottom bar (and its raised + button) covers the last 92px of the screen. Without this room, a field
+   reached with Tab or "Next" on the keyboard could sit hidden behind the bar. Removed again from 768px, with the bar. */
+html:has(body.has-bottom-bar) {
+  scroll-padding-bottom: calc(var(--bottom-bar-height) + 28px + var(--space-16));
+}
+
+/* In-page links (How it works, Back to top) glide instead of jumping, unless the member asked for less motion */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 /* A column as tall as the screen: <main> takes the spare room, so the footer sits at the bottom on short pages */
 body {
   display: flex;
@@ -366,6 +379,49 @@ body {
   bottom: calc(var(--bottom-bar-height) + var(--space-32));
 }
 
+/* ── Back to top ────────────────────────────────────── */
+/* A round button in the bottom-right corner, above the phone bar. app.js removes `hidden` once the member has
+   scrolled more than one and a half screens, and adds .is-shown so it fades in. */
+
+.back-to-top {
+  position: fixed;
+  right: var(--space-16);
+  bottom: calc(var(--space-16) + env(safe-area-inset-bottom, 0px));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;    /* touch target */
+  height: 44px;
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+  background: var(--color-white);
+  box-shadow: var(--shadow-card);
+  color: var(--color-forest);
+  opacity: 0;
+  transform: translateY(var(--space-8));
+  transition: opacity var(--transition-fast), transform var(--transition-fast), border-color var(--transition-fast);
+}
+
+.back-to-top[hidden] {
+  display: none;
+}
+
+.back-to-top.is-shown {
+  opacity: 1;
+  transform: none;
+}
+
+.back-to-top:hover {
+  border-color: var(--color-leaf);
+  color: var(--color-forest);
+}
+
+/* Above the phone bar and its raised + button */
+.has-bottom-bar .back-to-top {
+  bottom: calc(var(--bottom-bar-height) + 28px + var(--space-8));
+}
+
 /* ── Tablet and up ──────────────────────────────────── */
 /* The top bar has room for the navigation, so the bottom bar is no longer needed */
 
@@ -399,6 +455,19 @@ body {
 
   .has-bottom-bar .toast-region {
     bottom: var(--space-16);
+  }
+
+  html:has(body.has-bottom-bar) {
+    scroll-padding-bottom: 0;
+  }
+
+  .has-bottom-bar .back-to-top {
+    bottom: var(--space-24);
+  }
+
+  .back-to-top {
+    right: var(--space-24);
+    bottom: var(--space-24);
   }
 
   /* A tablet is too narrow for the links, the buttons and the name: the logo mark stands alone.
