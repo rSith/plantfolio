@@ -129,6 +129,10 @@ include __DIR__ . '/../includes/header.php';
   </div>
 </section>
 
+<?php // Leafy strips in the empty side margins of wide screens (landing.css): decoration only, so screen readers skip them ?>
+<div class="landing-margin landing-margin-left" aria-hidden="true"></div>
+<div class="landing-margin landing-margin-right" aria-hidden="true"></div>
+
 <section class="stats" aria-label="PlantFolio in numbers">
   <ul class="container stats-list">
     <?php foreach ($stats as $stat): ?>

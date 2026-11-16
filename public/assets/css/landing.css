@@ -1,6 +1,58 @@
 /* Landing page only (P01, wireframe p8, CORE-27). Loaded by header.php when index.php sets $page_css. */
 /* Mobile-first: the base rules are the phone layout; the media queries add the tablet and desktop changes. */
 
+/* ── Leafy side margins ─────────────────────────────── */
+/* On a wide screen the content column leaves two empty strips at the sides. Each gets a painted leaf pattern, leaves
+   on the outer edge, fading out towards the content. They run the whole height of the page (positioned against
+   <body>); the hero (z-index 2) and the sticky header (50) lie on top, so the leaves start below the hero.
+   Under 1200px the margins are too thin for a picture, so the strips are not drawn at all. */
+
+body {
+  position: relative;   /* this file is loaded only on the landing page, so no other page changes */
+}
+
+.landing-margin {
+  display: none;
+}
+
+@media (min-width: 1200px) {
+  .landing-margin {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 1;   /* above the section backgrounds (white, sage), so the strip looks the same all the way down */
+    display: block;
+    width: calc((100% - var(--content-width)) / 2 - var(--space-16));   /* stops 16px before the cards and their shadows */
+    background-repeat: no-repeat;
+    background-size: cover;   /* the picture is as tall as the page; its outer, leafy edge is what shows */
+    pointer-events: none;     /* clicks pass through to the page */
+  }
+
+  .landing-margin-left {
+    left: 0;
+    background-image: url("../img/landing-leaves-left.jpg");
+    background-position: left bottom;
+    mask-image: linear-gradient(to right, black 65%, transparent);
+  }
+
+  .landing-margin-right {
+    right: 0;
+    background-image: url("../img/landing-leaves-right.jpg");
+    background-position: right bottom;
+    mask-image: linear-gradient(to left, black 65%, transparent);
+  }
+
+  .hero {
+    z-index: 2;   /* covers the top of the strips: the hero keeps its own soft background */
+  }
+}
+
+@media print {
+  .landing-margin {
+    display: none;
+  }
+}
+
 /* ── Hero ───────────────────────────────────────────── */
 
 .hero {
