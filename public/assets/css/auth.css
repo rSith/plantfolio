@@ -171,57 +171,63 @@
 }
 
 /* ── Community panel ────────────────────────────────── */
+/* The Landing page's painted wall. Phones see only the member's story entry, so the page stays short; from 1024px the
+   plant stands at the bottom, and when the panel is tall (Sign up) a second one hangs from the top. */
 
 .auth-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-24);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   padding: var(--space-24) var(--space-16);
-  border-top: 1px solid var(--color-line);
-  background: var(--color-sage);
+  background: linear-gradient(var(--wall), var(--wall-low));
 }
 
-.auth-quote {
+.auth-panel .window-light {
+  top: 12%;
+  right: -12%;
+  width: 92%;
+  height: 74%;
+}
+
+.auth-story {
+  position: relative;   /* above the plants */
+  z-index: 1;
   margin: 0;
-  padding: var(--space-24);
-  border-radius: var(--radius-card);
+  padding: var(--space-16) var(--space-24);
+  border-radius: 3px;   /* the same paper labels as on the hero's plant */
   background: var(--color-white);
-  box-shadow: var(--shadow-card);
 }
 
-.auth-quote blockquote {
-  margin: 0 0 var(--space-16);
+.auth-story blockquote {
+  margin: 0 0 var(--space-12);
 }
 
-.auth-quote blockquote p {
+.auth-story blockquote p {
   margin: 0;
-  color: var(--color-ink);
-  font-family: var(--font-display);
+  color: var(--color-forest);
   font-size: var(--text-h3);
-  font-style: italic;
-  line-height: 1.5;
+  font-weight: var(--weight-medium);
+  line-height: 1.4;
 }
 
-.auth-quote-member {
+.auth-story-member {
   display: flex;
   align-items: center;
   gap: var(--space-8);
 }
 
-.auth-quote-member > span {
+.auth-story-member > span {
   display: grid;
   line-height: 1.3;
 }
 
-.auth-quote-member strong {
+.auth-story-member strong {
   font-size: var(--text-body-sm);
 }
 
-/* The plant picture is decoration: phones skip it, so the page stays short */
-.auth-panel-picture {
+.auth-hanging,
+.auth-plant {
   display: none;
-  width: 100%;
-  border-radius: var(--radius-card);
 }
 
 @media (min-width: 768px) {
@@ -231,13 +237,51 @@
 }
 
 @media (min-width: 1024px) {
+  /* size containment: the panel takes its height from the form beside it, never from its own pictures, and the rules
+     below can ask how tall it turned out (@container, and cqh = 1% of its height) */
   .auth-panel {
-    justify-content: space-between;
-    border-top: 0;
-    border-right: 1px solid var(--color-line);
+    display: flex;
+    flex-direction: column;
+    container-type: size;
   }
 
-  .auth-panel-picture {
+  .auth-plant {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
     display: block;
+    height: min(440px, 100cqh - 200px);
+    aspect-ratio: 9 / 10;
+    transform: translateX(-50%);
+  }
+
+  .auth-plant img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* The sill the pot stands on */
+  .auth-panel::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: -1;
+    height: 28px;
+    background: var(--sill);
+  }
+
+  @container (min-height: 900px) {
+    .auth-hanging {
+      display: block;
+      align-self: center;
+      width: auto;
+      height: min(460px, 100cqh - 620px);
+      margin-top: calc(var(--space-32) * -1);   /* the rope starts at the panel's top edge */
+      margin-bottom: var(--space-24);
+    }
   }
 }

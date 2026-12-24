@@ -417,16 +417,6 @@ $mock_listing_interests = [
 
 // ── Landing page (P01, CORE-27) ─────────────────────────
 
-// ── Sign up and Log in (P02, CORE-07 and CORE-09) ───────
-
-// The member quoted in the community panel (wireframe p9) — a users row plus plant_count, a COUNT() on plants.
-// The quote itself is page text, not data: there is no testimonials table.
-$mock_quote_member = [
-    'id' => 3, 'username' => 'kandy.jungle', 'full_name' => 'Kavindi Jayawardena', 'avatar' => null,
-    'location' => 'Kandy',
-    'plant_count' => 64,
-];
-
 // ── Dashboard (P03, CORE-24 and CORE-25) ────────────────
 
 // The Dashboard reads the rows above: $mock_reminders (Today's care), $mock_plant_reminders (All reminders),

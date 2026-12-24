@@ -222,7 +222,7 @@ include __DIR__ . '/../includes/header.php';
       <p class="auth-switch">Already have a garden? <a href="<?= e(url('login.php')) ?>">Log in</a></p>
     </div>
 
-    <?php partial('auth-panel', ['member' => $mock_quote_member]); ?>
+    <?php partial('auth-panel', ['story' => public_story_note()]); ?>
   </div>
 </div>
 <?php include __DIR__ . '/../includes/footer.php'; ?>
