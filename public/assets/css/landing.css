@@ -1,212 +1,328 @@
-/* Landing page only (P01, wireframe p8, CORE-27). Loaded by header.php when index.php sets $page_css. */
-/* Mobile-first: the base rules are the phone layout; the media queries add the tablet and desktop changes. */
+/* Landing page only (P01, CORE-27). Loaded by header.php when index.php sets $page_css. */
+/* "The windowsill" (UI upgrade, Dec 2026): the hero is a painted wall with window light, and a monstera on the sill. */
+/* Everything under the sill stays quiet. Mobile-first: the media queries add the tablet and desktop changes. */
+
+/* The Landing page is wider than the app pages: the big title and the plant need the room */
+:root {
+  --content-width: 1192px;
+}
+
+/* ── Top bar ────────────────────────────────────────── */
+/* It belongs to the wall: same colour, no line under it, and the text colour that fits the time of day */
+
+.site-header {
+  border-bottom: 0;
+  background: var(--wall);
+}
+
+.site-header .logo,
+.site-header .nav-link,
+.site-header .header-login {
+  color: var(--wall-ink);
+}
+
+.site-header .header-login:hover {
+  background: transparent;
+  text-decoration: underline;
+}
+
+.site-header .btn-primary,
+.hero-actions .btn-primary {
+  background: var(--wall-btn);
+  color: var(--wall-btn-ink);
+}
+
+/* The page's usual focus ring is green, which would vanish on the evening wall */
+.site-header :focus-visible,
+.hero :focus-visible {
+  outline-color: var(--wall-ink);
+}
 
 /* ── Hero ───────────────────────────────────────────── */
 
 .hero {
   position: relative;
-  isolation: isolate;   /* the leaves' z-index: -1 stays inside the hero instead of going behind the page */
-  padding: var(--space-32) 0 var(--space-48);
-  overflow: hidden;   /* the collage's chips and the leaves may lean past the edge; never a sideways scroll */
-  /* Two soft pools of colour instead of a flat page: sage behind the collage, a warm hint of terracotta bottom left */
-  background:
-    radial-gradient(55% 65% at 82% 40%, var(--color-sage) 0%, transparent 70%),
-    radial-gradient(40% 50% at 0% 100%, var(--color-terracotta-tint) 0%, transparent 70%),
-    var(--color-cream);
+  isolation: isolate;   /* the light's z-index: -1 stays inside the hero instead of going behind the page */
+  overflow: hidden;     /* the light and the shadow run past the edge; never a sideways scroll */
+  background: linear-gradient(var(--wall), var(--wall-low));
+  color: var(--wall-ink);
 }
 
-/* Large outline leaves, very faint, half outside the hero. The icon is 24 units wide, so a thin stroke stays elegant
-   at this size (the normal 2 would draw a line as thick as a finger). */
-.hero-leaf {
-  position: absolute;
-  z-index: -1;
-  color: var(--color-leaf);
-  opacity: 0.1;
-  pointer-events: none;
-  line-height: 0;
-}
-
-.hero-leaf .icon {
-  width: 1em;
-  height: 1em;
-  stroke-width: 0.6;
-}
-
-.hero-leaf-1 {
-  top: -60px;
-  right: -90px;
-  font-size: 320px;
-  transform: rotate(-24deg);
-}
-
-.hero-leaf-2 {
-  bottom: -90px;
-  left: -110px;
-  font-size: 260px;
-  transform: rotate(150deg);
-}
-
-/* Phone: text first, collage below. Desktop: two columns side by side. */
+/* Phone: text first, the plant below. Desktop: two columns side by side. */
 .hero-inner {
+  display: grid;
+  gap: var(--space-24);
+}
+
+.hero-title {
+  margin: var(--space-24) 0 var(--space-16);
+  color: inherit;
+  font-size: var(--text-hero);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.03em;
+  line-height: 1.03;
+  text-wrap: balance;   /* lines of about equal length */
+}
+
+.hero-lead {
+  max-width: 27em;
+  margin-bottom: var(--space-24);
+  font-size: var(--text-h3);
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-24);
+}
+
+.hero-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;   /* touch target */
+  color: inherit;
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.hero-link:hover {
+  color: inherit;
+  text-decoration-thickness: 2px;
+}
+
+/* The light never falls behind the words: under the text on a phone, to the right of it on a desktop */
+.hero .window-light {
+  top: 58%;
+  right: -4%;
+  width: 74%;
+  height: 36%;
+}
+
+/* ── The plant ──────────────────────────────────────── */
+/* Two pictures of the same size, the pot and the leaves, lying exactly over each other. Behind them, pushed aside,
+   the shadow of the leaves on the wall: a third picture, already black and blurred, with 6% spare room on every side. */
+
+.hero-stage {
+  position: relative;
+  width: min(100%, 430px);
+  margin: 0 auto calc(var(--space-24) * -1);   /* the pot stands on the sill, not on the wall */
+}
+
+.hero-plant {
+  position: relative;
+  aspect-ratio: 9 / 10;
+}
+
+.hero-plant img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Cut off where the wall ends, so the shadow never falls on the front of the sill */
+.hero-shadow {
+  position: absolute;
+  inset: -20% -40% 5%;
+  overflow: hidden;
+}
+
+.hero-shadow img {
+  inset: auto;
+  top: calc(100% / 1.15 * 0.14 + 3%);     /* 1.15 is this box's height, measured in plants: 20% spare on top, less the picture's own 6% */
+  left: calc(100% / 1.8 * 0.34 + 6%);     /* the same for its width: 1.8 plants, 40% spare on the left, less 6% */
+  width: calc(100% / 1.8 * 1.12);
+  height: calc(100% / 1.15 * 1.12);
+  opacity: var(--wall-shadow);
+}
+
+/* The leaves sway a little around the soil, like in a draught, and the shadow with them. landing.js writes data-motion
+   on <html> once the page has loaded, so the sway never slows down the loading; without JavaScript, where there is
+   no Pause button either, the plant simply stands still. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion] .hero-sway {
+    transform-origin: 50% 75%;
+    animation: hero-sway 7s ease-in-out infinite;
+  }
+}
+
+@keyframes hero-sway {
+  0%, 100% { transform: rotate(0deg); }     /* starts from the resting pose, so nothing jumps */
+  28% { transform: rotate(0.9deg); }
+  74% { transform: rotate(-0.7deg); }
+}
+
+[data-motion="off"] .hero-sway {
+  animation-play-state: paused;
+}
+
+/* Three labels, each with a line to the part of the plant it is about */
+.hero-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: var(--color-forest);
+  stroke: var(--color-white);
+  stroke-width: 3;
+}
+
+.hero-tags {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hero-tag {
+  position: absolute;
+  padding: var(--space-4) var(--space-12);
+  border-radius: 3px;
+  background: var(--color-white);
+  color: var(--color-forest);
+  line-height: 1.3;
+}
+
+.hero-tag strong {
+  display: block;
+  font-weight: var(--weight-bold);
+}
+
+/* On a phone the plant is too small for whole sentences beside it; "How it works" says the same just below */
+.hero-tag span {
+  display: none;
+}
+
+/* Each label hangs on the start of its line (the M points of .hero-lines, as a percentage of the 900 x 1000 drawing),
+   so it stays attached however wide the plant or the label is */
+.hero-tag-light { top: 21.5%; right: 78.9%; translate: 0 -50%; }
+.hero-tag-health { bottom: 82.2%; left: 73%; }
+.hero-tag-water { top: 83.8%; left: 71%; translate: 0 -50%; }
+
+/* ── Sill ───────────────────────────────────────────── */
+
+.hero-sill {
+  position: relative;
+  z-index: -1;   /* the pot stands in front of it */
+  height: 44px;
+  border-top: 1px solid rgb(18 52 43 / 0.12);
+  background: linear-gradient(var(--color-white), var(--sill) 60%);
+}
+
+/* What the community adds up to, in one sentence, with the motion button beside it */
+.counts {
+  background: var(--sill);
+}
+
+.counts-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16) var(--space-32);
+  padding-top: var(--space-24);
+  padding-bottom: var(--space-48);
+}
+
+.counts-text {
+  max-width: 36em;
+  margin: 0;
+  color: var(--color-forest);
+  font-size: var(--text-h3);
+}
+
+.motion-toggle {
+  min-height: 44px;   /* touch target */
+  padding: 0 var(--space-12);
+  border: 1px solid var(--color-muted);
+  border-radius: var(--radius-input);
+  background: transparent;
+  color: var(--color-forest);
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+
+.motion-toggle:hover {
+  border-color: var(--color-forest);
+}
+
+.motion-toggle[hidden] {
+  display: none;
+}
+
+/* ── Sections under the sill ────────────────────────── */
+
+.landing-section {
+  padding: var(--space-48) 0;
+}
+
+.landing-section h2 {
+  margin-bottom: var(--space-12);
+  font-size: var(--text-h1);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.015em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.section-lead {
+  max-width: 38em;
+  margin-bottom: var(--space-32);
+  color: var(--color-muted);
+}
+
+/* ── How it works ───────────────────────────────────── */
+
+.how {
+  background: var(--color-white);
+}
+
+.how-inner {
   display: grid;
   gap: var(--space-48);
   align-items: center;
 }
 
-.hero-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: var(--space-16);
-  padding: var(--space-4) var(--space-12);
-  border-radius: var(--radius-pill);
-  background: var(--color-sage);
-  color: var(--color-forest);
-  font-size: var(--text-small);
-  font-weight: var(--weight-medium);
-}
-
-/* 46px is too wide for a phone (three words per line at most), so the title starts at H1 size */
-.hero-title {
-  margin-bottom: var(--space-16);
-  font-size: var(--text-h1);
-}
-
-/* The one accent word, as on p8. Lora is loaded in italic 400 only, so the weight follows. */
-.hero-title em {
-  font-weight: var(--weight-regular);
-  color: var(--color-terracotta);
-}
-
-.hero-lead {
-  max-width: 34em;   /* about 10 words a line: easy to read in one pass */
-  margin-bottom: var(--space-24);
-  color: var(--color-muted);
-  font-size: var(--text-body);
-}
-
-/* Phone: full-width buttons, stacked, easy to hit with a thumb */
-.hero-actions {
+/* A real sequence, so the browser's own list numbers show, made large with ::marker */
+.steps {
   display: grid;
-  gap: var(--space-12);
+  gap: var(--space-24);
+  margin: var(--space-24) 0 0;
+  padding-left: 2.2em;
 }
 
-.hero-proof {
-  display: flex;
-  align-items: center;
-  gap: var(--space-12);
-  margin-top: var(--space-24);
+.step {
+  padding-left: var(--space-8);
 }
 
-.hero-proof p {
+.step::marker {
+  color: var(--color-terracotta);
+  font-size: var(--text-h2);
+  font-weight: var(--weight-bold);
+}
+
+.step h3 {
+  margin: 0 0 var(--space-4);
+}
+
+.step p {
+  max-width: 32em;
   margin: 0;
   color: var(--color-muted);
-  font-size: var(--text-small);
 }
 
-.hero-proof strong {
-  color: var(--color-ink);
-}
-
-/* The stack's white rings would vanish on the cream page, so they take the page colour instead */
-.hero-proof .avatar-stack .avatar {
-  border-color: var(--color-cream);
-}
-
-@media (min-width: 768px) {
-  .hero {
-    padding: var(--space-48) 0;
-  }
-
-  /* Narrow enough to break into three short lines, as on p8 */
-  .hero-title {
-    max-width: 8.5em;
-    font-size: var(--text-display);
-  }
-
-  .hero-actions {
-    display: flex;
-    flex-wrap: wrap;
-  }
-}
-
-@media (min-width: 1024px) {
-  .hero {
-    padding: var(--space-48) 0 calc(var(--space-48) * 1.5);
-  }
-
-  /* Text a little wider than the collage, as on p8 */
-  .hero-inner {
-    grid-template-columns: 7fr 5fr;
-  }
-}
-
-/* Arrival: the hero text rises in line by line, then the collage, then its chips start a slow float.
-   `translate` is used instead of `transform`, so the cards keep their tilt (transform: rotate) while they move.
-   Only when the member's system allows motion; otherwise everything is simply there. */
-@keyframes landing-rise {
-  from {
-    opacity: 0;
-    translate: 0 var(--reveal-distance);
-  }
-}
-
-@keyframes landing-float {
-  50% {
-    translate: 0 -6px;
-  }
-}
-
-@keyframes landing-float-card {
-  50% {
-    translate: 0 -10px;
-    rotate: 0.75deg;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .hero-text > * {
-    animation: landing-rise var(--duration-reveal) var(--ease-out) both;
-  }
-
-  .hero-text > :nth-child(2) { animation-delay: 80ms; }
-  .hero-text > :nth-child(3) { animation-delay: 160ms; }
-  .hero-text > :nth-child(4) { animation-delay: 240ms; }
-  .hero-text > :nth-child(5) { animation-delay: 320ms; }
-
-  /* The cards float too, slower than the chips and out of step with each other, so the picture never moves as one
-     block. `rotate` adds a small sway on top of the card's own tilt (transform), as `translate` does for the lift. */
-  .collage-card {
-    animation: landing-rise var(--duration-reveal) var(--ease-out) 200ms both,
-               landing-float-card 8s ease-in-out 1s infinite;
-  }
-
-  .collage-card-side {
-    animation-delay: 320ms, 3s;
-    animation-duration: var(--duration-reveal), 9s;
-  }
-
-  /* Two animations on one property: the float, listed second, takes over once its delay is over */
-  .collage-chip {
-    animation: landing-rise var(--duration-reveal) var(--ease-out) 480ms both,
-               landing-float 6s ease-in-out 1.2s infinite;
-  }
-
-  .collage-chip-care {
-    animation-delay: 560ms, 2.4s;
-  }
-}
-
-/* ── Collage ────────────────────────────────────────── */
-/* Two cards and two chips placed on a fixed-shape stage. Positions are percentages of the stage, */
-/* so the whole picture shrinks evenly on a phone instead of reflowing. */
+/* ── Sample cards ───────────────────────────────────── */
+/* Two real public plants, like two photos laid on a table. Positions are percentages, so the picture shrinks evenly. */
 
 .collage {
   position: relative;
   width: 100%;
-  max-width: 440px;
-  aspect-ratio: 11 / 10;
+  max-width: 460px;
   margin: 0 auto;
+  aspect-ratio: 11 / 10;
 }
 
 .collage-card {
@@ -214,57 +330,40 @@
   box-shadow: var(--shadow-card);
 }
 
-.collage-card .card-media img {
-  display: block;
-}
-
-/* Monty: the large card, top left, tilted slightly */
 .collage-card-main {
-  top: 0;
-  left: 4%;
-  width: 60%;
+  bottom: 0;
+  left: 0;
+  z-index: 1;   /* its corner lies on the other card, so its own words are never covered */
+  width: 58%;
   transform: rotate(-2deg);
 }
 
 .collage-card-main .plant-card-name {
-  font-family: var(--font-display);
+  color: var(--color-forest);
   font-size: var(--text-h3);
   font-weight: var(--weight-semibold);
-  color: var(--color-forest);
   line-height: 1.25;
 }
 
-.collage-card-main .scientific-name {
-  font-size: var(--text-small);
-}
-
-/* Another member's plant: overlaps Monty's card at the bottom right, tilted the other way */
 .collage-card-side {
+  top: 0;
   right: 0;
-  bottom: 0;
-  width: 50%;
+  width: 45%;
   transform: rotate(3deg);
-}
-
-/* Photo inset with its own rounded corners, like the "community" card on p8 */
-.collage-card-side .card-media {
-  margin: var(--space-8) var(--space-8) 0;
-  border-radius: calc(var(--radius-card) - var(--space-4));
-  overflow: hidden;
 }
 
 .collage-card-owner {
   display: flex;
   align-items: center;
   gap: var(--space-8);
-  padding: var(--space-8) var(--space-12) var(--space-12);
-  font-size: var(--text-label);
+  padding: var(--space-8) var(--space-12);
+  color: var(--color-muted);
+  font-size: var(--text-small);
 }
 
 .collage-username {
   min-width: 0;
   overflow: hidden;
-  color: var(--color-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -274,254 +373,69 @@
   align-items: center;
   gap: var(--space-4);
   margin-left: auto;
-  color: var(--color-muted);
 }
 
-/* Floating labels: white pills with a soft shadow */
-.collage-chip {
-  position: absolute;
-  z-index: 1;   /* above both cards */
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding: 6px var(--space-12);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
-  background: var(--color-white);
-  box-shadow: var(--shadow-card);
-  color: var(--color-ink);
-  font-size: var(--text-label);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-}
-
-/* AI result: top right, leaning over Monty's card */
-.collage-chip-ai {
-  top: 24%;
-  right: 0;
-}
-
-.collage-chip-ai .icon {
-  color: var(--color-leaf);
-}
-
-/* Reminder: under Monty's card, bottom left */
-.collage-chip-care {
-  bottom: 12%;
-  left: 0;
-}
-
-/* The droplet takes the care colours from the design system: terracotta for today, red for overdue */
-.collage-chip-due .icon {
-  color: var(--color-terracotta);
-}
-
-.collage-chip-overdue .icon {
-  color: var(--color-danger);
-}
-
-.collage-chip-upcoming .icon {
-  color: var(--color-leaf);
-}
-
-@media (min-width: 768px) {
-  .collage-chip,
-  .collage-card-owner {
-    font-size: var(--text-small);
-  }
-}
-
-
-/* ── Stats strip ────────────────────────────────────── */
-/* Four real numbers between the hero and "How it works": proof that people use the site. */
-
-.stats {
-  border-top: 1px solid var(--color-line);
-  background: var(--color-white);
-}
-
-.stats-list {
+/* What PlantFolio knows about the large card's plant: the AI's answer and the next care task */
+.collage-notes {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-24) var(--space-16);
-  margin: 0 auto;
-  padding-top: var(--space-24);
-  padding-bottom: var(--space-24);
-  list-style: none;
-}
-
-/* Icon on the left, number and words stacked beside it */
-.stat {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: var(--space-12);
-  align-items: center;
-}
-
-.stat-icon {
-  grid-row: span 2;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--color-sage);
-  color: var(--color-leaf);
-  font-size: var(--text-h3);
-}
-
-.stat-value {
-  font-family: var(--font-display);
-  font-size: var(--text-h2);
-  font-weight: var(--weight-semibold);
-  line-height: 1.1;
-  color: var(--color-forest);
-  font-variant-numeric: tabular-nums;
-}
-
-.stat-label {
+  gap: var(--space-4);
   color: var(--color-muted);
   font-size: var(--text-small);
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
-@media (min-width: 1024px) {
-  .stats-list {
-    grid-template-columns: repeat(4, 1fr);
-    gap: var(--gutter);
-  }
-
-  .stat-value {
-    font-size: var(--text-h1);
-  }
+.collage-notes .icon {
+  color: var(--color-leaf);
 }
 
-/* ── Sections below the hero ────────────────────────── */
+/* ── Smart tools ────────────────────────────────────── */
 
-.landing-section {
-  padding: var(--space-48) 0;
-}
-
-/* Centred heading block: label, H2 and an optional lead */
-.section-head {
-  max-width: 640px;
-  margin: 0 auto var(--space-32);
-  text-align: center;
-}
-
-.section-head .label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: var(--space-8);
-}
-
-.section-lead {
-  margin: 0;
-  color: var(--color-muted);
-}
-
-/* "How it works" sits on white, so the cream step cards stand out (p8) */
-.how {
-  background: var(--color-white);
-  border-top: 1px solid var(--color-line);
-  border-bottom: 1px solid var(--color-line);
-}
-
-/* An <ol> because the order matters; the numbers are printed in the titles, so the list's own are hidden */
-.steps {
-  display: grid;
-  gap: var(--space-16);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.step {
-  padding: var(--space-24);
-  border: 1px solid transparent;
-  border-radius: var(--radius-card);
-  background: var(--color-cream);
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
-}
-
-/* "Step 1" above the title: the order matters, so it is said in words, not only by position */
-.step-number {
-  margin: var(--space-16) 0 0;
-  color: var(--color-terracotta-dark);
-}
-
-.step h3 {
-  margin: var(--space-4) 0;
-}
-
-.tool-card h3 {
-  margin: var(--space-16) 0 var(--space-4);
-}
-
-/* Steps and tool cards rise a little under the mouse, like the plant cards (not on touch screens) */
-@media (hover: hover) and (pointer: fine) {
-  .step:hover,
-  .tool-card:hover {
-    border-color: var(--color-line-strong);
-    box-shadow: var(--shadow-card);
-    transform: translateY(-2px);
-  }
-}
-
-.step p,
-.tool-card > p {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: var(--text-body-sm);
-}
-
-/* Icon on a rounded leaf-green square, shared by the steps and the tool cards: a stronger anchor than a pale circle */
-.step-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-card);
-  background: var(--color-leaf);
-  color: var(--color-white);
-  font-size: var(--text-h3);
-}
-
-/* Smart tools: a sage band, so the AI features read as their own part of the page */
 .tools {
   background: var(--color-sage);
 }
 
+.tools .section-lead {
+  color: var(--color-ink);
+}
+
+/* One sheet with two halves, not two floating cards: the tools belong together */
 .tool-grid {
   display: grid;
-  gap: var(--space-16);
+  border-radius: var(--radius-card);
+  background: var(--color-white);
 }
 
 .tool-card {
   display: flex;
   flex-direction: column;
   padding: var(--space-24);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-card);
-  background: var(--color-white);
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
 }
 
-/* A sample result, framed like the real result panel on p14 and p15 */
+.tool-card + .tool-card {
+  border-top: 1px solid var(--color-line);
+}
+
+.tool-card h3 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-h2);
+}
+
+.tool-card > p {
+  max-width: 36em;
+  margin: 0;
+  color: var(--color-muted);
+}
+
+/* A sample result, framed like the real result panel */
 .tool-example {
   margin: var(--space-16) 0;
   padding: var(--space-16);
   border-radius: var(--radius-input);
-  background: var(--color-cream);
+  background: var(--color-page);
 }
 
 .tool-example-name {
   margin-bottom: var(--space-12);
-  font-size: var(--text-body-sm);
 }
 
 .tool-example-name .scientific-name {
@@ -529,164 +443,176 @@
   font-size: var(--text-small);
 }
 
-/* margin-top: auto pushes the link to the bottom, so both cards' links line up */
+/* margin-top: auto pushes the link to the bottom, so both halves' links line up */
 .tool-link {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-8);
   align-self: flex-start;
   min-height: 44px;   /* touch target */
   margin-top: auto;
   font-weight: var(--weight-semibold);
-  text-decoration: none;
-}
-
-.tool-link:hover {
   text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
-@media (min-width: 768px) {
-  .landing-section {
-    padding: calc(var(--space-48) * 1.5) 0;
-  }
+/* ── Fresh on the exchange ──────────────────────────── */
 
-  .steps {
-    grid-template-columns: repeat(3, 1fr);
-    gap: var(--gutter);
-  }
-
-  .tool-grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: var(--gutter);
-  }
-}
-
-/* Fresh on the exchange: heading on the left, "See all" on the right (stacked on a phone) */
 .fresh-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-8) var(--space-24);
-  margin-bottom: var(--space-24);
+  gap: 0 var(--space-24);
+  margin-bottom: var(--space-16);
 }
 
 .fresh-head h2 {
   margin: 0;
 }
 
-.fresh-head .label {
-  margin-bottom: var(--space-8);
-}
-
-/* Breakpoints from wireframe p23: 1 card column on a phone, 2 on a tablet, 4 on a desktop */
+/* 1 card column on a phone, 2 on a tablet, 4 on a desktop (wireframe p23) */
 .fresh-grid {
   display: grid;
   gap: var(--space-16);
 }
 
-@media (min-width: 768px) {
-  .fresh-grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: var(--gutter);
-  }
-}
-
-@media (min-width: 1024px) {
-  .fresh-grid {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
-
 /* ── Closing call to action ─────────────────────────── */
-/* A forest-green panel at the end of the page: the one thing to do after reading it all. */
 
 .landing-cta {
-  padding: 0 0 var(--space-48);
-}
-
-.cta-panel {
   position: relative;
-  overflow: hidden;   /* the sprout drawing hangs off the corner */
-  padding: var(--space-48) var(--space-24);
-  border-radius: calc(var(--radius-card) * 2);
-  background:
-    radial-gradient(60% 90% at 100% 0%, var(--color-leaf) 0%, transparent 70%),
-    var(--color-forest);
+  overflow: hidden;
+  padding: var(--space-48) 0;
+  background: var(--color-forest);
   color: var(--color-sage);
-  text-align: center;
 }
 
-.cta-panel h2 {
-  max-width: 18em;
-  margin: 0 auto var(--space-12);
+.landing-cta h2 {
+  max-width: 16em;
+  margin-bottom: var(--space-12);
   color: var(--color-white);
-  text-wrap: balance;   /* lines of equal length, so one word is never left alone on the last line */
+  font-size: var(--text-h1);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.015em;
+  line-height: 1.12;
 }
 
-.cta-panel p {
+.landing-cta p {
   max-width: 34em;
-  margin: 0 auto var(--space-24);
+  margin-bottom: var(--space-24);
 }
 
-.cta-leaf {
-  position: absolute;
-  right: -40px;
-  bottom: -50px;
-  color: var(--color-white);
-  font-size: 220px;
-  line-height: 0;
-  opacity: 0.08;
-  transform: rotate(-12deg);
-  pointer-events: none;
+.landing-cta :focus-visible {
+  outline-color: var(--color-white);
 }
 
-.cta-leaf .icon {
-  width: 1em;
-  height: 1em;
-  stroke-width: 0.8;
-}
-
-.cta-actions {
-  position: relative;   /* above the sprout drawing */
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-12) var(--space-24);
-}
-
-/* The panel's main button: cream on forest, the strongest contrast on this dark panel (the usual leaf green
-   would almost vanish on it) */
+/* White on forest: the usual leaf green would almost vanish on this dark band */
 .btn-light {
-  background: var(--color-cream);
-  color: var(--color-forest);
-}
-
-.btn-light:hover {
   background: var(--color-white);
   color: var(--color-forest);
 }
 
-.cta-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-8);
-  min-height: 44px;   /* touch target */
-  color: var(--color-white);
-  font-weight: var(--weight-semibold);
+.btn-light:hover {
+  background: var(--color-sage);
+  color: var(--color-forest);
 }
 
-.cta-link:hover {
-  color: var(--color-sage);
+.landing-cta .hero-link {
+  color: var(--color-white);
 }
+
+/* A pothos hanging into the band. Phones have no room beside the text, and never download it (display: none + lazy). */
+.cta-plant {
+  display: none;
+}
+
+/* ── Tablet and up ──────────────────────────────────── */
 
 @media (min-width: 768px) {
+  .landing-section,
   .landing-cta {
-    padding-bottom: calc(var(--space-48) * 1.5);
+    padding: calc(var(--space-48) * 1.5) 0;
   }
 
-  .cta-panel {
-    padding: var(--space-64) var(--space-48);
+  .hero-stage {
+    width: 520px;
+  }
+
+  .tool-grid,
+  .fresh-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fresh-grid {
+    gap: var(--gutter);
+  }
+
+  .tool-card {
+    padding: var(--space-32);
+  }
+
+  .tool-card + .tool-card {
+    border-top: 0;
+    border-left: 1px solid var(--color-line);
+  }
+}
+
+/* ── Desktop ────────────────────────────────────────── */
+
+@media (min-width: 1024px) {
+  .hero-inner {
+    grid-template-columns: 1.02fr 1fr;
+    align-items: end;
+  }
+
+  .hero-text {
+    align-self: center;
+    padding-bottom: var(--space-64);
+  }
+
+  .hero-stage {
+    width: min(100%, 590px);
+  }
+
+  .hero .window-light {
+    top: 14%;
+    right: 1%;
+    width: 44%;
+    height: 70%;
+  }
+
+  .hero-tag {
+    width: max-content;
+    max-width: 172px;
+    padding: var(--space-8) var(--space-12);
+    font-size: var(--text-small);
+  }
+
+  .hero-tag strong {
+    font-size: var(--text-h3);
+  }
+
+  .how-inner {
+    grid-template-columns: 5fr 6fr;
+    gap: calc(var(--space-48) * 2);
+  }
+
+  .fresh-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .cta-plant {
+    position: absolute;
+    top: 0;
+    right: max(var(--gutter), (100% - var(--content-width)) / 2 + var(--space-64));
+    display: block;
+    width: auto;
+    height: 94%;
+  }
+}
+
+/* From here there is room beside the plant for the second line of each label */
+@media (min-width: 1240px) {
+  .hero-tag span {
+    display: inline;
   }
 }

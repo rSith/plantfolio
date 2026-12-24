@@ -212,48 +212,45 @@ function site_counts(): array
     )->fetch();
 }
 
-/** The newest members, for the avatar row: public columns only. */
-function recent_members(int $limit = 4): array
+/**
+ * The most liked public plant that is doing well, with its owner's public columns and like_count; null when there is
+ * none. $except_id leaves one plant out, so the Landing page never shows the same plant twice.
+ */
+function featured_plant(int $except_id = 0): ?array
 {
-    $stmt = db()->prepare('SELECT id, username, full_name, avatar FROM users ORDER BY created_at DESC, id DESC LIMIT :limit');
-    $stmt->bindValue('limit', $limit, PDO::PARAM_INT);   // LIMIT needs a whole number, not text
-    $stmt->execute();
-    return $stmt->fetchAll();
-}
-
-/** The most liked public plant, with its owner's public columns and like_count; null when there is none. */
-function featured_plant(): ?array
-{
-    $row = db()->query(
-        'SELECT p.id, p.user_id, p.nickname, p.photo, p.health_status, p.is_public, s.scientific_name,
+    $stmt = db()->prepare(
+        "SELECT p.id, p.user_id, p.nickname, p.photo, p.health_status, p.is_public, s.scientific_name,
                 u.username, u.full_name, u.avatar, COUNT(l.id) AS like_count
          FROM plants p
          JOIN users u ON u.id = p.user_id
          LEFT JOIN plant_species s ON s.id = p.species_id
          LEFT JOIN plant_likes l ON l.plant_id = p.id
-         WHERE p.is_public = 1
+         WHERE p.is_public = 1 AND p.health_status IN ('thriving', 'stable') AND p.id <> :except_id
          GROUP BY p.id
          ORDER BY like_count DESC, p.id
-         LIMIT 1'
-    )->fetch();
+         LIMIT 1"
+    );
+    $stmt->execute(['except_id' => $except_id]);
+    $row = $stmt->fetch();
     return $row ?: null;
 }
 
 /**
- * For the collage's care chip: the public plant with the soonest reminder, as the plant row plus that reminder's
- * task and next_due; null when no public plant has a reminder.
+ * For the Landing page's sample card: a public plant that is doing well, as the plant row plus its soonest reminder's
+ * task and next_due; null when there is none. Thriving comes before stable, and a reminder still to come before an
+ * overdue one: the first plant a visitor meets should not look neglected (UI upgrade, Phase 1).
  */
 function public_care_sample(): ?array
 {
     $row = db()->query(
-        'SELECT p.id, p.nickname, p.photo, p.health_status, COALESCE(s.scientific_name, p.custom_species) AS scientific_name,
+        "SELECT p.id, p.nickname, p.photo, p.health_status, COALESCE(s.scientific_name, p.custom_species) AS scientific_name,
                 r.task, r.next_due
          FROM care_reminders r
          JOIN plants p ON p.id = r.plant_id
          LEFT JOIN plant_species s ON s.id = p.species_id
-         WHERE p.is_public = 1
-         ORDER BY r.next_due, p.id
-         LIMIT 1'
+         WHERE p.is_public = 1 AND p.health_status IN ('thriving', 'stable')
+         ORDER BY p.health_status = 'thriving' DESC, r.next_due < CURDATE(), r.next_due, p.id
+         LIMIT 1"
     )->fetch();
     return $row ?: null;
 }
@@ -261,8 +258,9 @@ function public_care_sample(): ?array
 /**
  * The newest confident AI result (60% or more) of one type ('species' or 'disease') attached to a public plant, with that plant's nickname
  * and common name, and for a species the common name of the predicted species; null when there is none.
+ * With $plant_id only that plant's results count, so a label is never shown beside another plant's photo.
  */
-function latest_public_prediction(string $type): ?array
+function latest_public_prediction(string $type, ?int $plant_id = null): ?array
 {
     $stmt = db()->prepare(
         'SELECT m.id, m.type, m.predicted_label, m.confidence, m.created_at,
@@ -273,11 +271,32 @@ function latest_public_prediction(string $type): ?array
          LEFT JOIN plant_species ps    ON ps.id = p.species_id
          LEFT JOIN plant_species guess ON guess.scientific_name = m.predicted_label
          WHERE m.type = :type AND p.is_public = 1 AND m.confidence >= 0.60   -- below 60% is never shown as an answer
+           AND (:plant_id IS NULL OR m.plant_id = :plant_id2)
          ORDER BY m.created_at DESC, m.id DESC
          LIMIT 1'
     );
-    $stmt->execute(['type' => $type]);
+    $stmt->execute(['type' => $type, 'plant_id' => $plant_id, 'plant_id2' => $plant_id]);
     $row = $stmt->fetch();
+    return $row ?: null;
+}
+
+/**
+ * For the panel beside Sign up and Log in: the newest note a member wrote in the Story of a thriving public plant, with
+ * the plant's name and its owner's public columns; null when there is none. These notes are already public on the
+ * plant's own page. AI results are left out (source), and so are very short notes and ones too long for the card.
+ */
+function public_story_note(): ?array
+{
+    $row = db()->query(
+        "SELECT h.note, h.logged_at, p.id AS plant_id, p.nickname, u.username, u.full_name, u.avatar
+         FROM health_logs h
+         JOIN plants p ON p.id = h.plant_id
+         JOIN users u ON u.id = p.user_id
+         WHERE p.is_public = 1 AND p.health_status = 'thriving' AND h.type IN ('note', 'photo') AND h.source = 'manual'
+           AND CHAR_LENGTH(h.note) BETWEEN 20 AND 160
+         ORDER BY h.logged_at DESC, h.id DESC
+         LIMIT 1"
+    )->fetch();
     return $row ?: null;
 }
 
