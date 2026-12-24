@@ -24,7 +24,11 @@ document.querySelectorAll('dialog[data-open-on-load]').forEach((dialog) => {
 document.querySelectorAll('[data-toast-close]').forEach((button) => {
   button.addEventListener('click', (event) => {
     event.preventDefault();
-    button.closest('.toast-region').remove();
+    const region = button.closest('.toast-region');
+    region.classList.add('is-leaving');   // the fade out is in components.css
+    // Wait for the running fades, then remove it. With reduced motion there are none, so it goes at once.
+    const fades = region.getAnimations({ subtree: true }).map((fade) => fade.finished);
+    Promise.allSettled(fades).then(() => region.remove());
   });
 });
 
@@ -251,49 +255,6 @@ document.querySelectorAll('input[type="file"][data-photo-input]').forEach((input
     });
   }
 });
-
-
-// Scroll reveal (UI polish): a section marked data-reveal, or each card of a grid marked data-reveal-group, fades up
-// the first time it scrolls into view. Only parts that start below the screen are hidden: what the member sees on
-// arrival never blinks. Nothing happens when the member's system asks for less motion, or in a browser without
-// IntersectionObserver; the page is then simply all visible, as it is without JavaScript.
-const motionAllowed = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-if (motionAllowed && 'IntersectionObserver' in window) {
-  const STAGGER_MS = 80;     // the gap between cards that come into view together
-  const STAGGER_MAX = 4;     // after four cards the rest come in together, so a long row never feels slow
-  const REVEAL_MS = 600;     // the same as --duration-reveal in variables.css
-
-  const observer = new IntersectionObserver((entries) => {
-    let order = 0;
-    entries.forEach((entry) => {
-      if (!entry.isIntersecting) {
-        return;
-      }
-      const part = entry.target;
-      const delay = Math.min(order, STAGGER_MAX) * STAGGER_MS;
-      order += 1;
-      observer.unobserve(part);
-      part.style.setProperty('--reveal-delay', `${delay}ms`);
-      part.classList.add('is-visible');
-      // Afterwards the classes go, so the card's own hover transition is no longer slowed down by the reveal's one
-      setTimeout(() => {
-        part.classList.remove('reveal', 'is-visible');
-        part.style.removeProperty('--reveal-delay');
-      }, REVEAL_MS + delay);
-    });
-  }, { rootMargin: '0px 0px -8% 0px' });   // starts a little after the top edge of the part shows
-
-  const prepare = (part) => {
-    if (part.getBoundingClientRect().top > window.innerHeight) {
-      part.classList.add('reveal');
-      observer.observe(part);
-    }
-  };
-
-  document.querySelectorAll('[data-reveal]').forEach(prepare);
-  document.querySelectorAll('[data-reveal-group]').forEach((group) => Array.from(group.children).forEach(prepare));
-}
 
 // Back to top (footer.php): shown once the member has scrolled one and a half screens down. A click glides up (the
 // smooth scrolling is in layout.css, off with reduced motion) and moves keyboard focus to the top of the page too,

@@ -21,6 +21,38 @@ html:has(body.has-bottom-bar) {
   }
 }
 
+/* From one page to the next (UI upgrade, Phase 1): the browser fades the old page into the new one instead of blinking.
+   Both pages must say yes to this, and every page loads this file. A browser without it just opens the page. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--motion-panel);
+}
+
+/* The top bar and the phone bar have names of their own, so they are left out of the fade and stand still */
+.site-header { view-transition-name: site-header; }
+.bottom-bar { view-transition-name: bottom-bar; }
+
+::view-transition-group(site-header),
+::view-transition-group(bottom-bar) {
+  animation: none;
+}
+
+::view-transition-old(site-header),
+::view-transition-old(bottom-bar) {
+  display: none;
+}
+
+::view-transition-new(site-header),
+::view-transition-new(bottom-bar) {
+  animation: none;
+}
+
 /* A column as tall as the screen: <main> takes the spare room, so the footer sits at the bottom on short pages */
 body {
   display: flex;
@@ -291,7 +323,7 @@ body {
   left: 0;
   z-index: 50;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);   /* five equal columns */
+  grid-template-columns: repeat(5, minmax(0, 1fr));   /* five equal columns */
   height: var(--bottom-bar-height);
   border-top: 1px solid var(--color-line);
   background: var(--color-white);
@@ -307,6 +339,7 @@ body {
   font-size: var(--text-label);
   font-weight: var(--weight-medium);
   text-decoration: none;
+  white-space: nowrap;   /* "Community" stays on one line on a 360px phone */
 }
 
 .bottom-bar-link .icon {

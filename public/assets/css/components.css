@@ -14,9 +14,10 @@ body {
   margin: 0;
   font-family: var(--font-body);
   font-size: var(--text-body);
+  font-weight: var(--weight-regular);
   line-height: var(--leading-body);
   color: var(--color-ink);
-  background: var(--color-cream);
+  background: var(--color-page);
   /* Text people type (a nickname, a title, a note, a name) can be one very long word with no space to break at.
      Without this it pushes its box wider than the screen and the whole page scrolls sideways. Normal words are
      never split: a word is broken only when it cannot fit on a line by itself. Inherited by every element. */
@@ -103,7 +104,6 @@ label {
   color: var(--color-forest);
 }
 
-/* font-family is set because a label is often a heading element, which would otherwise be Lora */
 .label {
   font-family: var(--font-body);
   font-size: var(--text-label);
@@ -161,6 +161,7 @@ label {
 /* A pressed button shrinks a little, like a real button under a finger: the tap feels answered at once */
 .btn:active:not(:disabled) {
   transform: scale(0.97);
+  transition-duration: var(--motion-press);
 }
 
 /* Filled buttons rise on hover. Only for a mouse: on a touch screen :hover sticks after a tap. */
@@ -303,6 +304,25 @@ label {
   background: var(--color-terracotta);
 }
 
+/* ── Window light ───────────────────────────────────── */
+/* partials/window-light.php: four panes of sunlight on the painted wall. The parent's own CSS places the box. */
+
+.window-light {
+  position: absolute;
+  z-index: -1;
+  display: grid;
+  grid-template: 1fr 1fr / 1fr 1fr;
+  gap: var(--space-16);
+  filter: blur(3px);
+  opacity: var(--wall-light-alpha);
+  transform: skewY(var(--wall-light-skew));
+  pointer-events: none;
+}
+
+.window-light i {
+  background: var(--wall-light);
+}
+
 /* ── Dropdown menu ──────────────────────────────────── */
 /* <details class="menu"> with a <summary> to click and a .menu-panel of .menu-item links.
    The browser opens and closes <details> itself, so the menu needs no JavaScript. */
@@ -332,6 +352,28 @@ label {
   border-radius: var(--radius-card);
   background: var(--color-white);
   box-shadow: var(--shadow-card);
+}
+
+/* Opening and closing: the panel fades and drops 4px. ::details-content is the part of a <details> the browser hides;
+   allow-discrete keeps it on screen until the fade out has finished. A browser that does not know these simply opens
+   and closes the menu at once. */
+.menu::details-content {
+  opacity: 0;
+  transition: opacity var(--motion-small) var(--ease-leave), content-visibility var(--motion-small) allow-discrete;
+}
+
+.menu[open]::details-content {
+  opacity: 1;
+  transition: opacity var(--motion-small) var(--ease-enter), content-visibility var(--motion-small) allow-discrete;
+}
+
+.menu .menu-panel {
+  translate: 0 -4px;
+  transition: translate var(--motion-small) var(--ease-enter);
+}
+
+.menu[open] .menu-panel {
+  translate: 0 0;
 }
 
 /* For a menu near the right edge of the screen: line the panel up with the button's right side */
@@ -763,7 +805,7 @@ textarea.input {
   color: var(--color-sage);
 }
 
-/* Dashed, so it reads as "add one", not as a collection; leaf green and forest text, so it stands out on the cream page */
+/* Dashed, so it reads as "add one", not as a collection; leaf green and forest text, so it stands out on the page */
 .chip-add {
   border-style: dashed;
   border-color: var(--color-leaf);
@@ -921,7 +963,7 @@ textarea.input {
   padding: var(--space-16);
   border: 2px dashed var(--color-line-strong);
   border-radius: var(--radius-input);
-  background: var(--color-cream);
+  background: var(--color-page);
   text-align: center;
   cursor: pointer;
   transition: border-color var(--transition-fast), background-color var(--transition-fast);
@@ -1278,36 +1320,13 @@ textarea.input {
 
 .listing-card .card-media img,
 .plant-card-community .card-media img {
-  transition: transform var(--duration-slow) var(--ease-out);
+  transition: transform var(--motion-large) var(--ease-enter);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .listing-card:hover .card-media img,
   .plant-card-community:hover .card-media img {
     transform: scale(1.04);
-  }
-}
-
-/* ── Scroll reveal (app.js) ─────────────────────────── */
-/* app.js adds .reveal only to parts that start below the screen, and only when motion is allowed, so without JavaScript
-   (or with reduced motion) everything is simply visible. --reveal-delay staggers cards that arrive together. */
-.reveal {
-  opacity: 0;
-  transform: translateY(var(--reveal-distance));
-  transition: opacity var(--duration-reveal) var(--ease-out), transform var(--duration-reveal) var(--ease-out);
-  transition-delay: var(--reveal-delay, 0ms);
-}
-
-.reveal.is-visible {
-  opacity: 1;
-  transform: none;
-}
-
-/* A printed page has no scrolling, so nothing may wait to appear */
-@media print {
-  .reveal {
-    opacity: 1;
-    transform: none;
   }
 }
 
@@ -1537,7 +1556,7 @@ textarea.input {
   margin: var(--space-4) 0 var(--space-12);
   padding: var(--space-8) var(--space-12);
   border-radius: var(--radius-input);
-  background: var(--color-cream);
+  background: var(--color-page);
   font-size: var(--text-small);
 }
 
@@ -2066,7 +2085,7 @@ textarea.input {
   margin-bottom: var(--space-8);
 }
 
-/* Functional pages use Poppins for section headings (H3 style on p6), not the Lora used on warm pages */
+/* Functional pages use the smaller H3 style for section headings, not the large one used on warm pages */
 .panel-title {
   display: inline-flex;
   flex-wrap: wrap;
@@ -2446,6 +2465,23 @@ textarea.input {
 
 .toast-region .toast {
   pointer-events: auto;
+  transition: opacity var(--motion-panel) var(--ease-enter), translate var(--motion-panel) var(--ease-enter);
+}
+
+/* Where a toast comes from: @starting-style is the look it has just before its first moment on the page */
+@starting-style {
+  .toast-region .toast {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+
+/* app.js adds this when the × is pressed, waits for the fade, then removes the toast */
+.toast-region.is-leaving .toast {
+  opacity: 0;
+  translate: 0 8px;
+  transition-duration: var(--motion-small);
+  transition-timing-function: var(--ease-leave);
 }
 
 /* ── Alerts ─────────────────────────────────────────── */
@@ -2512,6 +2548,11 @@ textarea.input {
   background: var(--color-white);
   color: var(--color-ink);
   box-shadow: var(--shadow-toast);
+  opacity: 0;
+  translate: 0 8px;
+  /* display and overlay normally switch at once; allow-discrete holds them until the popup has faded out */
+  transition: opacity var(--motion-small) var(--ease-leave), translate var(--motion-small) var(--ease-leave),
+              display var(--motion-small) allow-discrete, overlay var(--motion-small) allow-discrete;
 }
 
 /* A wider popup for a form with a grid of choices */
@@ -2523,11 +2564,34 @@ textarea.input {
 .modal[open] {
   display: flex;
   flex-direction: column;
+  opacity: 1;
+  translate: 0 0;
+  transition-duration: var(--motion-panel);
+  transition-timing-function: var(--ease-enter);
+}
+
+@starting-style {
+  .modal[open] {
+    opacity: 0;
+    translate: 0 12px;
+  }
 }
 
 /* The fallback value is there because older browsers do not pass custom properties on to ::backdrop */
 .modal::backdrop {
-  background: var(--color-scrim, rgba(43, 43, 40, 0.45));
+  background: var(--color-scrim, rgba(18, 52, 43, 0.45));
+  opacity: 0;
+  transition: opacity 150ms ease-in, display 150ms allow-discrete, overlay 150ms allow-discrete;
+}
+
+.modal[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .modal[open]::backdrop {
+    opacity: 0;
+  }
 }
 
 .modal-head {
@@ -2659,7 +2723,7 @@ textarea.input {
   height: 56px;
   margin-bottom: var(--space-4);
   border-radius: var(--radius-input);
-  background: var(--color-cream);
+  background: var(--color-page);
   color: var(--color-leaf);
 }
 
@@ -2865,7 +2929,7 @@ textarea.input {
 .ai-guide-item {
   padding: var(--space-24);
   border-radius: var(--radius-input);
-  background: var(--color-cream);
+  background: var(--color-page);
 }
 
 /* Icon and title on top, the text below */
@@ -2906,7 +2970,7 @@ textarea.input {
   color: var(--color-leaf);
 }
 
-/* The cards sit on cream, so their icon circles turn white to stay visible */
+/* The cards sit on the page colour, so their icon circles turn white to stay visible */
 .ai-guide-item .ai-guide-icon {
   background: var(--color-white);
 }

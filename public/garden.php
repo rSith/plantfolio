@@ -323,7 +323,7 @@ include __DIR__ . '/../includes/header.php';
         <?php endif; ?>
       </p>
     </div>
-    <img class="garden-head-art" src="<?= e(url('assets/img/garden-shelf.svg')) ?>" alt="">
+    <img width="420" height="210" class="garden-head-art" src="<?= e(url('assets/img/garden-shelf.svg')) ?>" alt="">
   </div>
 
   <?php // Collection row (p11, element 2): the collections as tabs (links, so each has its own address), then
@@ -450,7 +450,7 @@ include __DIR__ . '/../includes/header.php';
           ],
       ]); ?>
     <?php elseif ($plants && $view === 'grid'): ?>
-      <div class="plant-grid" data-reveal-group>
+      <div class="plant-grid">
         <?php foreach ($grid_items as $number => $item): ?>
           <?php if (count($item['plants']) === 1): ?>
             <?php partial('plant-card', ['plant' => $item['plants'][0], 'menu' => true, 'simple' => true]); ?>
@@ -486,7 +486,7 @@ include __DIR__ . '/../includes/header.php';
           <?php foreach ($plants as $plant): ?>
             <?php $due = care_hint($plant); ?>
             <tr>
-              <td class="cell-photo"><img class="thumb" src="<?= e(photo_url($plant['photo'])) ?>" alt=""></td>
+              <td class="cell-photo"><img width="48" height="48" class="thumb" src="<?= e(photo_url($plant['photo'])) ?>" alt=""></td>
               <td class="cell-name">
                 <a class="garden-table-name" href="<?= e(url('plant.php?id=' . $plant['id'])) ?>"><?= e($plant['nickname']) ?></a>
                 <span class="scientific-name"><?= e($plant['scientific_name']) ?></span>

@@ -196,7 +196,7 @@ include __DIR__ . '/../includes/header.php';
   <div class="profile-cover">
     <div class="container profile-cover-inner">
       <?php // Decoration only, so alt="": three potted plants drawn from the mock drawings ?>
-      <img class="profile-cover-art" src="<?= e(url('assets/img/profile-cover.svg')) ?>" alt="">
+      <img width="480" height="200" class="profile-cover-art" src="<?= e(url('assets/img/profile-cover.svg')) ?>" alt="">
     </div>
   </div>
 
@@ -302,7 +302,7 @@ include __DIR__ . '/../includes/header.php';
       <?php if ($tab === 'collections'): ?>
         <?php // Collection cards (p21, element 5): a three-photo collage per public collection; private ones never get here ?>
         <?php if ($collections): ?>
-          <div class="collection-grid" data-reveal-group>
+          <div class="collection-grid">
             <?php foreach ($collections as $collection): ?>
               <article class="card collection-card">
                 <?php // The photos only repeat what the name says, so they are decorative (alt=""); one large, two small ?>
@@ -310,7 +310,7 @@ include __DIR__ . '/../includes/header.php';
                   <?php for ($slot = 0; $slot < 3; $slot++): ?>
                     <?php $photo = $collection['cover_photos'][$slot] ?? null; ?>
                     <?php if ($photo): ?>
-                      <img class="collage-tile" src="<?= e(photo_url($photo)) ?>" alt="" loading="lazy">
+                      <img width="200" height="150" class="collage-tile" src="<?= e(photo_url($photo)) ?>" alt="" loading="lazy">
                     <?php else: ?>
                       <?php // A collection with fewer than three plants: a leaf on sage instead of an empty hole ?>
                       <span class="collage-tile collage-tile-empty"><?= icon('leaf') ?></span>
