@@ -527,6 +527,19 @@ function format_day($date)
     return date('j M', strtotime($date));
 }
 
+/**
+ * The part of the day for the wall's colours: 'morning', 'day' or 'evening', in the site's time zone. The hours match
+ * the Dashboard's greeting, except that the wall is dark before 5 in the morning.
+ */
+function day_part()
+{
+    $hour = (int) date('G');   // 0–23
+    if ($hour < 5 || $hour >= 18) {
+        return 'evening';
+    }
+    return $hour < 12 ? 'morning' : 'day';
+}
+
 /** "1 plant" or "13 plants": the number and the right form of the word. */
 function count_words($count, $singular, $plural)
 {

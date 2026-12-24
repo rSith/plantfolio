@@ -417,7 +417,7 @@
   margin: var(--space-4) 0 0;
   padding: var(--space-8) var(--space-12);
   border-radius: var(--radius-input);
-  background: var(--color-cream);
+  background: var(--color-page);
   font-size: var(--text-small);
 }
 

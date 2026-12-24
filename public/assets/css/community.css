@@ -6,7 +6,7 @@
 
 /* ── Top band: title, actions, search, tabs ─────────── */
 
-/* White, so the search reads as the start of the page; the results sit on the cream background below it */
+/* White, so the search reads as the start of the page; the results sit on the pale green page below it */
 .community-top {
   padding-top: var(--space-16);
   padding-bottom: var(--space-16);
@@ -242,14 +242,14 @@
     box-shadow: var(--shadow-toast);
     transform: translateX(-100%);
     visibility: hidden;
-    transition: transform 240ms ease, visibility 0s linear 240ms;
+    transition: transform var(--motion-panel) var(--ease-enter), visibility 0s linear var(--motion-panel);
   }
 
   .community-filters.is-open,
   .community-filters:target {
     transform: none;
     visibility: visible;
-    transition: transform 240ms ease;
+    transition: transform var(--motion-panel) var(--ease-enter);
   }
 
   .community-filters:focus {
@@ -350,7 +350,7 @@
   }
 }
 
-/* "Plant lovers matching …" and "Popular plants": Poppins like the result count, as on p16 */
+/* "Plant lovers matching …" and "Popular plants": the same style as the result count, as on p16 */
 .community-section-title {
   margin: 0;
   overflow-wrap: anywhere;   /* the search word is printed here, and it can be one very long word */

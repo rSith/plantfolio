@@ -42,14 +42,17 @@ if ($is_member) {
 }
 ?>
 <!doctype html>
-<html lang="en">
+<?php // data-time picks the wall's colours (variables.css), decided here so the first paint is already right ?>
+<html lang="en" data-time="<?= e(day_part()) ?>">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?= e($page_title ?? 'Welcome') ?> · PlantFolio</title>
+  <?php // Shown under the page's name in search results; a page may set its own $page_description ?>
+  <meta name="description" content="<?= e($page_description ?? 'PlantFolio gives every plant its own profile, care reminders and a story, and helps you swap cuttings with plant lovers near you.') ?>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,600;1,400&family=Poppins:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yaldevi:wght@400..700&display=swap">
   <link rel="stylesheet" href="<?= e(asset_url('assets/css/variables.css')) ?>">
   <link rel="stylesheet" href="<?= e(asset_url('assets/css/components.css')) ?>">
   <link rel="stylesheet" href="<?= e(asset_url('assets/css/layout.css')) ?>">

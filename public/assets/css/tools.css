@@ -77,7 +77,7 @@
   }
 }
 
-/* Card headings in Poppins: the tools are Functional style (p14, p15) */
+/* Card headings in the small style: the tools are Functional style (p14, p15) */
 .tool-card-title {
   margin-bottom: var(--space-12);
   color: var(--color-ink);
@@ -423,7 +423,7 @@
   margin: 0;
   padding: var(--space-12);
   border-radius: var(--radius-input);
-  background: var(--color-cream);
+  background: var(--color-page);
   color: var(--color-muted);
   font-size: var(--text-small);
 }

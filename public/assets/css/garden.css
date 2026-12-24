@@ -234,7 +234,7 @@
   min-width: 0;
 }
 
-/* Poppins, not Lora: this is a label for the box, the page's real heading is "My Garden" above */
+/* Small on purpose: this is a label for the box, the page's real heading is "My Garden" above */
 .garden-box-title {
   margin: 0;
   font-family: var(--font-body);
@@ -687,7 +687,7 @@
 }
 
 .collection-pick:hover {
-  background: var(--color-cream);
+  background: var(--color-page);
 }
 
 .collection-pick:has(input:checked) {
@@ -757,7 +757,7 @@
   color: var(--color-forest);
 }
 
-/* Bold on hover. 600 is the boldest Poppins weight the page loads (header.php), so it is the "bold" here. */
+/* Bold on hover. 600 is the weight every bold label uses, so it is the "bold" here. */
 .collection-action:hover .hover-bold {
   font-weight: var(--weight-semibold);
 }

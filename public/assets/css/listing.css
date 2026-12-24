@@ -1,5 +1,5 @@
 /* Listing Detail only (P11, wireframe p18, COM-08). Loaded by listing.php through $page_css. */
-/* Both styles: the plant (photos, Lora title) is warm; the interest, owner and tips cards are functional panels.
+/* Both styles: the plant (photos, large title) is warm; the interest, owner and tips cards are functional panels.
    Phone: one column in reading order: photos, summary and interest card, About, owner and tips cards.
    Tablet: the photos full width, then two cards side by side in each pair.
    Desktop: two columns as on p18: the photos and About on the left, the four cards on the right. */
@@ -357,7 +357,7 @@ a.listing-contact-item:hover {
 
 /* ── About this plant ───────────────────────────────── */
 
-/* Functional heading (Poppins), as on p18; the warm Lora is kept for the listing's title */
+/* Functional heading, as on p18; the large style is kept for the listing's title */
 .listing-about-title {
   color: var(--color-ink);
   font-family: var(--font-body);

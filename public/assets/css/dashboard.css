@@ -205,7 +205,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--color-cream);
+  background: var(--color-page);
   color: var(--color-muted);
   font-size: 10px;
   font-weight: var(--weight-semibold);

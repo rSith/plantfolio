@@ -2,16 +2,29 @@
 /* Other CSS files use these names with var(...); they never repeat a hex code or pixel size. */
 
 :root {
-  /* Brand palette */
-  --color-forest: #2E4A2B;      /* headings, logo, selected states */
-  --color-leaf: #4A7043;        /* primary buttons, links, bars (5.7:1 with white) */
-  --color-sage: #E4ECDC;        /* tags, tints, highlighted areas */
-  --color-cream: #F7F4EC;       /* page background */
+  /* Brand palette. "The windowsill" (UI upgrade, Dec 2026): cool morning greens around the terracotta pot */
+  --color-forest: #12342B;      /* headings, logo, selected states */
+  --color-leaf: #2C6A4F;        /* primary buttons, links, bars (6.4:1 with white) */
+  --color-sage: #DBE9E3;        /* tags, tints, highlighted areas */
+  --color-page: #F1F6F3;        /* page background */
   --color-terracotta: #B5552F;  /* accent, "due today" */
-  --color-ink: #2B2B28;         /* body text */
-  --color-muted: #6E6C62;       /* secondary text */
-  --color-line: #E6E0D2;        /* borders and dividers */
+  --color-ink: #1C2B26;         /* body text */
+  --color-muted: #56645E;       /* secondary text (5.7:1 on the page, 5:1 on sage) */
+  --color-line: #D6E1DB;        /* borders and dividers */
   --color-white: #FFFFFF;       /* card backgrounds */
+
+  /* The wall and the window light: the Landing page's hero and the panel beside Sign up. These are the morning colours;
+     day and evening are at the end of this file. header.php writes the part of the day on <html data-time="…">. */
+  --wall: #BFD5CF;
+  --wall-low: #A9C5BE;          /* the wall gets a little darker towards the sill */
+  --wall-ink: #12342B;          /* text on the wall (7.4:1 at its darkest) */
+  --wall-light: #F2F6DC;        /* the patch of sunlight */
+  --wall-light-alpha: 0.85;
+  --wall-light-skew: -16deg;    /* the lower the sun, the steeper the light */
+  --wall-shadow: 0.24;          /* how dark the plant's shadow on the wall is */
+  --wall-btn: #12342B;
+  --wall-btn-ink: #FFFFFF;
+  --sill: #FAFBF8;
 
   /* Health status — named after the database values; always shown with the word, never colour alone */
   --status-thriving-text: #2F6E3C;
@@ -28,16 +41,16 @@
   --color-danger-bg: var(--status-sick-bg);
 
   /* Not listed on p6: chosen by eye from wireframe p7 and kept as the project's values */
-  --color-leaf-dark: #3D5E37;         /* hover and pressed: primary button, links */
+  --color-leaf-dark: #1F5540;         /* hover and pressed: primary button, links */
   --color-terracotta-dark: #8F3F1F;   /* hover: accent button; text on the terracotta tint (5.8:1) */
-  --color-terracotta-tint: #F6E1D6;   /* "Due today" background */
-  --color-neutral-bg: #ECE8DD;        /* "Neutral" tag background */
-  --color-neutral-text: #5A584F;      /* Muted is only 4.3:1 on the neutral background, this is 5.8:1 */
-  --color-disabled-bg: #E6E0D2;
-  --color-disabled-text: #9A968A;
-  --color-line-strong: #CFC8B6;       /* input borders, switched-off toggle */
+  --color-terracotta-tint: #F8E3D8;   /* "Due today" background */
+  --color-neutral-bg: #E3EAE6;        /* "Neutral" tag background */
+  --color-neutral-text: #46544E;      /* 6.5:1 on the neutral background */
+  --color-disabled-bg: #E3EAE6;
+  --color-disabled-text: #84918B;
+  --color-line-strong: #B9C8C0;       /* input borders, switched-off toggle */
   --color-amber: #D9A02B;             /* Medium confidence bar, rating stars (never used for text) */
-  --color-meter-low: #B8B2A4;         /* "Not sure" confidence bar */
+  --color-meter-low: #A5B2AC;         /* "Not sure" confidence bar */
   --avatar-tint-1: #DCE8D2;           /* backgrounds behind a member's initials */
   --avatar-tint-2: #DCE5F0;
   --avatar-tint-3: #F5DACB;
@@ -47,22 +60,26 @@
   --focus-outline: 2px solid var(--color-leaf);            /* keyboard focus, shown by :focus-visible */
   --focus-ring: 0 0 0 3px var(--color-sage);               /* soft ring around a focused input */
   --focus-ring-danger: 0 0 0 3px var(--color-danger-bg);   /* the same ring on an input with an error */
-  --transition-fast: 150ms ease;
 
-  /* Motion (UI polish, 16 Nov 2026). "Ease out" starts fast and settles gently, so things feel quick but soft. */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --duration-slow: 450ms;     /* a card photo zooming in on hover */
-  --duration-reveal: 600ms;   /* a section or card fading up as it scrolls into view */
-  --reveal-distance: 16px;    /* how far it travels while it fades in */
+  /* Motion (UI upgrade, Dec 2026): how long each kind of movement takes. Things arrive with --ease-enter (fast, then
+     settling) and leave with --ease-leave (slow, then gone). */
+  --motion-press: 100ms;      /* a button under a finger */
+  --motion-small: 150ms;      /* a colour, a border, a toast leaving */
+  --motion-panel: 200ms;      /* a popup, a menu, the next page */
+  --motion-large: 300ms;      /* the longest inside the app */
+  --motion-landing: 600ms;    /* the Landing page only */
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-leave: cubic-bezier(0.4, 0, 1, 1);
+  --transition-fast: var(--motion-small) var(--ease-enter);   /* the everyday one, for hover and focus */
 
   /* Shadows */
-  --shadow-sm: 0 1px 2px rgba(43, 43, 40, 0.14);      /* toggle knob, selected segment, badges on photos */
-  --shadow-card: 0 8px 20px rgba(46, 74, 43, 0.12);   /* a card being hovered */
-  --shadow-btn: 0 6px 16px rgba(46, 74, 43, 0.24);    /* a filled button being hovered: it rises off the page */
-  --shadow-toast: 0 8px 24px rgba(43, 43, 40, 0.24);
-  --color-scrim: rgba(43, 43, 40, 0.45);              /* the dimmed page behind a popup */
+  --shadow-sm: 0 1px 2px rgba(18, 52, 43, 0.14);      /* toggle knob, selected segment, badges on photos */
+  --shadow-card: 0 8px 20px rgba(18, 52, 43, 0.12);   /* a card being hovered */
+  --shadow-btn: 0 6px 16px rgba(18, 52, 43, 0.24);    /* a filled button being hovered: it rises off the page */
+  --shadow-toast: 0 8px 24px rgba(18, 52, 43, 0.24);
+  --color-scrim: rgba(18, 52, 43, 0.45);              /* the dimmed page behind a popup */
 
-  /* Care tasks: each has its own colour, always shown with its word. All above 5:1 on white and cream. */
+  /* Care tasks: each has its own colour, always shown with its word. All above 5:1 on white and the page colour. */
   --task-water: #2C6A9E;       /* blue */
   --task-fertilise: #6B6B16;   /* olive, plant food; not the amber of "Needs attention" */
   --task-recheck: #6A4C9C;     /* violet */
@@ -71,27 +88,30 @@
   --task-prune: #A23E68;       /* rose */
   --task-repot: #7A4E2D;       /* soil brown; darker than terracotta, which means "due today" */
 
-  /* Fonts — the names after the first are fallbacks if Google Fonts fails to load */
-  --font-display: 'Lora', Georgia, serif;             /* names, headings, scientific names */
-  --font-body: 'Poppins', system-ui, sans-serif;      /* buttons, labels, forms, numbers */
+  /* Font: Yaldevi, drawn in Sri Lanka (Mooniak) for Sinhala, Tamil and Latin. One family for everything means one
+     download; the names after it are used if Google Fonts fails to load. */
+  --font-display: 'Yaldevi', system-ui, sans-serif;   /* names, headings, scientific names */
+  --font-body: 'Yaldevi', system-ui, sans-serif;      /* buttons, labels, forms, numbers */
 
   /* Type scale — rem so text grows with the user's browser font size (1rem = 16px) */
+  --text-hero: clamp(2.75rem, 1.35rem + 5.6vw, 6rem);   /* the Landing page's title: 44px on a phone, up to 96px */
   --text-display: 2.875rem;   /* 46px */
-  --text-h1: 2rem;            /* 32px */
-  --text-h2: 1.5rem;          /* 24px */
-  --text-h3: 1.125rem;        /* 18px */
+  --text-h1: 2.125rem;        /* 34px */
+  --text-h2: 1.625rem;        /* 26px */
+  --text-h3: 1.1875rem;       /* 19px */
   --text-base: 1rem;          /* 16px: form inputs on phones (smaller text makes iOS Safari zoom in) */
-  --text-body: 0.9375rem;     /* 15px */
-  --text-body-sm: 0.875rem;   /* 14px */
-  --text-small: 0.8125rem;    /* 13px */
-  --text-label: 0.75rem;      /* 12px, used in capitals */
+  --text-body: 1rem;          /* 16px: Yaldevi's small letters are lower than Poppins', so each size went up a step */
+  --text-body-sm: 0.9375rem;  /* 15px */
+  --text-small: 0.875rem;     /* 14px */
+  --text-label: 0.8125rem;    /* 13px */
 
-  --weight-regular: 400;
+  --weight-regular: 450;   /* a touch heavier than usual: Yaldevi 400 is thin on a phone */
   --weight-medium: 500;
   --weight-semibold: 600;
+  --weight-bold: 700;
 
   --leading-display: 1.1;
-  --leading-body: 1.6;
+  --leading-body: 1.55;
 
   /* Spacing — 8-point scale, named by pixel value */
   --space-4: 4px;
@@ -117,6 +137,30 @@
   /* Breakpoints (mobile-first). CSS cannot use var() inside @media, so type these numbers directly:
      tablet  @media (min-width: 768px)
      desktop @media (min-width: 1024px) */
+}
+
+/* The same wall later in the day. Only the colours and the slope of the light change, so every page that draws the
+   wall follows by itself. */
+[data-time="day"] {
+  --wall: #CFE0C8;
+  --wall-low: #BBD1B4;
+  --wall-light: #FFFFF4;
+  --wall-light-alpha: 0.8;
+  --wall-light-skew: -5deg;
+  --wall-shadow: 0.2;
+}
+
+[data-time="evening"] {
+  --wall: #2B4A4C;
+  --wall-low: #1D3638;
+  --wall-ink: #F3F6E9;          /* 8.8:1 on the wall */
+  --wall-light: #F59A5B;
+  --wall-light-alpha: 0.78;
+  --wall-light-skew: -30deg;
+  --wall-shadow: 0.45;
+  --wall-btn: #F3F6E9;
+  --wall-btn-ink: #12342B;
+  --sill: #DFE5DA;
 }
 
 /* A token can change at a breakpoint: everything that reads it follows without its own media query */

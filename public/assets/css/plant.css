@@ -1,5 +1,5 @@
 /* Plant Profile only (P05, wireframe p12, CORE-18). Loaded by plant.php through $page_css. */
-/* Both styles: the plant's name and story are warm (Lora, photos), care and reminders are functional panels.
+/* Both styles: the plant's name and story are warm (large names, photos), care and reminders are functional panels.
    Layout (2026-11-11): phone — one column: photo, name and actions, care guide, quick facts, reminders, story.
    Desktop (1024px+) — photo, quick facts and reminders on the left; name with its actions and the care guide on
    the right, both columns ending at the same line; then the story, full width.
@@ -402,7 +402,7 @@
   height: 12px;
   border: 2px solid var(--color-leaf);
   border-radius: 50%;
-  background: var(--color-cream);
+  background: var(--color-page);
 }
 
 .story-entry:first-child::after {

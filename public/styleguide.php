@@ -15,14 +15,14 @@ $page_css   = 'styleguide.css';   // this page's own layout rules, loaded by hea
 
 // Token name => [label, hex, use]. The hex is only printed as text; the swatch itself is coloured by the token.
 $palette = [
-    '--color-forest'     => ['Forest', '#2E4A2B', 'Headings, logo, selected states'],
-    '--color-leaf'       => ['Leaf', '#4A7043', 'Primary buttons, links, bars'],
-    '--color-sage'       => ['Sage', '#E4ECDC', 'Tags, tints, highlighted areas'],
-    '--color-cream'      => ['Cream', '#F7F4EC', 'Page background'],
+    '--color-forest'     => ['Forest', '#12342B', 'Headings, logo, selected states'],
+    '--color-leaf'       => ['Leaf', '#2C6A4F', 'Primary buttons, links, bars'],
+    '--color-sage'       => ['Sage', '#DBE9E3', 'Tags, tints, highlighted areas'],
+    '--color-page'       => ['Page', '#F1F6F3', 'Page background'],
     '--color-terracotta' => ['Terracotta', '#B5552F', 'Accent, "due today"'],
-    '--color-ink'        => ['Ink', '#2B2B28', 'Body text'],
-    '--color-muted'      => ['Muted', '#6E6C62', 'Secondary text'],
-    '--color-line'       => ['Line', '#E6E0D2', 'Borders and dividers'],
+    '--color-ink'        => ['Ink', '#1C2B26', 'Body text'],
+    '--color-muted'      => ['Muted', '#56645E', 'Secondary text'],
+    '--color-line'       => ['Line', '#D6E1DB', 'Borders and dividers'],
 ];
 
 // Database value => what it means (wireframe p6). The word and colour come from partials/status-badge.php.
@@ -75,31 +75,31 @@ include __DIR__ . '/../includes/header.php';
   <section class="sg-card" aria-labelledby="sg-type">
     <h2 class="label" id="sg-type">Type scale</h2>
     <div class="sg-type-row">
-      <span class="text-small">Display · Lora 600 · 46</span>
+      <span class="text-small">Display · Yaldevi 600 · 46</span>
       <p class="display">Where your plants tell their story</p>
     </div>
     <div class="sg-type-row">
-      <span class="text-small">Heading 1 · Lora 600 · 32</span>
+      <span class="text-small">Heading 1 · Yaldevi 600 · 34</span>
       <h1>My Garden</h1>
     </div>
     <div class="sg-type-row">
-      <span class="text-small">Heading 2 · Lora 600 · 24</span>
+      <span class="text-small">Heading 2 · Yaldevi 600 · 26</span>
       <h2>Early blight <span class="scientific-name text-small">Alternaria solani</span></h2>
     </div>
     <div class="sg-type-row">
-      <span class="text-small">Heading 3 · Poppins 600 · 18</span>
+      <span class="text-small">Heading 3 · Yaldevi 600 · 19</span>
       <h3>Today's care</h3>
     </div>
     <div class="sg-type-row">
-      <span class="text-small">Body · Poppins 400 · 15</span>
+      <span class="text-small">Body · Yaldevi 400 · 16</span>
       <p>Give every plant its own profile and never miss a watering.</p>
     </div>
     <div class="sg-type-row">
-      <span class="text-small">Small · Poppins 400 · 13</span>
+      <span class="text-small">Small · Yaldevi 400 · 14</span>
       <p class="text-small">Updated 2 days ago · Living room</p>
     </div>
     <div class="sg-type-row">
-      <span class="text-small">Label · Poppins 600 · 12 caps</span>
+      <span class="text-small">Label · Yaldevi 600 · 13 caps</span>
       <p class="label">Top match</p>
     </div>
   </section>
