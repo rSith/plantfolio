@@ -259,7 +259,7 @@ include __DIR__ . '/../includes/header.php';
           // A thumbnail is a button that shows its photo in the large frame (app.js, data-gallery). The thumbnails
           // scroll sideways when there are more than fit; the Add tile stays in view on the right. ?>
     <div class="plant-gallery" data-gallery>
-      <img class="plant-photo" src="<?= e(photo_url($plant['photo'])) ?>" alt="Photo of <?= e($plant['nickname']) ?>, a <?= e($plant['common_name']) ?>" data-gallery-main>
+      <img width="800" height="600" class="plant-photo" src="<?= e(photo_url($plant['photo'])) ?>" alt="Photo of <?= e($plant['nickname']) ?>, a <?= e($plant['common_name']) ?>" data-gallery-main>
       <div class="plant-thumbs">
         <div class="plant-thumb-strip" data-thumb-strip>
           <?php foreach ($photos as $number => $photo): ?>

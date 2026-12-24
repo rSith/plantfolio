@@ -11,7 +11,7 @@ $image   = $image ?? 'empty-garden.svg';
 $heading = ($heading ?? 'h2') === 'h1' ? 'h1' : 'h2';   // only these two tags can be printed
 ?>
 <div class="empty-state">
-  <img class="empty-state-image" src="<?= e(url('assets/img/' . $image)) ?>" alt="">
+  <img width="120" height="120" class="empty-state-image" src="<?= e(url('assets/img/' . $image)) ?>" alt="">
   <<?= $heading ?> class="empty-state-title"><?= e($title) ?></<?= $heading ?>>
   <p class="empty-state-text"><?= e($text) ?></p>
   <div class="empty-state-actions">

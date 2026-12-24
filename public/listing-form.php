@@ -377,7 +377,7 @@ include __DIR__ . '/../includes/header.php';
               <li>
                 <a class="pick-tile" href="<?= e($pick_url($option['id'])) ?>"<?= $is_chosen ? ' aria-current="true"' : '' ?>>
                   <span class="pick-photo">
-                    <img src="<?= e(photo_url($option['photo'])) ?>" alt="" loading="lazy">
+                    <img width="72" height="72" src="<?= e(photo_url($option['photo'])) ?>" alt="" loading="lazy">
                     <?php if ($is_chosen): ?><span class="pick-check"><?= icon('check') ?></span><?php endif; ?>
                   </span>
                   <span class="pick-name"><?= e($option['nickname']) ?></span>
@@ -416,7 +416,7 @@ include __DIR__ . '/../includes/header.php';
                 <span class="field-label" id="photo-label">Photo</span>
                 <?php if ($is_edit && $listing['plant_id'] === null): ?>
                   <div class="photo-current">
-                    <img src="<?= e(photo_url($listing['photo'])) ?>" alt="Current photo of <?= e($listing['title']) ?>" id="listing-photo-preview">
+                    <img width="800" height="600" src="<?= e(photo_url($listing['photo'])) ?>" alt="Current photo of <?= e($listing['title']) ?>" id="listing-photo-preview">
                     <label class="btn btn-secondary btn-sm photo-change" for="listing-photo"><?= icon('camera') ?> Change photo</label>
                   </div>
                 <?php else: ?>

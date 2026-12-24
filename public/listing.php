@@ -196,7 +196,7 @@ include __DIR__ . '/../includes/header.php';
   <div class="listing-layout">
     <?php // Photo gallery (p18, element 1) ?>
     <div class="listing-gallery" id="gallery">
-      <img class="listing-photo" src="<?= e(photo_url($photos[$photo_number - 1])) ?>"
+      <img width="800" height="600" class="listing-photo" src="<?= e(photo_url($photos[$photo_number - 1])) ?>"
            alt="<?= $photo_count > 1 ? 'Photo ' . e($photo_number) . ' of ' . e($photo_count) . ': ' : 'Photo of ' ?><?= e($listing['title']) ?>">
       <?php if ($photo_count > 1): ?>
         <ul class="listing-thumbs" aria-label="All photos">
@@ -204,7 +204,7 @@ include __DIR__ . '/../includes/header.php';
             <?php $number = $index + 1; ?>
             <li>
               <a class="listing-thumb" href="<?= e($photo_url($number)) ?>"<?= $number === $photo_number ? ' aria-current="true"' : '' ?>>
-                <img src="<?= e(photo_url($path)) ?>" alt="Show photo <?= e($number) ?> of <?= e($photo_count) ?>" loading="lazy">
+                <img width="64" height="64" src="<?= e(photo_url($path)) ?>" alt="Show photo <?= e($number) ?> of <?= e($photo_count) ?>" loading="lazy">
               </a>
             </li>
           <?php endforeach; ?>

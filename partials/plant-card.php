@@ -30,7 +30,7 @@ $offer       = ($community && !empty($plant['listing_id'])) ? ($plant['listing_t
 <article class="card plant-card<?= $community ? ' plant-card-community' : '' ?>">
   <div class="card-media">
     <?php // On a community card the name link already says which plant it is, so the drawing is decorative (alt="") ?>
-    <img src="<?= e(photo_url($plant['photo'])) ?>" alt="<?= $community ? '' : 'Photo of ' . e($plant['nickname']) ?>" loading="lazy">
+    <img width="400" height="300" src="<?= e(photo_url($plant['photo'])) ?>" alt="<?= $community ? '' : 'Photo of ' . e($plant['nickname']) ?>" loading="lazy">
     <?php if (!$simple && $show_health): ?>
       <div class="card-media-badges">
         <?php partial('status-badge', ['status' => $plant['health_status']]); ?>

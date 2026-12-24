@@ -232,7 +232,7 @@ include __DIR__ . '/../includes/header.php';
         <section class="form-card tool-photo" aria-labelledby="photo-title">
           <h2 class="visually-hidden" id="photo-title">Your photo</h2>
           <div class="tool-photo-frame">
-            <img src="<?= e(photo_url($photo['image_path'])) ?>" alt="Your photo of the leaf, <?= e($photo['upload_name']) ?>" id="tool-photo-current">
+            <img width="800" height="600" src="<?= e(photo_url($photo['image_path'])) ?>" alt="Your photo of the leaf, <?= e($photo['upload_name']) ?>" id="tool-photo-current">
           </div>
           <?php // One file field; "Check this photo" appears once a photo is chosen (tools.css, :has(), no JavaScript) ?>
           <form class="tool-photo-foot tool-photo-foot-stacked" method="post" action="<?= e(url('health-check.php')) ?>" enctype="multipart/form-data">
@@ -268,7 +268,7 @@ include __DIR__ . '/../includes/header.php';
           <details class="menu tool-plant-menu">
             <summary class="tool-plant-toggle" aria-describedby="plant-link-label">
               <?php if ($plant): ?>
-                <img class="tool-plant-thumb" src="<?= e(photo_url($plant['photo'])) ?>" alt="">
+                <img width="32" height="32" class="tool-plant-thumb" src="<?= e(photo_url($plant['photo'])) ?>" alt="">
                 <span><strong><?= e($plant['nickname']) ?></strong> <span class="tool-plant-meta">· <?= e($plant['common_name']) ?><?= $plant['collection_name'] ? ', ' . e($plant['collection_name']) : '' ?></span></span>
               <?php else: ?>
                 <?= icon('leaf') ?> <span>Not from my garden</span>

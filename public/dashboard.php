@@ -110,7 +110,7 @@ include __DIR__ . '/../includes/header.php';
       <h1 class="dash-title"><?= e($greeting) ?>, <?= e($first_name) ?></h1>
       <p class="dash-date"><?= icon('calendar') ?> <?= e(date('l, j F')) ?></p>
     </div>
-    <img class="dash-head-art" src="<?= e(url('assets/img/dashboard-leaves.svg')) ?>" alt="">
+    <img width="320" height="200" class="dash-head-art" src="<?= e(url('assets/img/dashboard-leaves.svg')) ?>" alt="">
   </div>
 
   <div class="dash-grid">
@@ -162,7 +162,7 @@ include __DIR__ . '/../includes/header.php';
           <?php else: ?>
           <p class="glance-total">
             <strong><?= e($current_user['plant_count']) ?></strong>
-            <span>plants in<br><?= e($current_user['collection_count']) ?> collections</span>
+            <span><?= (int) $current_user['plant_count'] === 1 ? 'plant' : 'plants' ?> in<br><?= e(count_words((int) $current_user['collection_count'], 'collection', 'collections')) ?></span>
           </p>
 
           <?php // Where the plants are: one line per collection with its count and a few photos; each opens it in My Garden.
@@ -179,7 +179,7 @@ include __DIR__ . '/../includes/header.php';
                   <strong class="glance-collection-count"><?= e($collection['plant_count']) ?></strong>
                   <span class="glance-photos" aria-hidden="true">
                     <?php foreach ($collection['cover_photos'] as $photo): ?>
-                      <img src="<?= e(photo_url($photo)) ?>" alt="" loading="lazy">
+                      <img width="28" height="28" src="<?= e(photo_url($photo)) ?>" alt="" loading="lazy">
                     <?php endforeach; ?>
                     <?php if ($more > 0): ?><span class="glance-more">+<?= e($more) ?></span><?php endif; ?>
                   </span>
@@ -214,7 +214,7 @@ include __DIR__ . '/../includes/header.php';
           <ul class="reminder-rows">
             <?php foreach ($day_reminders as $reminder): ?>
               <li class="reminder-row">
-                <img class="thumb" src="<?= e(photo_url($reminder['photo'])) ?>" alt="">
+                <img width="48" height="48" class="thumb" src="<?= e(photo_url($reminder['photo'])) ?>" alt="">
                 <span class="reminder-row-text">
                   <a href="<?= e(url('plant.php?id=' . $reminder['plant_id'])) ?>"><strong><?= e($reminder['nickname']) ?></strong></a>
                   <span class="reminder-row-task"><?= task_name($reminder['task']) ?> · <?= e(schedule_words($reminder)) ?></span>

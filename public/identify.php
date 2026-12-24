@@ -148,7 +148,7 @@ include __DIR__ . '/../includes/header.php';
         <section class="form-card tool-photo" aria-labelledby="photo-title">
           <h2 class="visually-hidden" id="photo-title">Your photo</h2>
           <div class="tool-photo-frame">
-            <img src="<?= e(photo_url($photo['image_path'])) ?>" alt="Your photo, <?= e($photo['upload_name']) ?>" id="tool-photo-current">
+            <img width="800" height="600" src="<?= e(photo_url($photo['image_path'])) ?>" alt="Your photo, <?= e($photo['upload_name']) ?>" id="tool-photo-current">
           </div>
           <?php // Two file fields: capture="environment" opens the rear camera at once; the other offers the photo
                 // library too. Choosing a photo shows "Identify this photo" (tools.css, :has(), no JavaScript).
@@ -216,7 +216,7 @@ include __DIR__ . '/../includes/header.php';
 
           <div class="match">
             <?php if ($guide): ?>
-              <img class="match-photo" src="<?= e(photo_url($guide['photo'])) ?>" alt="">
+              <img width="72" height="72" class="match-photo" src="<?= e(photo_url($guide['photo'])) ?>" alt="">
             <?php endif; ?>
             <div>
               <?php // A species the guide does not know yet is named by its scientific name only ?>

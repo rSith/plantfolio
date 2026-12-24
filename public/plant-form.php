@@ -462,7 +462,7 @@ include __DIR__ . '/../includes/header.php';
           <?php if ($values['photo']): ?>
             <?php // A photo is already there: show it, with Change photo as another label of the same file input ?>
             <div class="photo-current">
-              <img src="<?= e(photo_url($values['photo'])) ?>" alt="Current photo of <?= e($values['nickname']) ?>" id="plant-photo-preview">
+              <img width="800" height="600" src="<?= e(photo_url($values['photo'])) ?>" alt="Current photo of <?= e($values['nickname']) ?>" id="plant-photo-preview">
               <label class="btn btn-secondary btn-sm photo-change" for="plant-photo"><?= icon('camera') ?> Change photo</label>
             </div>
           <?php else: ?>

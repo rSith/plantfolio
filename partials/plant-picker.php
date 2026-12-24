@@ -17,7 +17,7 @@
         <input type="checkbox" name="plants[]" value="<?= e($plant['id']) ?>"
                <?= $taken ? 'disabled' : '' ?><?= in_array($plant['id'], $checked, true) ? ' checked' : '' ?>
                aria-describedby="<?= e($id) ?>-hint">
-        <img class="thumb" src="<?= e(photo_url($plant['photo'])) ?>" alt="">
+        <img width="40" height="40" class="thumb" src="<?= e(photo_url($plant['photo'])) ?>" alt="">
         <span class="collection-pick-text">
           <strong><?= e($plant['nickname']) ?></strong>
           <span class="collection-pick-meta"><?= e($plant['common_name']) ?></span>

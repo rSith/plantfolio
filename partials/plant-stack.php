@@ -20,7 +20,7 @@ $can_choose = $in_collection && $first['collection_id'] !== null;
 ?>
 <article class="card plant-card plant-stack">
   <div class="card-media">
-    <img src="<?= e(photo_url($first['photo'])) ?>" alt="" loading="lazy">
+    <img width="400" height="300" src="<?= e(photo_url($first['photo'])) ?>" alt="" loading="lazy">
     <?php // The one place the count shows. aria-hidden: a screen reader hears it once, in the button's name below. ?>
     <span class="badge plant-stack-count" aria-hidden="true"><?= e('×' . $count) ?></span>
   </div>
@@ -59,7 +59,7 @@ $can_choose = $in_collection && $first['collection_id'] !== null;
             <summary class="stack-row-summary">
               <?php // 01. 02. 03.: sprintf('%02d') pads the number to two digits ?>
               <span class="stack-row-number" aria-hidden="true"><?= e(sprintf('%02d.', $number + 1)) ?></span>
-              <img class="thumb" src="<?= e(photo_url($plant['photo'])) ?>" alt="">
+              <img width="40" height="40" class="thumb" src="<?= e(photo_url($plant['photo'])) ?>" alt="">
               <?php if ($in_collection): ?>
                 <strong class="stack-row-name"><?= e($plant['nickname']) ?></strong>
               <?php else: ?>

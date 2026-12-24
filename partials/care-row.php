@@ -16,7 +16,7 @@ $badge   = $due['state'] === 'upcoming' ? 'neutral' : $due['state'];
 ?>
 <div class="care-row<?= $compact ? ' care-row-compact' : '' ?>" data-reminder data-task="<?= e($reminder['task']) ?>" data-interval="<?= e($reminder['interval_days'] ?? '') ?>">
   <?php if (!$compact): ?>
-    <img class="thumb" src="<?= e(photo_url($reminder['photo'])) ?>" alt="">
+    <img width="48" height="48" class="thumb" src="<?= e(photo_url($reminder['photo'])) ?>" alt="">
   <?php endif; ?>
   <div class="care-row-text">
     <?php if ($compact): ?>
