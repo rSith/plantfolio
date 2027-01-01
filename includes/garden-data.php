@@ -257,8 +257,36 @@ function public_care_sample(): ?array
 }
 
 /**
- * The newest confident AI result (60% or more) of one type ('species' or 'disease') attached to a public plant, with that plant's nickname
- * and common name, and for a species the common name of the predicted species; null when there is none.
+ * The newest Health Check answer a member saved to a public plant's Story, for the Landing page; null when there is none.
+ * Only results of the service in use now (Pl@ntNet) count, and only a "Possible match" (disease_level()): the page must
+ * not advertise a surer answer than visitors will get themselves.
+ */
+function latest_public_diagnosis(): ?array
+{
+    $rows = db()->query(
+        "SELECT m.type, m.predicted_label, m.confidence, m.alternatives, p.nickname AS plant_nickname,
+                COALESCE(ps.common_name, p.custom_species) AS plant_common_name
+         FROM ml_predictions m
+         JOIN health_logs h ON h.prediction_id = m.id
+         JOIN plants p ON p.id = h.plant_id
+         LEFT JOIN plant_species ps ON ps.id = p.species_id
+         WHERE m.type = 'disease' AND p.is_public = 1
+         ORDER BY m.created_at DESC, m.id DESC
+         LIMIT 10"
+    )->fetchAll();
+    foreach ($rows as $row) {
+        $others = json_decode((string) $row['alternatives'], true) ?: [];
+        $level  = disease_level(array_merge([['label' => $row['predicted_label'], 'confidence' => (float) $row['confidence']]], $others));
+        if ($level['key'] === 'possible') {
+            return $row + ['level' => $level];
+        }
+    }
+    return null;
+}
+
+/**
+ * The newest confident species result (60% or more) attached to a public plant, with that plant's nickname
+ * and common name, and the common name of the predicted species; null when there is none.
  */
 function latest_public_prediction(string $type): ?array
 {

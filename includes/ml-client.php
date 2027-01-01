@@ -6,6 +6,9 @@
 
 require_once __DIR__ . '/db.php';
 
+/** How long an AI photo is kept when the member does not save its result (shown by partials/photo-notice.php). */
+const SCAN_KEEP_DAYS = 7;
+
 /**
  * Send a saved photo to Flask: POST /predict/species or /predict/disease, multipart field "image".
  * Returns ['ok' => true, 'model_version' => 'disease-mobilenetv2-v1', 'predictions' => [['label' => …, 'confidence' => 0.92], …]]
@@ -75,6 +78,42 @@ function save_prediction(int $user_id, ?int $plant_id, string $type, array $resu
         'model_version' => $result['model_version'],
     ]);
     return (int) db()->lastInsertId();
+}
+
+/**
+ * Delete the AI photos nobody saved, once they are SCAN_KEEP_DAYS old, together with their results. Called by the pages
+ * that use the AI tools, so no scheduler is needed; the marker file makes sure the work is done at most once a day.
+ * "Saved" means: a species result that became a plant (plant_id), or a diagnosis that is in a Story (health_logs).
+ * The demo results (photo 'mock/…') are never touched.
+ */
+function clean_up_scans(): void
+{
+    $folder = rtrim(config('upload_dir'), '/\\') . '/scans';
+    $marker = $folder . '/.cleaned';
+    if (!is_dir($folder) || (is_file($marker) && filemtime($marker) > time() - 86400)) {
+        return;
+    }
+    touch($marker);   // first, so that two visits at the same moment do not both start
+
+    require_once __DIR__ . '/garden-data.php';   // forget_photo(): deletes a file only when no row uses it any more
+    $unsaved = db()->query(
+        "SELECT m.id, m.image_path FROM ml_predictions m
+         WHERE m.image_path LIKE 'scans/%' AND m.created_at < NOW() - INTERVAL " . SCAN_KEEP_DAYS . " DAY
+           AND NOT EXISTS (SELECT 1 FROM health_logs h WHERE h.prediction_id = m.id)
+           AND (m.type = 'disease' OR m.plant_id IS NULL)"
+    )->fetchAll();
+    $delete = db()->prepare('DELETE FROM ml_predictions WHERE id = :id');
+    foreach ($unsaved as $row) {
+        $delete->execute(['id' => $row['id']]);
+        forget_photo($row['image_path']);
+    }
+
+    // Photos with no result at all: Flask did not answer, and the member went on by hand
+    foreach (array_merge(glob($folder . '/*.jpg') ?: [], glob($folder . '/*.png') ?: []) as $file) {
+        if (filemtime($file) < time() - SCAN_KEEP_DAYS * 86400) {
+            forget_photo('scans/' . basename($file));
+        }
+    }
 }
 
 /**

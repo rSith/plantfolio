@@ -573,6 +573,9 @@ function is_plantnet_disease($label)
 function disease_level($predictions)
 {
     $top = $predictions[0];
+    if (str_starts_with($top['label'], 'ZZXXZZ___')) {
+        return ['key' => 'low', 'label' => 'Not sure'];   // Pl@ntNet's own "unknown pathogen": not an answer
+    }
     if (!is_plantnet_disease($top['label'])) {
         return confidence_level($top['confidence']);
     }

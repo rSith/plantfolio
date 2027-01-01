@@ -19,6 +19,7 @@ require_once __DIR__ . '/../includes/ml-client.php';
 
 // Members only: a visitor is sent to Log in and comes back here afterwards (includes/auth.php, CORE-10)
 require_login();
+clean_up_scans();   // AI photos nobody saved within 7 days
 
 $my_plants = array_column($mock_plants, null, 'id');
 
@@ -226,6 +227,7 @@ include __DIR__ . '/../includes/header.php';
           </div>
 
           <button class="btn btn-primary tool-submit" type="submit"><?= icon('activity') ?> Check leaf</button>
+          <?php partial('photo-notice'); ?>
         </form>
       <?php else: ?>
         <?php // Leaf photo (p15, element 2): the photo with its time, and a quick way to try another photo ?>
@@ -427,7 +429,7 @@ include __DIR__ . '/../includes/header.php';
         <?php // Before a photo: what the result will look like ?>
         <section class="form-card tool-waiting" aria-labelledby="waiting-title">
           <h2 class="tool-card-title tool-waiting-title" id="waiting-title"><?= icon('activity') ?> Your diagnosis appears here</h2>
-          <p class="text-small">PlantFolio checks the leaf for the diseases and pests it knows, says how sure it is, and suggests what to do today. Nothing is saved until you choose to.</p>
+          <p class="text-small">PlantFolio checks the leaf for the diseases and pests it knows, says how sure it is, and suggests what to do today. Nothing joins your plant’s story until you save it.</p>
           <ul class="confidence-legend">
             <li><span class="legend-dot legend-possible" aria-hidden="true"></span><span><strong>Possible match</strong> · one answer clearly stands out</span></li>
             <li><span class="legend-dot legend-low" aria-hidden="true"></span><span><strong>Not sure</strong> · no clear answer, so no problem is named</span></li>
