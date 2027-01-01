@@ -171,7 +171,10 @@ if ($is_owner) {
     $hidden_text = $hidden ? 'Hidden from them: ' . implode(' and ', $hidden) . '.' : '';
 }
 
-$page_title = $member['full_name'] . ' (' . $handle . ')';
+$page_title       = $member['full_name'] . ' (' . $handle . ')';
+$page_description = excerpt(trim((string) $member['bio']) !== '' ? $member['bio'] : 'The public plants, listings and ratings of ' . $member['full_name'] . ' on PlantFolio.');
+$page_path        = 'user.php?u=' . urlencode($member['username']);
+$page_image       = $member['avatar'];
 $page_css   = 'profile.css';
 
 // Like the Plant Profile: your own profile lights Profile in the navigation, anyone else's is part of Explore

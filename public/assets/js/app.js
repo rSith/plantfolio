@@ -252,3 +252,26 @@ document.querySelectorAll('input[type="file"][data-photo-input]').forEach((input
   }
 });
 
+// Share (partials/share-button.php): the phone's own share menu where there is one, otherwise the link is copied. The
+// button starts hidden and appears only when one of the two works, so nobody meets a button that does nothing.
+document.querySelectorAll('[data-share]').forEach((button) => {
+  const { shareTitle: title, shareUrl: url } = button.dataset;
+  const label = button.querySelector('[data-share-label]');
+  if (!navigator.share && !navigator.clipboard) {
+    return;
+  }
+  button.hidden = false;
+  button.addEventListener('click', async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        label.textContent = 'Link copied';
+        setTimeout(() => { label.textContent = 'Share'; }, 2500);
+      }
+    } catch {
+      // Closing the share menu also ends here: nothing to say
+    }
+  });
+});

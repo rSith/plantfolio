@@ -193,7 +193,12 @@ $is_saved = $current_user && isset(saved_listing_ids($current_user['id'])[$listi
 // Up to three other listings like this one, each with its reason; none: the section is not there at all
 $similar = similar_listings($listing, $mock_listings, $current_user['id'] ?? null);
 
-$page_title = $listing['title'];
+$page_title       = $listing['title'];
+$page_description = excerpt($type['label'] . ' in ' . $listing['location'] . '. ' . $listing['description']);
+$page_path        = 'listing.php?id=' . $listing['id'];
+$page_image       = $listing['photo'];
+$page_noindex     = !$is_open;   // a closed listing is history, not something to find
+$structured       = breadcrumb_data([['Exchange', 'community.php'], [$listing['title'], $page_path]]);
 $page_css   = 'listing.css';
 
 include __DIR__ . '/../includes/header.php';
@@ -251,8 +256,8 @@ include __DIR__ . '/../includes/header.php';
         </div>
 
         <?php // Save for later: the list is in My exchanges. aria-pressed tells a screen reader whether it is saved. ?>
-        <?php if (!$is_owner && ($is_open || $is_saved)): ?>
-          <div class="listing-summary-actions">
+        <div class="listing-summary-actions">
+          <?php if (!$is_owner && ($is_open || $is_saved)): ?>
             <?php if ($current_user): ?>
               <form method="post" action="<?= e($form_action) ?>">
                 <?= csrf_field() ?>
@@ -262,8 +267,9 @@ include __DIR__ . '/../includes/header.php';
             <?php else: ?>
               <a class="btn btn-ghost btn-sm" href="<?= e($login_url) ?>"><?= icon('bookmark') ?> Log in to save</a>
             <?php endif; ?>
-          </div>
-        <?php endif; ?>
+          <?php endif; ?>
+          <?php partial('share-button', ['title' => $listing['title'], 'path' => 'listing.php?id=' . $listing['id']]); ?>
+        </div>
       </section>
 
       <?php // Interest and contact reveal (p18, element 6): one card, whatever the situation ?>

@@ -43,6 +43,28 @@ $problems = [
                 : 'The owner has not added the species of this plant yet.'),
     ],
 ];
+
+// The message card for one of them. Used twice: for a page that already knows the problem, and inside a <template> on
+// the Generating card, so care-guide.js can show it at once instead of loading the page again.
+$show_problem = function ($state) use ($problems, $is_owner, $plant_id, $retry_url) {
+?>
+    <?php $problem = $problems[$state]; ?>
+    <div class="ai-guide-problem" role="status">
+      <span class="ai-guide-icon"><?= icon($state === 'no-species' ? 'leaf' : 'triangle-alert') ?></span>
+      <div>
+        <p class="ai-guide-problem-title"><?= e($problem['title']) ?></p>
+        <p class="ai-guide-problem-text"><?= e($problem['text']) ?></p>
+        <?php if ($state === 'no-species'): ?>
+          <?php if ($is_owner): ?>
+            <a class="btn btn-secondary btn-sm" href="<?= e(url('plant-form.php?id=' . $plant_id . '#species')) ?>"><?= icon('pencil') ?> Add species</a>
+          <?php endif; ?>
+        <?php else: ?>
+          <a class="btn btn-secondary btn-sm" href="<?= e($retry_url) ?>"><?= icon('refresh-cw') ?> Try again</a>
+        <?php endif; ?>
+      </div>
+    </div>
+<?php
+};
 ?>
 <section class="ai-guide" id="care-guide" aria-labelledby="ai-guide-title" data-guide-state="<?= e($state) ?>"
          data-guide-url="<?= e(url('api/care-guide.php')) ?>" data-source-name="<?= e($source_name) ?>" data-source-id="<?= e($source[$source_name]) ?>" data-token="<?= e(csrf_token()) ?>"<?= $renew ? ' data-guide-renew' : '' ?>>
@@ -93,20 +115,13 @@ $problems = [
     <?php endif; ?>
 
   <?php else: ?>
-    <?php $problem = $problems[$state]; ?>
-    <div class="ai-guide-problem" role="status">
-      <span class="ai-guide-icon"><?= icon($state === 'no-species' ? 'leaf' : 'triangle-alert') ?></span>
-      <div>
-        <p class="ai-guide-problem-title"><?= e($problem['title']) ?></p>
-        <p class="ai-guide-problem-text"><?= e($problem['text']) ?></p>
-        <?php if ($state === 'no-species'): ?>
-          <?php if ($is_owner): ?>
-            <a class="btn btn-secondary btn-sm" href="<?= e(url('plant-form.php?id=' . $plant_id . '#species')) ?>"><?= icon('pencil') ?> Add species</a>
-          <?php endif; ?>
-        <?php else: ?>
-          <a class="btn btn-secondary btn-sm" href="<?= e($retry_url) ?>"><?= icon('refresh-cw') ?> Try again</a>
-        <?php endif; ?>
-      </div>
-    </div>
+    <?php $show_problem($state); ?>
+  <?php endif; ?>
+
+  <?php if ($state === 'generating'): ?>
+    <?php // A <template> is not shown and not read out until the script copies it into the card ?>
+    <?php foreach (['offline', 'invalid'] as $problem_state): ?>
+      <template data-guide-problem="<?= e($problem_state) ?>"><?php $show_problem($problem_state); ?></template>
+    <?php endforeach; ?>
   <?php endif; ?>
 </section>

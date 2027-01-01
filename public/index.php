@@ -50,6 +50,8 @@ $steps = [
 ];
 
 $page_title = 'Plant care & exchange community';
+$structured = ['@type' => 'WebSite', 'name' => 'PlantFolio', 'url' => url(),
+               'description' => 'A community for plant lovers: plant profiles, care reminders and plant swaps.'];
 $page_css   = 'landing.css';
 
 include __DIR__ . '/../includes/header.php';

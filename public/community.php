@@ -372,7 +372,16 @@ $search_label       = [
 // The four-step exchange flow (p17, element 2)
 $steps = ['Browse listings', "Tap \u{201C}I'm interested\u{201D}", 'Accepted? Get in touch', 'Swap, then rate'];
 
-$page_title = $q !== '' ? 'Search: ' . $q : 'Community';
+// Each tab has its own name and text in search results. A searched or filtered view is never one of them.
+$tab_words = [
+    'exchange' => ['Plant exchange', 'Plants and cuttings to swap or take home for free, from members near you.'],
+    'plants'   => ['Community plants', 'Plants that PlantFolio members share, each with its own photos and story.'],
+    'people'   => ['Plant growers', 'Members of PlantFolio, their public plants and their swap ratings.'],
+][$tab];
+$page_title       = $q !== '' ? 'Search: ' . $q : $tab_words[0];
+$page_description = $tab_words[1];
+$page_path        = 'community.php' . ($tab === 'exchange' ? '' : '?tab=' . $tab);
+$page_noindex     = (bool) array_diff(array_keys($_GET), ['tab']);
 $page_css   = 'community.css';
 $page_js    = 'community.js';
 
