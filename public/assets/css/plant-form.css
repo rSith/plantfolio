@@ -280,6 +280,14 @@
   flex: 0 0 auto;
 }
 
+/* Very narrow, as with 400% zoom (WCAG 1.4.10): smaller buttons, so Delete, Cancel and Save still fit on one line */
+@media (max-width: 359px) {
+  .save-bar .btn {
+    padding-right: var(--space-12);
+    padding-left: var(--space-12);
+  }
+}
+
 @media (min-width: 768px) {
   .save-bar-delete {
     padding-right: var(--space-16);
