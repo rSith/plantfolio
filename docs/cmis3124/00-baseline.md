@@ -99,7 +99,7 @@ Performance on your XAMPP will differ. Use these numbers only to compare before 
 | Identifier | 98 | 100 | 100 | 100 |
 | Settings | 98 | 100 | 100 | 100 |
 
-All pages already meet the targets in the brief. The 96 comes from the blocked web font on my copy. Lighthouse gives SEO 100 even
+All pages already meet the targets in the brief. The 96 comes from the missing site icon (`favicon.ico`, 404). *(Corrected on 1 January 2027: I first blamed the blocked font.)* Lighthouse gives SEO 100 even
 though there is no sitemap, robots file or sharing data: it checks only a few basics, so do not use that 100 as proof.
 
 ## 8. Accessibility and layout
