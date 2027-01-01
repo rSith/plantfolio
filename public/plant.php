@@ -273,7 +273,7 @@ include __DIR__ . '/../includes/header.php';
         <div class="plant-thumb-strip" data-thumb-strip>
           <?php foreach ($photos as $number => $photo): ?>
             <button type="button" class="plant-thumb" data-photo-src="<?= e(photo_url($photo['path'])) ?>" data-photo-alt="Photo of <?= e($plant['nickname']) ?>, <?= e(date('j M Y', strtotime($photo['created_at']))) ?>" aria-pressed="<?= $number === $shown_photo ? 'true' : 'false' ?>">
-              <img src="<?= e(photo_url($photo['path'])) ?>" alt="Show photo from <?= e(date('j M Y', strtotime($photo['created_at']))) ?>" width="80" height="80" loading="lazy">
+              <img src="<?= e(photo_small_url($photo['path'])) ?>" alt="Show photo from <?= e(date('j M Y', strtotime($photo['created_at']))) ?>" width="80" height="80" loading="lazy">
             </button>
           <?php endforeach; ?>
         </div>

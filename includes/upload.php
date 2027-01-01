@@ -68,7 +68,40 @@ function save_upload(string $field, string $folder): array
         return ['error' => 'The photo could not be saved. Please try again later.'];
     }
 
+    save_small_copy($target);
     return ['path' => $folder . '/' . $name];
+}
+
+/** The file name of a photo's small copy: plants/3f9c….jpg gives plants/3f9c…-s.webp. */
+function small_copy_name(string $path): string
+{
+    return preg_replace('/\.(jpg|png)$/', '-s.webp', $path);
+}
+
+/**
+ * Save a small WebP copy (640 px on the long side) beside an uploaded photo, for cards and thumbnails: a card is about
+ * 300 px wide, and a full photo there would be many times heavier than needed (CMIS 3124 lesson 06.06). WebP is smaller
+ * than JPG at the same quality. Nothing depends on it: without GD's WebP support the pages simply use the full photo.
+ */
+function save_small_copy(string $file): void
+{
+    if (!extension_loaded('gd') || !function_exists('imagewebp')) {
+        return;
+    }
+    $image = str_ends_with($file, '.png') ? @imagecreatefrompng($file) : @imagecreatefromjpeg($file);
+    if (!$image) {
+        return;
+    }
+    $width  = imagesx($image);
+    $height = imagesy($image);
+    $scale  = min(1, 640 / max($width, $height));
+    $small  = imagecreatetruecolor(max(1, (int) round($width * $scale)), max(1, (int) round($height * $scale)));
+    imagealphablending($small, false);   // keep a PNG's transparent parts transparent
+    imagesavealpha($small, true);
+    imagecopyresampled($small, $image, 0, 0, 0, 0, imagesx($small), imagesy($small), $width, $height);
+    imagewebp($small, small_copy_name($file), 80);
+    imagedestroy($image);
+    imagedestroy($small);
 }
 
 /** Draw the image again, at most $max_px on its long side, as the same type. Returns false if GD fails. */
@@ -121,7 +154,9 @@ function delete_upload(?string $path): void
         return;
     }
     $file = rtrim(config('upload_dir'), '/\\') . '/' . $path;
-    if (is_file($file)) {
-        unlink($file);
+    foreach ([$file, small_copy_name($file)] as $copy) {
+        if (is_file($copy)) {
+            unlink($copy);
+        }
     }
 }

@@ -358,7 +358,7 @@ include __DIR__ . '/../includes/header.php';
             <?php $is_selected = $selected && $listing['id'] === $selected['id']; ?>
             <li>
               <a class="picker-card" href="<?= e($tab_url('received', ['listing' => $listing['id']])) ?>#interests"<?= $is_selected ? ' aria-current="true"' : '' ?>>
-                <img width="48" height="48" class="thumb" src="<?= e(photo_url($listing['photo'])) ?>" alt="" loading="lazy">
+                <img width="48" height="48" class="thumb" src="<?= e(photo_small_url($listing['photo'])) ?>" alt="" loading="lazy">
                 <span class="picker-text">
                   <span class="picker-title"><?= e($listing['title']) ?></span>
                   <span class="picker-meta">
@@ -501,7 +501,7 @@ include __DIR__ . '/../includes/header.php';
           <?php foreach ($my_listings as $listing): ?>
             <?php $type = listing_type($listing['type']); ?>
             <li class="panel exchange-row">
-              <img width="64" height="64" class="thumb exchange-row-photo" src="<?= e(photo_url($listing['photo'])) ?>" alt="" loading="lazy">
+              <img width="64" height="64" class="thumb exchange-row-photo" src="<?= e(photo_small_url($listing['photo'])) ?>" alt="" loading="lazy">
               <div class="exchange-row-text">
                 <h2 class="exchange-row-title"><a href="<?= e(url('listing.php?id=' . $listing['id'])) ?>"><?= e($listing['title']) ?></a></h2>
                 <p class="exchange-row-meta">
@@ -540,7 +540,7 @@ include __DIR__ . '/../includes/header.php';
           <?php foreach ($sent as $interest): ?>
             <?php $listing = $interest['listing']; ?>
             <li class="panel exchange-row">
-              <img width="64" height="64" class="thumb exchange-row-photo" src="<?= e(photo_url($listing['photo'])) ?>" alt="" loading="lazy">
+              <img width="64" height="64" class="thumb exchange-row-photo" src="<?= e(photo_small_url($listing['photo'])) ?>" alt="" loading="lazy">
               <div class="exchange-row-text">
                 <h2 class="exchange-row-title"><a href="<?= e(url('listing.php?id=' . $listing['id'])) ?>"><?= e($listing['title']) ?></a></h2>
                 <p class="exchange-row-meta">
@@ -576,7 +576,7 @@ include __DIR__ . '/../includes/header.php';
           <?php foreach ($saved as $listing): ?>
             <?php $type = listing_type($listing['type']); ?>
             <li class="panel exchange-row">
-              <img width="64" height="64" class="thumb exchange-row-photo" src="<?= e(photo_url($listing['photo'])) ?>" alt="" loading="lazy">
+              <img width="64" height="64" class="thumb exchange-row-photo" src="<?= e(photo_small_url($listing['photo'])) ?>" alt="" loading="lazy">
               <div class="exchange-row-text">
                 <h2 class="exchange-row-title"><a href="<?= e(url('listing.php?id=' . $listing['id'])) ?>"><?= e($listing['title']) ?></a></h2>
                 <p class="exchange-row-meta">
@@ -619,7 +619,7 @@ include __DIR__ . '/../includes/header.php';
             ?>
             <article class="panel rate-card" id="<?= e($prefix) ?>" aria-labelledby="<?= e($prefix) ?>-title">
               <div class="rate-card-head">
-                <img width="48" height="48" class="thumb" src="<?= e(photo_url($exchange['listing']['photo'])) ?>" alt="" loading="lazy">
+                <img width="48" height="48" class="thumb" src="<?= e(photo_small_url($exchange['listing']['photo'])) ?>" alt="" loading="lazy">
                 <div>
                   <h3 class="rate-card-title" id="<?= e($prefix) ?>-title">Rate @<?= e($other['username']) ?></h3>
                   <p class="rate-card-text"><?= exchange_sentence($exchange) ?> How did it go?</p>

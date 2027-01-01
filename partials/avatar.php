@@ -6,7 +6,7 @@
 $avatar_class = 'avatar' . (isset($size) ? ' avatar-' . $size : '');
 ?>
 <?php if (!empty($member['avatar'])): ?>
-  <img width="40" height="40" class="<?= e($avatar_class) ?>" src="<?= e(photo_url($member['avatar'])) ?>" alt="">
+  <img width="40" height="40" class="<?= e($avatar_class) ?>" src="<?= e(photo_small_url($member['avatar'])) ?>" alt="">
 <?php else: ?>
   <span class="<?= e($avatar_class) ?> avatar-tint-<?= e(avatar_tint($member['username'])) ?>" aria-hidden="true"><?= e(initials($member['full_name'])) ?></span>
 <?php endif; ?>

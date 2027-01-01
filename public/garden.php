@@ -535,7 +535,7 @@ include __DIR__ . '/../includes/header.php';
           <?php foreach ($plants as $plant): ?>
             <?php $due = care_hint($plant); ?>
             <tr>
-              <td class="cell-photo"><img width="48" height="48" class="thumb" src="<?= e(photo_url($plant['photo'])) ?>" alt=""></td>
+              <td class="cell-photo"><img width="48" height="48" class="thumb" src="<?= e(photo_small_url($plant['photo'])) ?>" alt=""></td>
               <td class="cell-name">
                 <a class="garden-table-name" href="<?= e(url('plant.php?id=' . $plant['id'])) ?>"><?= e($plant['nickname']) ?></a>
                 <span class="scientific-name"><?= e($plant['scientific_name']) ?></span>

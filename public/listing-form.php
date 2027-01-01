@@ -377,7 +377,7 @@ include __DIR__ . '/../includes/header.php';
               <li>
                 <a class="pick-tile" href="<?= e($pick_url($option['id'])) ?>"<?= $is_chosen ? ' aria-current="true"' : '' ?>>
                   <span class="pick-photo">
-                    <img width="72" height="72" src="<?= e(photo_url($option['photo'])) ?>" alt="" loading="lazy">
+                    <img width="72" height="72" src="<?= e(photo_small_url($option['photo'])) ?>" alt="" loading="lazy">
                     <?php if ($is_chosen): ?><span class="pick-check"><?= icon('check') ?></span><?php endif; ?>
                   </span>
                   <span class="pick-name"><?= e($option['nickname']) ?></span>

@@ -224,7 +224,7 @@ include __DIR__ . '/../includes/header.php';
             <?php $number = $index + 1; ?>
             <li>
               <a class="listing-thumb" href="<?= e($photo_url($number)) ?>"<?= $number === $photo_number ? ' aria-current="true"' : '' ?>>
-                <img width="64" height="64" src="<?= e(photo_url($path)) ?>" alt="Show photo <?= e($number) ?> of <?= e($photo_count) ?>" loading="lazy">
+                <img width="64" height="64" src="<?= e(photo_small_url($path)) ?>" alt="Show photo <?= e($number) ?> of <?= e($photo_count) ?>" loading="lazy">
               </a>
             </li>
           <?php endforeach; ?>

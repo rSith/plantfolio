@@ -313,7 +313,7 @@ include __DIR__ . '/../includes/header.php';
                   <?php for ($slot = 0; $slot < 3; $slot++): ?>
                     <?php $photo = $collection['cover_photos'][$slot] ?? null; ?>
                     <?php if ($photo): ?>
-                      <img width="200" height="150" class="collage-tile" src="<?= e(photo_url($photo)) ?>" alt="" loading="lazy">
+                      <img width="200" height="150" class="collage-tile" src="<?= e(photo_small_url($photo)) ?>" alt="" loading="lazy">
                     <?php else: ?>
                       <?php // A collection with fewer than three plants: a leaf on sage instead of an empty hole ?>
                       <span class="collage-tile collage-tile-empty"><?= icon('leaf') ?></span>

@@ -119,7 +119,7 @@ include __DIR__ . '/../includes/header.php';
       <div class="collage" aria-hidden="true">
         <div class="card collage-card collage-card-main">
           <div class="card-media">
-            <img src="<?= e(photo_url($sample_plant['photo'])) ?>" alt="" width="400" height="300" loading="lazy">
+            <img src="<?= e(photo_small_url($sample_plant['photo'])) ?>" alt="" width="400" height="300" loading="lazy">
             <?php partial('status-badge', ['status' => $sample_plant['health_status']]); ?>
           </div>
           <div class="card-body">
@@ -140,7 +140,7 @@ include __DIR__ . '/../includes/header.php';
         <?php if ($featured_plant): ?>
           <div class="card collage-card collage-card-side">
             <div class="card-media">
-              <img src="<?= e(photo_url($featured_plant['photo'])) ?>" alt="" width="400" height="300" loading="lazy">
+              <img src="<?= e(photo_small_url($featured_plant['photo'])) ?>" alt="" width="400" height="300" loading="lazy">
             </div>
             <div class="collage-card-owner">
               <?php partial('avatar', ['member' => $featured_plant, 'size' => 'sm']); ?>

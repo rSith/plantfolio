@@ -213,7 +213,7 @@ include __DIR__ . '/../includes/header.php';
 
           <div class="match">
             <?php if ($guide): ?>
-              <img width="72" height="72" class="match-photo" src="<?= e(photo_url($guide['photo'])) ?>" alt="">
+              <img width="72" height="72" class="match-photo" src="<?= e(photo_small_url($guide['photo'])) ?>" alt="">
             <?php endif; ?>
             <div>
               <?php // A species the guide does not know yet is named by its scientific name only ?>
