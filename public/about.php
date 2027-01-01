@@ -1,5 +1,5 @@
 <?php
-// About page: what PlantFolio is, the community guidelines and how to reach the team.
+// About page: what PlantFolio is, the community guidelines and where to get help.
 // An extra public page (not in the wireframes) that the footer and the sign-up form link to. No task ID yet.
 
 require_once __DIR__ . '/../includes/helpers.php';
@@ -9,7 +9,7 @@ require_once __DIR__ . '/../includes/mock-data.php';
 $sections = [
     'about'      => 'About',
     'guidelines' => 'Community guidelines',
-    'contact'    => 'Contact',
+    'contact'    => 'Help',
 ];
 
 // The rules a member agrees to at sign-up. A first draft: the team edits the wording before release.
@@ -26,12 +26,6 @@ $guidelines = [
      'text'  => 'Contact details are shown to you for one exchange. Do not pass them on or use them for anything else.'],
     ['title' => 'Treat AI results as suggestions',
      'text'  => 'The Plant Identifier and the Health Check can be wrong. Check a result before you act on it.'],
-];
-
-// SAMPLE contact details. The team's real ones are added at final delivery (stage D).
-$contact = [
-    'email'      => 'hello@plantfolio.example',
-    'reply_time' => 'We usually reply within two working days.',
 ];
 
 $page_title = 'About';
@@ -72,11 +66,13 @@ include __DIR__ . '/../includes/header.php';
     </section>
 
     <section id="contact" aria-labelledby="contact-title">
-      <h2 id="contact-title">Contact</h2>
-      <p>Questions, a problem with a listing, or a member who is not following the guidelines? Write to us at
-        <a href="mailto:<?= e($contact['email']) ?>"><?= e($contact['email']) ?></a>.</p>
-      <p class="text-small"><?= e($contact['reply_time']) ?></p>
-      <div class="alert"><?= icon('info') ?> These are sample contact details. The real ones are added before the final release.</div>
+      <h2 id="contact-title">Help</h2>
+      <p>PlantFolio is a student project, so there is no support desk and no email address to write to.</p>
+      <h3 id="password">I forgot my password</h3>
+      <p>PlantFolio can’t send emails, so it can’t reset a password for you. Ask the person who showed you PlantFolio:
+        the project team can set a new one. You can also <a href="<?= e(url('register.php')) ?>">create a new account</a> with another email.</p>
+      <h3>I want to see, change or delete my details</h3>
+      <p>You can do all of it yourself in <a href="<?= e(url('settings.php')) ?>">Settings</a>. <a href="<?= e(url('privacy.php')) ?>">Privacy</a> explains what is kept.</p>
     </section>
   </div>
 </div>

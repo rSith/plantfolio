@@ -95,8 +95,8 @@ include __DIR__ . '/../includes/header.php';
             <input type="checkbox" name="remember" value="1"<?= post_text('remember') === '1' ? ' checked' : '' ?>>
             <span>Remember me</span>
           </label>
-          <?php // No reset page exists yet (it is not in the page list), so members are sent to Contact for now ?>
-          <a href="<?= e(url('about.php#contact')) ?>">Forgot password?</a>
+          <?php // No reset by email: the site has no mail service. Help says so, and what a member can do instead. ?>
+          <a href="<?= e(url('about.php#password')) ?>">Forgot password?</a>
         </div>
 
         <button class="btn btn-primary btn-lg auth-submit" type="submit">Log in</button>

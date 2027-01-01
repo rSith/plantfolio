@@ -177,6 +177,11 @@
   width: 100%;
 }
 
+.auth-privacy {
+  margin: var(--space-12) 0 0;
+  text-align: center;
+}
+
 /* ── Community panel ────────────────────────────────── */
 
 .auth-panel {

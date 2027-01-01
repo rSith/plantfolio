@@ -73,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (post_text('agree') !== '1') {
-        $errors['agree'] = 'Tick the box to agree to the community guidelines.';
+        $errors['agree'] = 'Tick the box to agree to the community guidelines and the terms.';
     }
 
     // ── The email must be free too (the username was checked above) ──
@@ -210,13 +210,14 @@ include __DIR__ . '/../includes/header.php';
         <?php // A new tab, so reading the guidelines never loses what the visitor has typed ?>
         <label class="check auth-agree">
           <input type="checkbox" name="agree" value="1" required<?= $field_attributes('agree') ?>>
-          <span>I agree to the <a href="<?= e(url('about.php#guidelines')) ?>" target="_blank" rel="noopener">community guidelines<span class="visually-hidden"> (opens in a new tab)</span></a></span>
+          <span>I agree to the <a href="<?= e(url('about.php#guidelines')) ?>" target="_blank" rel="noopener">community guidelines<span class="visually-hidden"> (opens in a new tab)</span></a> and the <a href="<?= e(url('terms.php')) ?>" target="_blank" rel="noopener">terms<span class="visually-hidden"> (opens in a new tab)</span></a></span>
         </label>
         <?php if (isset($errors['agree'])): ?>
           <p class="field-error" id="agree-error"><?= e($errors['agree']) ?></p>
         <?php endif; ?>
 
         <button class="btn btn-primary btn-lg auth-submit" type="submit">Create account</button>
+        <p class="field-hint auth-privacy"><a href="<?= e(url('privacy.php')) ?>" target="_blank" rel="noopener">What we keep about you, and why<span class="visually-hidden"> (opens in a new tab)</span></a></p>
       </form>
 
       <p class="auth-switch">Already have a garden? <a href="<?= e(url('login.php')) ?>">Log in</a></p>
