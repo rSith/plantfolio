@@ -85,7 +85,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
+  min-height: 44px;
   border-radius: calc(var(--radius-input) - var(--space-4));
   color: var(--color-neutral-text);
   font-size: var(--text-body-sm);
