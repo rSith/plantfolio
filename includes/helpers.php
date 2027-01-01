@@ -252,6 +252,9 @@ function photo_url($photo)
     if ($photo === null || $photo === '') {
         return url('assets/img/no-photo.svg');   // a plant saved without a photo and without a known species
     }
+    // A database made after 16 November 2026 names photos for Monty and Goldie (mock/monty.jpg). This release shows the
+    // drawings of the same plants, so the demo plants all look alike and no outside photo is needed.
+    $photo = preg_replace('#^mock/(monty|goldie)\.jpg$#', 'mock/$1.svg', (string) $photo);
     return url((str_starts_with((string) $photo, 'mock/') ? 'assets/img/' : 'uploads/') . $photo);
 }
 

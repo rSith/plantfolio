@@ -55,7 +55,7 @@ $is_indexable = in_array(current_page(), $public_pages, true) && http_response_c
 $page_description = $page_description ?? 'PlantFolio gives every plant its own profile, care reminders and a story, and helps you swap cuttings with plant lovers near you.';
 $canonical_url    = url($page_path ?? (current_page() === 'index.php' ? '' : current_page()));
 // Social sites cannot show SVG drawings, so a plant that only has a sample drawing gets the site's own picture
-$preview_image    = !empty($page_image) && preg_match('/\.(jpg|png)$/', $page_image) ? photo_url($page_image) : url('assets/img/share.jpg');
+$preview_image    = !empty($page_image) && !str_starts_with($page_image, 'mock/') && preg_match('/\.(jpg|png)$/', $page_image) ? photo_url($page_image) : url('assets/img/share.jpg');
 ?>
 <!doctype html>
 <html lang="en">

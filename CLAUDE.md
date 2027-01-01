@@ -163,7 +163,7 @@ confirm + toast) are on wireframe p24; mobile layouts on p23. The log-update mod
    ```php
    // includes/mock-data.php — replaced by PDO queries in stage B
    $mock_plants = [
-     ['id' => 42, 'nickname' => 'Monty', 'health_status' => 'thriving', 'photo' => 'mock/monty.jpg',
+     ['id' => 42, 'nickname' => 'Monty', 'health_status' => 'thriving', 'photo' => 'mock/monty.svg',
       'scientific_name' => 'Monstera deliciosa', 'common_name' => 'Swiss cheese plant', // from plant_species
       'collection_name' => 'Living room',                                                 // from collections
       'task' => 'water', 'interval_days' => 7, 'next_due' => '2026-09-30'],              // from care_reminders
