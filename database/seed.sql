@@ -19,6 +19,7 @@ START TRANSACTION;
 
 -- Empty every table, children first, so no foreign key is ever broken. (DELETE, not TRUNCATE: phpMyAdmin switches
 -- foreign key checks back on before each statement, and TRUNCATE refuses a table that others point at.)
+DELETE FROM saved_listings;
 DELETE FROM care_guides;
 DELETE FROM listing_categories;
 DELETE FROM user_ratings;
@@ -380,5 +381,10 @@ INSERT INTO care_guides (id, species, guide_json, model_used, created_at) VALUES
     (7, 'spathiphyllum wallisii', '{"light":"Medium to bright, indirect light. Direct sun burns the leaves.","soil_fertilizer":"Potting mix that holds some moisture, with a little perlite. Feed with a diluted fertiliser every six to eight weeks.","watering":"Keep the soil lightly moist. It droops when thirsty and perks up soon after watering.","disease_control":"Yellow leaves in soggy soil point to root rot, so let the top dry a little. Wipe the leaves to keep spider mites away.","structure_pruning":"Cut faded flower stalks off at the base. Remove yellow leaves where they meet the soil."}', 'ollama:llama3.2', TIMESTAMP(CURDATE() - INTERVAL 15 DAY, '09:00:00')),
     (8, 'echeveria elegans', '{"light":"Bright light with a few hours of direct sun keeps the rosette tight and colourful.","soil_fertilizer":"Gritty cactus mix in a pot with a drainage hole. Feed with a diluted cactus fertiliser two or three times a year.","watering":"Soak the soil, then wait until it is completely dry. Water the soil, not into the rosette.","disease_control":"Rot starts where water sits in the rosette, so keep the centre dry. Look for mealybugs between the leaves.","structure_pruning":"Pull off dry lower leaves. A stretched, leaning plant can be cut and its top replanted."}', 'ollama:llama3.2', TIMESTAMP(CURDATE() - INTERVAL 26 DAY, '09:00:00'));
 
+
+-- saved_listings: two that Nimali keeps for later
+INSERT INTO saved_listings (user_id, listing_id, created_at) VALUES
+    (1, 9, TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '18:00:00')),
+    (1, 12, TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '09:30:00'));
 
 COMMIT;

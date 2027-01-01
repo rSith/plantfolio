@@ -11,7 +11,7 @@ SET NAMES utf8mb4;
 
 -- Foreign key checks are switched off only while dropping, so tables can be dropped in any order.
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS care_guides, listing_categories, user_ratings, listing_interests, listing_photos,
+DROP TABLE IF EXISTS saved_listings, care_guides, listing_categories, user_ratings, listing_interests, listing_photos,
     exchange_listings, disease_guides, plant_likes, care_reminders, health_logs, ml_predictions,
     plant_photos, plants, plant_species, collections, remember_tokens, users, towns;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -369,4 +369,17 @@ CREATE TABLE care_guides (
     created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uq_care_guides_species (species)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 19. saved_listings: listings a member keeps for later, one row per member and listing
+-- ─────────────────────────────────────────────────────────────────────────────
+CREATE TABLE saved_listings (
+    user_id    INT UNSIGNED NOT NULL,
+    listing_id INT UNSIGNED NOT NULL,
+    created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, listing_id),
+    KEY idx_saved_listing (listing_id),
+    CONSTRAINT fk_saved_user    FOREIGN KEY (user_id)    REFERENCES users (id)             ON DELETE CASCADE,
+    CONSTRAINT fk_saved_listing FOREIGN KEY (listing_id) REFERENCES exchange_listings (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

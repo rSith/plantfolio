@@ -53,6 +53,16 @@ foreach ($mock_listing_interests as $interest) {
 }
 usort($sent, fn ($a, $b) => $b['created_at'] <=> $a['created_at']);
 
+// ── Saved for later ─────────────────────────────────────
+// The latest first. A closed listing stays in the list, marked, so a saved plant never just disappears.
+
+$saved = [];
+foreach (array_keys(saved_listing_ids($me)) as $listing_id) {
+    if (isset($all_listings[$listing_id])) {
+        $saved[] = $all_listings[$listing_id];
+    }
+}
+
 // ── Finished exchanges and ratings (p20, element 6) ─────
 // An exchange is finished once the receiver has confirmed it: exchanged_with and exchanged_at are both set. It is the member's own (the other person is exchanged_with), or
 // someone else's that went to the member (exchanged_with is the member). Each side may rate once (p20, UX notes).
@@ -145,6 +155,7 @@ $tabs = [
     'listings' => ['label' => 'My listings',        'count' => count($my_listings)],
     'received' => ['label' => 'Interests received', 'count' => $received_count],
     'sent'     => ['label' => 'Interests sent',     'count' => count($sent)],
+    'saved'    => ['label' => 'Saved',              'count' => count($saved)],
     'ratings'  => ['label' => 'Ratings',            'count' => count($waiting)],   // shown only while one is waiting
 ];
 $tab = get_text('tab');
@@ -217,6 +228,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         header('Location: ' . $tab_url('received'));
+        exit;
+    }
+
+    if ($action === 'unsave') {
+        $listing_id = post_text('listing');
+        if (ctype_digit($listing_id)) {
+            remove_saved($me, (int) $listing_id);
+        }
+        header('Location: ' . $tab_url('saved'));
         exit;
     }
 
@@ -536,6 +556,47 @@ include __DIR__ . '/../includes/header.php';
               <div class="exchange-row-actions">
                 <a class="btn <?= $state['button'] === 'View listing' ? 'btn-secondary' : 'btn-primary' ?> btn-sm" href="<?= e(url('listing.php?id=' . $listing['id'])) ?>#summary"><?= e($state['button']) ?><span class="visually-hidden"> for <?= e($listing['title']) ?></span></a>
               </div>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+      <?php endif; ?>
+
+    <?php elseif ($tab === 'saved'): ?>
+      <?php // ── Saved for later: with the button on Listing Detail ── ?>
+      <?php if (!$saved): ?>
+        <section class="panel">
+          <?php partial('empty-state', [
+              'title'   => 'Nothing saved yet',
+              'text'    => 'Press "Save for later" on a listing to find it here again. Only you can see this list.',
+              'actions' => [['label' => 'Browse the exchange', 'href' => 'community.php?tab=exchange', 'icon' => 'repeat']],
+          ]); ?>
+        </section>
+      <?php else: ?>
+        <ul class="exchange-rows">
+          <?php foreach ($saved as $listing): ?>
+            <?php $type = listing_type($listing['type']); ?>
+            <li class="panel exchange-row">
+              <img width="64" height="64" class="thumb exchange-row-photo" src="<?= e(photo_url($listing['photo'])) ?>" alt="" loading="lazy">
+              <div class="exchange-row-text">
+                <h2 class="exchange-row-title"><a href="<?= e(url('listing.php?id=' . $listing['id'])) ?>"><?= e($listing['title']) ?></a></h2>
+                <p class="exchange-row-meta">
+                  <?php if ($listing['status'] !== 'open'): ?>
+                    <span class="badge badge-neutral">No longer available</span>
+                  <?php else: ?>
+                    <span class="badge badge-type-<?= e($listing['type']) ?>"><?= icon($type['icon']) ?> <?= e($type['label']) ?></span>
+                    <?php if ($listing['accepted_user_id'] !== null): ?><span class="badge badge-tag"><?= icon('lock') ?> Reserved</span><?php endif; ?>
+                  <?php endif; ?>
+                  <span><?= e($listing['location']) ?> · @<?= e($listing['username']) ?></span>
+                  <?php partial('rating', ['rating' => $listing]); ?>
+                </p>
+              </div>
+              <form class="exchange-row-actions" method="post" action="<?= e($tab_url('saved')) ?>">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="unsave">
+                <input type="hidden" name="listing" value="<?= e($listing['id']) ?>">
+                <a class="btn btn-secondary btn-sm" href="<?= e(url('listing.php?id=' . $listing['id'])) ?>">View listing<span class="visually-hidden"> <?= e($listing['title']) ?></span></a>
+                <button type="submit" class="btn btn-ghost btn-sm">Remove<span class="visually-hidden"> <?= e($listing['title']) ?></span></button>
+              </form>
             </li>
           <?php endforeach; ?>
         </ul>
