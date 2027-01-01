@@ -1,6 +1,6 @@
 # Phase 4 · Improvement plan
 
-**Status: waiting for your approval. No application code has been changed.**
+**Status: approved and built on 1 January 2027.** Your decisions: contact only after Accept · no cart · delete unsaved photos · no contact email · no push yet · P0, P1 and P2. Results: [`06-final-report.md`](06-final-report.md).
 
 **Goal:** fix what is unsafe or untrue, then strengthen the weak lecture topics, without redesigning a site that already looks and works well.
 **Based on:** the findings in `02-project-audit.md` and the scores in `03-coverage-matrix.md`.

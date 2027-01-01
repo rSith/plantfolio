@@ -1,5 +1,7 @@
 # Phase 3 · Coverage matrix
 
+> **This is the picture before the work.** The scores after it are in [`06-final-report.md`](06-final-report.md).
+
 > This is **my own assessment**, made to guide the work. It is **not an official mark** and not a forecast of one.
 
 **Scores:** 0 absent · 1 weak · 2 adequate · 3 strong and easy to demonstrate. Finding IDs are in `02-project-audit.md`, IMP numbers in `04-improvement-plan.md`.

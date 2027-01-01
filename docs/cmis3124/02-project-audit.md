@@ -72,3 +72,24 @@ three lecture topics that are almost missing: **SEO and sharing, recommendations
 - **Sign up** tells people when an email already has an account. This is a common trade-off; be ready to explain it.
 - **Community tabs are links, not an ARIA tab widget.** That is the right choice, because each tab has its own address.
 - In my automated browser, page changes sometimes logged a view-transition message. It did not appear in your browser.
+
+## 6. After the work: status and corrections (1 January 2027)
+
+**Fixed:** every High and Medium finding except the two below, and every Low finding except CODE-01, PERF-03 and part of SEC-05. Of SEC-03, username checks stay unlimited: usernames are public anyway.
+
+| Open | Why |
+|---|---|
+| **REL-01** (High) | The work is not on GitHub. You asked me not to push yet |
+| **UX-02** (Medium) | The usability test needs real people. The material is ready |
+| **CODE-01, PERF-03** (Low) | P3; no effect at this size |
+| **SEC-05** (Low, in part) | `app_env` and the `root` database user are right for a laptop and must change before hosting. The PHP version is no longer announced |
+
+**Where this audit was wrong**
+
+- **SEC-05:** `styleguide.php` is not public. It answers 404 unless `app_env` is `development`.
+- **A11Y-03:** the @username links and the stack button already had a larger invisible area to tap.
+
+**Found later, and fixed**
+
+- **FUN-09:** with Ollama off, the care guide of a new species said "Generating…" forever.
+- **FUN-10:** a listing closed without a swap was called "Exchanged" and counted as a swap.
