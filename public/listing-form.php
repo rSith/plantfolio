@@ -592,7 +592,7 @@ include __DIR__ . '/../includes/header.php';
                 <?php else: ?>
                   <label class="check is-disabled">
                     <input type="checkbox" name="share_phone" value="1" disabled>
-                    <span>Phone <span class="share-value">· <a href="<?= e(url('settings.php#profile')) ?>">add one in Settings</a></span></span>
+                    <span>Phone <span class="share-value">· <a href="<?= e(url('settings.php#phone-form')) ?>">add one in Settings</a></span></span>
                   </label>
                 <?php endif; ?>
               </div>

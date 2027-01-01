@@ -275,3 +275,11 @@
 .settings-alert {
   margin: 0 0 var(--space-16);
 }
+
+/* ── Phone number, inside the Privacy card ──────────── */
+
+.settings-phone {
+  margin-top: var(--space-16);
+  padding-top: var(--space-16);
+  border-top: 1px solid var(--color-line);
+}

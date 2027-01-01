@@ -40,7 +40,7 @@ include __DIR__ . '/../includes/header.php';
         </div>
         <div>
           <dt>Your profile, if you add it</dt>
-          <dd>Photo, short bio, nearest town and roughly how far you live from it. They help people nearby find your listings. We never ask for an address.</dd>
+          <dd>Photo, short bio, nearest town and roughly how far you live from it. They help people nearby find your listings. We never ask for an address. A phone number, only if you want to share it on a listing.</dd>
         </div>
         <div>
           <dt>Your garden</dt>
@@ -66,7 +66,7 @@ include __DIR__ . '/../includes/header.php';
       <ul>
         <li><strong>Everyone:</strong> your username, name, photo, bio, town, ratings, open listings, and the plants and collections you mark as public.</li>
         <li><strong>Only you:</strong> private plants and collections, your reminders and your AI results.</li>
-        <li><strong>One person at a time:</strong> your email, when that member shows interest in one of your listings and you chose to share it.</li>
+        <li><strong>One person at a time:</strong> your email or phone number, when that member shows interest in one of your listings and you chose to share that detail.</li>
       </ul>
     </section>
 
@@ -91,7 +91,7 @@ include __DIR__ . '/../includes/header.php';
     <section id="rights" aria-labelledby="rights-title">
       <h2 id="rights-title">Your choices</h2>
       <ul>
-        <li><strong>Change it:</strong> your name, photo, bio, town, email and password are in <a href="<?= e(url('settings.php')) ?>">Settings</a>.</li>
+        <li><strong>Change it:</strong> your name, photo, bio, town, email, phone number and password are in <a href="<?= e(url('settings.php')) ?>">Settings</a>.</li>
         <li><strong>Hide it:</strong> make a plant or a collection private.</li>
         <li><strong>Take it back:</strong> withdraw an interest, close a listing, or delete a plant at any time.</li>
         <li><strong>Delete it all:</strong> <a href="<?= e(url('settings.php#delete')) ?>">Delete account</a> is at the bottom of Settings. It needs only your password.</li>

@@ -403,6 +403,16 @@ function create_collection(int $user_id, string $name, bool $is_public, array $p
     }
 }
 
+/**
+ * Rename one of the member's collections and set who can see it. A name the member already uses throws
+ * PDOException 23000 (UNIQUE (user_id, name)), as in create_collection().
+ */
+function update_collection(int $user_id, int $collection_id, string $name, bool $is_public): void
+{
+    $stmt = db()->prepare('UPDATE collections SET name = :name, is_public = :is_public WHERE id = :id AND user_id = :user_id');
+    $stmt->execute(['name' => $name, 'is_public' => $is_public ? 1 : 0, 'id' => $collection_id, 'user_id' => $user_id]);
+}
+
 /** Delete one of the member's collections. Its plants stay, with no collection (plants.collection_id ON DELETE SET NULL). */
 function delete_collection(int $user_id, int $collection_id): bool
 {
