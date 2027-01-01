@@ -58,12 +58,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();   // every form on this page carries the token
 }
 
-// ── Regenerate the AI care guide (owner only): forget the saved one; the page then writes a new one ──
+// ── Regenerate the AI care guide (owner only): the next page asks for a new one and keeps the saved one meanwhile ──
+// The request is kept in the session for one page view, so a reload does not start the LLM again.
 if ($is_owner && $_SERVER['REQUEST_METHOD'] === 'POST' && post_text('form') === 'regenerate_guide') {
-    $species = care_guide_species($plant);
-    if ($species !== null) {
-        care_guide_forget($species);
-    }
+    $_SESSION['guide_renew'] = $plant['id'];
     header('Location: ' . url('plant.php?id=' . $plant['id']) . '#care-guide');
     exit;
 }
@@ -224,7 +222,15 @@ if ($guide_species === null) {
     $guide_state = 'no-species';
 } else {
     $guide_state = $guide ? 'ready' : 'generating';
+    // No guide and the LLM did not answer: care-guide.js reloads the page with &guide=offline or invalid, and the card
+    // then shows the friendly message with Try again. Without this the card would say "Generating…" for ever.
+    if (!$guide && in_array(get_text('guide'), ['offline', 'invalid'], true)) {
+        $guide_state = get_text('guide');
+    }
 }
+// Regenerate was pressed on this plant: care-guide.js asks for a new guide while the saved one stays on the page
+$guide_renew = $is_owner && $guide && ($_SESSION['guide_renew'] ?? null) === $plant['id'];
+unset($_SESSION['guide_renew']);
 
 $collection_url = url('garden.php?collection=' . $plant['collection_id']);
 $page_title     = $plant['nickname'];
@@ -314,6 +320,7 @@ include __DIR__ . '/../includes/header.php';
           'guide'     => $guide,
           'guide_row' => $guide_row,
           'species'   => $guide_species,
+          'renew'     => $guide_renew,
       ]); ?>
     </div>
 

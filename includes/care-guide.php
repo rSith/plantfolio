@@ -62,14 +62,16 @@ function care_guide_get($species)
 
 /**
  * Write a care guide for a species with the local LLM and save it, unless one is saved already.
+ * $renew (the owner's Regenerate) writes a new one even then. The saved guide is shared by every plant of the species,
+ * so it is only replaced once a complete new one is here: if the LLM is off or answers badly, nothing changes.
  * Returns ['state' => 'ready', 'row' => care_guide_get() row] or ['state' => 'offline' | 'invalid'] (nothing saved).
- * The answer is saved only when all five sections are present (care_guide_clean()). INSERT IGNORE: if two visitors
- * asked at the same moment, the second answer is simply dropped (UNIQUE species).
+ * The answer is saved only when all five sections are present (care_guide_clean()). ON DUPLICATE KEY UPDATE replaces
+ * the row in one step (UNIQUE species), so there is never a moment without a guide.
  */
-function care_guide_generate($species, $model = null)
+function care_guide_generate($species, $model = null, $renew = false)
 {
     $row = care_guide_get($species);
-    if ($row) {
+    if ($row && !$renew) {
         return ['state' => 'ready', 'row' => $row];
     }
 
@@ -92,7 +94,10 @@ function care_guide_generate($species, $model = null)
         return ['state' => 'invalid'];   // a missing or empty section: nothing is saved
     }
 
-    $stmt = db()->prepare('INSERT IGNORE INTO care_guides (species, guide_json, model_used) VALUES (:species, :json, :model)');
+    $stmt = db()->prepare(
+        'INSERT INTO care_guides (species, guide_json, model_used) VALUES (:species, :json, :model)
+         ON DUPLICATE KEY UPDATE guide_json = VALUES(guide_json), model_used = VALUES(model_used), created_at = NOW()'
+    );
     $stmt->execute(['species' => normalise_species($species), 'json' => json_encode($guide, JSON_UNESCAPED_UNICODE),
                     'model' => mb_substr($answer['model'], 0, 50)]);
     return ['state' => 'ready', 'row' => care_guide_get($species)];
@@ -108,13 +113,6 @@ function species_for_prompt($species)
     $stmt->execute(['name' => $species]);
     $common = $stmt->fetchColumn();
     return '"' . $species . '"' . ($common !== false && strcasecmp($common, $species) !== 0 ? ' (common name: ' . $common . ')' : '');
-}
-
-/** Forget the saved guide for a species, so the next visit writes a new one (the owner's Regenerate). */
-function care_guide_forget($species)
-{
-    $stmt = db()->prepare('DELETE FROM care_guides WHERE species = :species');
-    $stmt->execute(['species' => normalise_species($species)]);
 }
 
 /**
