@@ -2,7 +2,7 @@
 // Listing card for the exchange marketplace (CORE-05, wireframe p17).
 // Expects $listing — an exchange_listings row joined with its owner (username, full_name, avatar) and the
 // calculated columns rating_avg, rating_count, interest_count and distance_km (see $mock_listings).
-// Contact details are never printed here: they appear only after "I'm interested" (privacy rule).
+// Contact details are never printed here: they appear only once the owner accepts a request.
 // Optional $preview = true (Create Listing, P12): the card of a listing that is not published yet, so its title is
 // plain text instead of a link to a Listing Detail page that does not exist.
 
@@ -13,7 +13,9 @@ $is_preview = !empty($preview);
   <div class="card-media">
     <img src="<?= e(photo_url($listing['photo'])) ?>" alt="Photo of <?= e($listing['title']) ?>" loading="lazy">
     <span class="badge badge-type-<?= e($listing['type']) ?>"><?= icon($type['icon']) ?> <?= e($type['label']) ?></span>
-    <?php if ($listing['interest_count'] > 0): ?>
+    <?php if (!empty($listing['accepted_user_id'])): ?>
+      <span class="badge listing-card-interest"><?= icon('lock') ?> Reserved</span>
+    <?php elseif ($listing['interest_count'] > 0): ?>
       <span class="badge listing-card-interest"><?= icon('user') ?> <?= e($listing['interest_count']) ?> interested</span>
     <?php endif; ?>
   </div>

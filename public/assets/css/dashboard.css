@@ -260,3 +260,44 @@
 
 /* ── Add a reminder ─────────────────────────────────── */
 
+
+/* ── Exchanges ──────────────────────────────────────── */
+/* Shown only when something waits: one line per listing, the action on the right */
+
+.dash-exchanges {
+  margin-top: var(--space-16);
+}
+
+.dash-todos {
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-todo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  padding-block: var(--space-12);
+  border-top: 1px solid var(--color-line);
+  font-size: var(--text-body-sm);
+}
+
+.dash-todo:first-child {
+  border-top: 0;
+}
+
+.dash-todo:last-child {
+  padding-bottom: 0;
+}
+
+.dash-todo .btn {
+  flex-shrink: 0;
+}
+
+@media (min-width: 1024px) {
+  .dash-exchanges {
+    margin-top: var(--gutter);
+  }
+}

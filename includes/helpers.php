@@ -627,3 +627,9 @@ function disease_scientific_name($label)
 
     return isset($names[1]) ? trim($names[0]) : null;
 }
+
+/** A phone number as a tel: address keeps only the digits and the +: "+94 70 000 5678" gives "tel:+94700005678". */
+function tel_href($phone)
+{
+    return 'tel:' . preg_replace('/[^0-9+]/', '', $phone);
+}

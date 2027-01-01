@@ -23,7 +23,7 @@ $guidelines = [
     ['title' => 'Meet safely',
      'text'  => 'Hand plants over in a public place in daylight, and tell someone where you are going.'],
     ['title' => 'Respect privacy',
-     'text'  => 'Contact details are shown to you for one exchange. Do not pass them on or use them for anything else.'],
+     'text'  => 'Contact details are shown to you for one swap. Do not pass them on or use them for anything else.'],
     ['title' => 'Treat AI results as suggestions',
      'text'  => 'The Plant Identifier and the Health Check can be wrong. Check a result before you act on it.'],
 ];

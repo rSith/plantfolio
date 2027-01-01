@@ -38,7 +38,11 @@ $tool_links = [
 // Dashboard prints its own $interest_count after including this file, so a shared name would overwrite it.
 if ($is_member) {
     $profile_url = url('user.php?u=' . urlencode($current_user['username']));
-    $bell_count  = (int) ($current_user['new_interest_count'] ?? 0);
+    // What waits in the exchange (exchange_todos()): new requests, an accepted one, a hand-over to confirm
+    $bell_todos  = $current_user['exchange_todos'] ?? [];
+    $bell_count  = array_sum(array_column($bell_todos, 'total'));
+    // Requests are answered on "Interests received"; everything else is about requests the member sent
+    $bell_url    = url('my-exchanges.php' . ($bell_todos && !in_array('request', array_column($bell_todos, 'kind'), true) ? '?tab=sent' : ''));
 }
 ?>
 <!doctype html>
@@ -98,7 +102,7 @@ if ($is_member) {
       <div class="header-actions">
         <?php if ($is_member): ?>
           <?php // No Search or Add plant buttons here: search is on Community, Add plant on My Garden (and the phone's + menu) ?>
-          <a class="icon-btn" href="<?= e(url('my-exchanges.php')) ?>" aria-label="Notifications<?= $bell_count > 0 ? ': ' . e($bell_count) . ' new' : '' ?>">
+          <a class="icon-btn" href="<?= e($bell_url) ?>" aria-label="Notifications<?= $bell_count > 0 ? ': ' . e($bell_count) . ' new' : '' ?>">
             <?= icon('bell') ?>
             <?php if ($bell_count > 0): ?><span class="icon-btn-dot"></span><?php endif; ?>
           </a>

@@ -195,6 +195,29 @@ include __DIR__ . '/../includes/header.php';
     </div>
   </div>
 
+  <?php // Exchanges: only when something waits for an answer (COM-14). The same list as the dot on the bell. ?>
+  <?php if ($current_user['exchange_todos']): ?>
+    <section class="panel dash-exchanges" aria-labelledby="exchanges-title">
+      <h2 class="panel-title" id="exchanges-title">Exchanges</h2>
+      <ul class="dash-todos">
+        <?php foreach ($current_user['exchange_todos'] as $todo): ?>
+          <?php
+          $other = first_name($todo['other_name']);
+          [$words, $label, $target] = [
+              'request'  => [$todo['total'] === 1 ? $other . ' asks for' : $todo['total'] . ' people ask for', 'Answer', 'my-exchanges.php?tab=received&listing=' . $todo['listing_id'] . '#interests'],
+              'accepted' => [$other . ' accepted your request for', 'Get in touch', 'listing.php?id=' . $todo['listing_id'] . '#summary'],
+              'confirm'  => [$other . ' handed over', 'Confirm', 'listing.php?id=' . $todo['listing_id'] . '#summary'],
+          ][$todo['kind']];
+          ?>
+          <li class="dash-todo">
+            <span><?= e($words) ?> <strong><?= e($todo['title']) ?></strong></span>
+            <a class="btn btn-secondary btn-sm" href="<?= e(url($target)) ?>"><?= e($label) ?><span class="visually-hidden">: <?= e($todo['title']) ?></span></a>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    </section>
+  <?php endif; ?>
+
   <?php // All reminders popup (MOD-01). A <dialog> stays hidden until app.js calls showModal(). ?>
     <dialog class="modal" id="all-reminders" aria-labelledby="all-reminders-title">
       <div class="modal-head">

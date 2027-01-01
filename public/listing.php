@@ -2,10 +2,11 @@
 // Listing Detail (P11, wireframe p18): everything needed to decide on a swap, then the owner's contact details once
 // the member says "I'm interested" (COM-08, COM-09). listing.php?id=7 shows Nimali's pothos cuttings.
 // Public · interest needs login: anyone may read a listing; a visitor's button leads to Log in and back here.
-// State A (before interest): a short note and "I'm interested". State B (after): the owner's contact details, only the
-// fields the owner chose to share. The owner sees their own listing instead, and a closed listing takes no interest.
+// State A (before interest): a short note and "I'm interested". State B (after): the request and its answer. Once the
+// owner accepts it, the contact details the owner chose to share; once the owner says the plant was handed over, the
+// question whether it arrived. The owner sees their own listing instead, and a closed listing takes no interest.
 // Reads the listings, photos and interests from the database (includes/exchange-data.php, through mock-data.php);
-// contact details come only from listing_contact(), which answers the owner and a member with a live interest.
+// contact details come only from listing_contact(), which answers the owner and the member whose request was accepted.
 
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';
@@ -65,6 +66,11 @@ if ($current_user && !$is_owner) {
 }
 $my_interest = ($my_row && $my_row['status'] !== 'withdrawn') ? $my_row : null;
 
+// Reserved: the owner accepted someone's request, and the listing is still open
+$is_reserved = $is_open && $listing['accepted_user_id'] !== null;
+// The owner says the plant was handed over to this viewer, who has not confirmed it yet
+$to_confirm  = !$is_open && $current_user && $listing['exchanged_with'] === $current_user['id'] && $listing['exchanged_at'] === null;
+
 // ── I'm interested · Withdraw interest ──────────────────
 // Post/Redirect/Get: the form posts to this page, the change is made, then the browser is sent back to the listing's
 // address. A reload repeats only that GET, never the POST, so an interest is never sent twice.
@@ -92,6 +98,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             withdraw_interest($current_user['id'], $listing['id']);
             $back .= '&withdrawn=1';   // the page it returns to says "Interest withdrawn", like Settings' ?saved=
         }
+    } elseif ($to_confirm && $action === 'received') {
+        // The exchange is finished: straight on to rating the owner
+        confirm_received($current_user['id'], $listing['id']);
+        header('Location: ' . url('my-exchanges.php?tab=ratings') . '#rate-' . $listing['id']);
+        exit;
+    } elseif ($to_confirm && $action === 'notreceived') {
+        reopen_listing($current_user['id'], $listing['id']);
     }
 
     // #summary brings the browser back to the title, the "N interested" that just changed and the card: on a phone they
@@ -136,18 +149,12 @@ if ($listing['plant_id'] !== null) {
 
 // ── Contact details (p18, element 6) ────────────────────
 
-// State B only: a live interest in an open listing. listing_contact() (exchange-data.php) joins listing_interests, so
-// without a live interest it returns no row at all, and only the fields the owner chose to share are filled.
-$contact = ($my_interest && $is_open) ? listing_contact($listing['id'], $current_user['id']) : null;
+// Only for the member whose request the owner accepted. listing_contact() (exchange-data.php) checks that in its SQL, so
+// for anyone else it returns no row at all, and only the fields the owner chose to share are filled.
+$contact = $my_interest ? listing_contact($listing['id'], $current_user['id']) : null;
 
 // The owner sees which of their own details interested members will get (their own data, so nothing is revealed)
 $own_contact = ($is_owner && $is_open) ? listing_contact($listing['id'], $current_user['id']) : null;
-
-/** A phone number as a tel: address keeps only the digits and the +: "+94 70 000 5678" gives "tel:+94700005678". */
-function tel_href($phone)
-{
-    return 'tel:' . preg_replace('/[^0-9+]/', '', $phone);
-}
 
 // State A names the shared fields, never their values: "You will see Ruwan's email and phone number."
 $shared_words = implode(' and ', array_keys(array_filter([
@@ -220,6 +227,8 @@ include __DIR__ . '/../includes/header.php';
           <span class="badge badge-type-<?= e($listing['type']) ?>"><?= icon($type['icon']) ?> <?= e($type['label']) ?></span>
           <?php if (!$is_open): ?>
             <span class="badge badge-neutral">Closed</span>
+          <?php elseif ($is_reserved): ?>
+            <span class="badge badge-tag"><?= icon('lock') ?> Reserved</span>
           <?php endif; ?>
           <span>Posted <?= e($posted) ?><?php if ($listing['interest_count'] > 0): ?> · <?= e($listing['interest_count']) ?> interested<?php endif; ?></span>
         </p>
@@ -234,18 +243,35 @@ include __DIR__ . '/../includes/header.php';
         </div>
       </section>
 
-      <?php // Interest and contact reveal (p18, element 6): one card, five situations ?>
-      <section class="panel listing-interest<?= $my_interest && $is_open ? ' is-sent' : '' ?>" aria-labelledby="interest-title">
-        <?php if (!$is_open): ?>
+      <?php // Interest and contact reveal (p18, element 6): one card, whatever the situation ?>
+      <section class="panel listing-interest<?= $contact ? ' is-sent' : '' ?>" aria-labelledby="interest-title">
+        <?php if ($to_confirm): ?>
+          <?php // Handed over, says the owner. The exchange counts, and both can rate, only when the receiver agrees. ?>
+          <h2 class="panel-title" id="interest-title">Did you receive this plant?</h2>
+          <p class="listing-interest-text"><?= e($owner_first) ?> says it was handed over to you. When you confirm, the exchange is finished and you can rate each other.</p>
+          <form method="post" action="<?= e($form_action) ?>">
+            <?= csrf_field() ?>
+            <div class="listing-confirm">
+              <button type="submit" class="btn btn-primary" name="action" value="received"><?= icon('check') ?> Yes, I have it</button>
+              <button type="submit" class="btn btn-secondary" name="action" value="notreceived">No, not yet</button>
+            </div>
+          </form>
+          <?php partial('contact-list', ['contact' => $contact, 'intro' => 'Something not right? Contact ' . $owner_first]); ?>
+
+        <?php elseif (!$is_open): ?>
           <?php // Closed or exchanged: no form and no contact details ?>
           <h2 class="panel-title" id="interest-title"><?= icon('lock') ?> This listing is closed</h2>
           <?php if ($is_owner): ?>
             <p class="listing-interest-text">
-              <?= $exchanged_with ? 'You exchanged this plant with ' . e($exchanged_with['full_name']) . '.' : 'You closed this listing.' ?>
+              <?php if ($exchanged_with && $listing['exchanged_at'] === null): ?>
+                Waiting for <?= e($exchanged_with['full_name']) ?> to confirm that the plant arrived.
+              <?php else: ?>
+                <?= $exchanged_with ? 'You exchanged this plant with ' . e($exchanged_with['full_name']) . '.' : 'You closed this listing.' ?>
+              <?php endif; ?>
             </p>
             <a class="btn btn-primary listing-interest-btn" href="<?= e(url('my-exchanges.php')) ?>"><?= icon('repeat') ?> Go to My exchanges</a>
           <?php else: ?>
-            <p class="listing-interest-text">This plant has found a new home, so the listing no longer takes interest.</p>
+            <p class="listing-interest-text"><?= $listing['exchanged_with'] !== null ? 'This plant has found a new home, so the listing no longer takes requests.' : 'The owner closed this listing, so it no longer takes requests.' ?></p>
             <a class="btn btn-primary listing-interest-btn" href="<?= e(url('community.php?tab=exchange')) ?>"><?= icon('repeat') ?> Browse the exchange</a>
           <?php endif; ?>
 
@@ -254,8 +280,9 @@ include __DIR__ . '/../includes/header.php';
           <h2 class="panel-title" id="interest-title">This is your listing</h2>
           <p class="listing-interest-text">
             <?= $listing['interest_count'] > 0 ? e($interest_text) . '.' : 'No one is interested yet.' ?>
+            <?php if ($is_reserved): ?>Reserved for <?= e($mock_users[$listing['accepted_user_id']]['full_name']) ?>.<?php endif; ?>
           </p>
-          <p class="listing-shared-intro">Interested members see your:</p>
+          <p class="listing-shared-intro">The member you accept sees your:</p>
           <ul class="listing-contact">
             <?php if ($own_contact['email']): ?>
               <li><span class="listing-contact-item"><?= icon('mail') ?> <?= e($own_contact['email']) ?></span></li>
@@ -272,41 +299,50 @@ include __DIR__ . '/../includes/header.php';
         <?php elseif (!$current_user): ?>
           <?php // A visitor: showing interest needs an account. Log in brings them straight back to this listing. ?>
           <h2 class="panel-title" id="interest-title">Interested in this plant?</h2>
-          <p class="listing-interest-text">Log in to tell <?= e($owner_first) ?>. You will then see <?= e($owner_first) ?>'s <?= e($shared_words) ?>.</p>
+          <p class="listing-interest-text">Log in to tell <?= e($owner_first) ?>. When <?= e($owner_first) ?> accepts, you see the <?= e($shared_words) ?> to arrange <?= e($arrange) ?>.</p>
           <a class="btn btn-primary listing-interest-btn" href="<?= e($login_url) ?>">Log in to show interest</a>
           <p class="listing-signup">New to PlantFolio? <a href="<?= e(url('register.php')) ?>">Create a free account</a></p>
 
+        <?php elseif ($my_interest && $my_interest['status'] === 'declined'): ?>
+          <?php // Declined: final for this listing, said kindly and with somewhere else to go ?>
+          <h2 class="panel-title" id="interest-title"><?= e($owner_first) ?> chose someone else</h2>
+          <p class="listing-interest-text">Your request was not accepted this time. There are other plants looking for a home.</p>
+          <a class="btn btn-primary listing-interest-btn" href="<?= e(url('community.php?tab=exchange')) ?>"><?= icon('repeat') ?> Browse the exchange</a>
+
         <?php elseif ($my_interest): ?>
-          <?php // State B: interest sent, so the details the owner chose to share are shown, and only those ?>
-          <h2 class="visually-hidden" id="interest-title">Your interest</h2>
-          <p class="alert alert-success listing-sent"><?= icon('check') ?> <span>Interest sent to <?= e($owner_first) ?> · <?= e(format_day($my_interest['created_at'])) ?></span></p>
-          <p class="listing-shared-intro">Contact <?= e($owner_first) ?> to arrange <?= e($arrange) ?></p>
-          <ul class="listing-contact">
-            <?php if ($contact['email']): ?>
-              <li><a class="listing-contact-item" href="mailto:<?= e($contact['email']) ?>"><?= icon('mail') ?> <?= e($contact['email']) ?></a></li>
-            <?php endif; ?>
-            <?php if ($contact['phone']): ?>
-              <li><a class="listing-contact-item" href="<?= e(tel_href($contact['phone'])) ?>"><?= icon('phone') ?> <?= e($contact['phone']) ?></a></li>
-            <?php endif; ?>
-          </ul>
+          <?php // State B: the request was sent. Contact details only once the owner has accepted it. ?>
+          <?php if ($contact): ?>
+            <h2 class="visually-hidden" id="interest-title">Your request was accepted</h2>
+            <p class="alert alert-success listing-sent"><?= icon('check') ?> <span><?= e($owner_first) ?> accepted your request<?= $my_interest['responded_at'] !== null ? ' · ' . e(format_day($my_interest['responded_at'])) : '' ?></span></p>
+            <?php partial('contact-list', ['contact' => $contact, 'intro' => 'Contact ' . $owner_first . ' to arrange ' . $arrange]); ?>
+          <?php else: ?>
+            <h2 class="panel-title" id="interest-title">Request sent</h2>
+            <p class="listing-interest-text">
+              Sent <?= e(format_day($my_interest['created_at'])) ?>.
+              <?php if ($is_reserved): ?>
+                The plant is reserved for someone else for now. Your request stays in line in case that falls through.
+              <?php else: ?>
+                When <?= e($owner_first) ?> accepts, you see the <?= e($shared_words) ?> here to arrange <?= e($arrange) ?>.
+              <?php endif; ?>
+            </p>
+          <?php endif; ?>
           <?php if ($my_interest['message'] !== null): ?>
             <p class="listing-note"><span class="listing-note-label">Your note</span> <span class="listing-note-text"><?= e($my_interest['message']) ?></span></p>
           <?php endif; ?>
-          <div class="listing-interest-actions">
-            <?php // No tick here (as on p18): the message above already has one, and the room keeps both buttons on one line ?>
-            <button type="button" class="btn btn-secondary" disabled>Interest sent</button>
-            <form method="post" action="<?= e($form_action) ?>">
-              <?= csrf_field() ?>
-              <input type="hidden" name="action" value="withdraw">
-              <button type="submit" class="btn btn-ghost listing-withdraw">Withdraw interest</button>
-            </form>
-          </div>
+          <form class="listing-interest-actions" method="post" action="<?= e($form_action) ?>">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="withdraw">
+            <button type="submit" class="btn btn-ghost listing-withdraw">Withdraw request</button>
+          </form>
 
         <?php else: ?>
           <?php // State A: before interest. The member's own details are not shared: the owner sees only the request. ?>
           <h2 class="visually-hidden" id="interest-title">Show interest</h2>
           <?php if ($just_withdrawn): ?>
-            <p class="alert listing-withdrawn" role="status"><?= icon('info') ?> <span>Interest withdrawn. <?= e($owner_first) ?> no longer sees your request.</span></p>
+            <p class="alert listing-withdrawn" role="status"><?= icon('info') ?> <span>Request withdrawn. <?= e($owner_first) ?> no longer sees your request.</span></p>
+          <?php endif; ?>
+          <?php if ($is_reserved): ?>
+            <p class="listing-interest-text">Reserved for another member. You can still ask, in case that falls through.</p>
           <?php endif; ?>
           <form method="post" action="<?= e($form_action) ?>">
             <?= csrf_field() ?>
@@ -319,7 +355,7 @@ include __DIR__ . '/../includes/header.php';
             </div>
             <button type="submit" class="btn btn-primary listing-interest-btn">I'm interested</button>
           </form>
-          <p class="listing-privacy"><?= icon('lock') ?> <span>Your contact is not shared. You will see <?= e($owner_first) ?>'s <?= e($shared_words) ?>.</span></p>
+          <p class="listing-privacy"><?= icon('lock') ?> <span>Your contact is not shared. When <?= e($owner_first) ?> accepts, you see the <?= e($shared_words) ?> to arrange <?= e($arrange) ?>.</span></p>
         <?php endif; ?>
       </section>
     </div>

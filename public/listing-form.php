@@ -231,7 +231,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['location'] = 'Choose the town nearest to where the plant can be picked up.';
     }
     if (!$values['share_email'] && !$values['share_phone']) {
-        $errors['share'] = 'Choose at least one way for interested people to contact you.';
+        $errors['share'] = 'Choose at least one way to contact you.';
     }
     // The column sizes of exchange_listings (data-dictionary.md): longer text would be refused by the database
     foreach (['looking_for' => 150, 'size' => 60, 'plant_condition' => 100, 'species' => 150] as $field => $limit) {
@@ -345,7 +345,7 @@ include __DIR__ . '/../includes/header.php';
 <div class="container page">
   <a class="back-link" href="<?= e($back_url) ?>"><?= icon('arrow-left') ?> <?= $is_edit ? 'Back to the listing' : 'Back to the exchange' ?></a>
   <h1 class="form-title"><?= $is_edit ? 'Edit listing' : 'List a plant for exchange' ?></h1>
-  <p class="form-intro">Share a plant or cuttings with the community. Your contact is only shown to people who are interested.</p>
+  <p class="form-intro">Share a plant or cuttings with the community. Your contact is only shown to the member whose request you accept.</p>
 
   <?php if ($errors): ?>
     <?php // role="alert" makes a screen reader announce it as soon as the page opens ?>
@@ -576,9 +576,9 @@ include __DIR__ . '/../includes/header.php';
                 'error'      => $errors['location'] ?? null,
             ]); ?>
 
-            <?php // Contact sharing (p19, element 5): exactly which details an interested member will see ?>
+            <?php // Contact sharing (p19, element 5): exactly which details the accepted member will see ?>
             <fieldset class="field form-fieldset" aria-describedby="share-hint<?= isset($errors['share']) ? ' share-error' : '' ?>">
-              <legend class="field-label">Share with interested people</legend>
+              <legend class="field-label">Share with the member you accept</legend>
               <div class="share-options">
                 <label class="check">
                   <input type="checkbox" name="share_email" value="1"<?= $values['share_email'] ? ' checked' : '' ?>>
@@ -596,7 +596,7 @@ include __DIR__ . '/../includes/header.php';
                   </label>
                 <?php endif; ?>
               </div>
-              <span class="field-hint" id="share-hint">Shown only after someone says "I'm interested".</span>
+              <span class="field-hint" id="share-hint">Nobody sees it before you accept their request.</span>
               <?php if (isset($errors['share'])): ?>
                 <span class="field-error" id="share-error"><?= e($errors['share']) ?></span>
               <?php endif; ?>

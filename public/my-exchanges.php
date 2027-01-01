@@ -36,7 +36,10 @@ $received = array_values(array_filter(
     $mock_received_interests,
     fn ($interest) => $interest['status'] !== 'withdrawn' && isset($listings_by_id[$interest['listing_id']])
 ));
-$received_count = count(array_filter($received, fn ($interest) => $listings_by_id[$interest['listing_id']]['status'] === 'open'));
+$received_count = count(array_filter($received, fn ($interest) => $listings_by_id[$interest['listing_id']]['status'] === 'open' && $interest['status'] !== 'declined'));
+// The accepted request first, then those waiting for an answer (newest first, as they came), the declined ones last
+$status_order = ['accepted' => 0, 'new' => 1, 'seen' => 1, 'declined' => 2];
+usort($received, fn ($a, $b) => [$status_order[$a['status']], $b['created_at']] <=> [$status_order[$b['status']], $a['created_at']]);
 
 // ── Interests sent ──────────────────────────────────────
 // The member's own interest rows, each with the listing it is about (stage B: one query that joins exchange_listings
@@ -51,12 +54,12 @@ foreach ($mock_listing_interests as $interest) {
 usort($sent, fn ($a, $b) => $b['created_at'] <=> $a['created_at']);
 
 // ── Finished exchanges and ratings (p20, element 6) ─────
-// An exchange is a closed listing with an exchanged_with: the member's own (the other person is exchanged_with), or
+// An exchange is finished once the receiver has confirmed it: exchanged_with and exchanged_at are both set. It is the member's own (the other person is exchanged_with), or
 // someone else's that went to the member (exchanged_with is the member). Each side may rate once (p20, UX notes).
 
 $exchanges = [];
 foreach ($mock_listings as $listing) {
-    if ($listing['status'] !== 'closed' || $listing['exchanged_with'] === null) {
+    if ($listing['exchanged_with'] === null || $listing['exchanged_at'] === null) {
         continue;
     }
     if ($listing['user_id'] === $me) {
@@ -101,6 +104,40 @@ function exchange_sentence($exchange)
     return 'You swapped ' . $title . ' with ' . $other . ' on ' . $day . '.';
 }
 
+/** The word and badge for one of the member's own listings. */
+function listing_state($listing)
+{
+    if ($listing['status'] === 'open') {
+        return $listing['accepted_user_id'] === null ? ['label' => 'Open', 'badge' => 'badge-open'] : ['label' => 'Reserved', 'badge' => 'badge-tag'];
+    }
+    if ($listing['exchanged_at'] !== null) {
+        return ['label' => 'Exchanged', 'badge' => 'badge-exchanged'];
+    }
+    return $listing['exchanged_with'] !== null ? ['label' => 'Handed over', 'badge' => 'badge-due'] : ['label' => 'Closed', 'badge' => 'badge-neutral'];
+}
+
+/** Where a request the member sent stands: its badge, and the words on the button that leads to the listing. */
+function request_state($interest, $me)
+{
+    $listing = $interest['listing'];
+    $view    = ['badge' => 'badge-neutral', 'button' => 'View listing'];
+    if ($listing['exchanged_with'] === $me) {
+        return $listing['exchanged_at'] === null
+            ? ['label' => 'Did you receive it?', 'icon' => 'clock', 'badge' => 'badge-due', 'button' => 'Confirm']
+            : ['label' => 'Received', 'icon' => 'check', 'badge' => 'badge-tag', 'button' => 'View listing'];
+    }
+    if ($interest['status'] === 'declined' || $listing['exchanged_with'] !== null) {
+        return ['label' => 'Went to someone else', 'icon' => 'info'] + $view;
+    }
+    if ($listing['status'] !== 'open') {
+        return ['label' => 'Closed by the owner', 'icon' => 'lock'] + $view;
+    }
+    if ($interest['status'] === 'accepted') {
+        return ['label' => 'Accepted', 'icon' => 'check', 'badge' => 'badge-tag', 'button' => 'Contact details'];
+    }
+    return ['label' => $interest['status'] === 'seen' ? 'Seen, waiting for an answer' : 'Waiting for an answer', 'icon' => 'clock'] + $view;
+}
+
 // ── Tabs (p20, element 1) ───────────────────────────────
 // Links with ?tab=, like the Public Profile's tabs, so each tab has an address and works without JavaScript.
 
@@ -137,20 +174,24 @@ $selected_rows = $selected
     ? array_values(array_filter($received, fn ($interest) => $interest['listing_id'] === $selected['id']))
     : [];
 
-// The "All (4)" menu of the table (p20, element 3): all rows, only New ones, or only Seen ones
-$show_options = ['' => 'All', 'new' => 'New', 'seen' => 'Seen'];
+// The "All (4)" menu of the table (p20, element 3): all rows, or only the ones with one status
+$show_options = ['' => 'All', 'new' => 'New', 'seen' => 'Seen', 'accepted' => 'Accepted', 'declined' => 'Declined'];
 $show         = get_text('show');
 if (!array_key_exists($show, $show_options)) {
     $show = '';
 }
-$show_counts = [
-    ''     => count($selected_rows),
-    'new'  => count(array_filter($selected_rows, fn ($interest) => $interest['status'] === 'new')),
-    'seen' => count(array_filter($selected_rows, fn ($interest) => $interest['status'] === 'seen')),
-];
+$show_counts = ['' => count($selected_rows)];
+foreach (array_keys($show_options) as $option) {
+    if ($option !== '') {
+        $show_counts[$option] = count(array_filter($selected_rows, fn ($interest) => $interest['status'] === $option));
+    }
+}
+// The member the selected listing is reserved for, or handed over to and not confirmed yet
+$partner = $selected ? ($mock_users[$selected['accepted_user_id']] ?? null) : null;
+$waiting_for_receiver = $selected && $selected['exchanged_with'] !== null && $selected['exchanged_at'] === null;
 $shown_rows = $show === '' ? $selected_rows : array_values(array_filter($selected_rows, fn ($interest) => $interest['status'] === $show));
 
-// ── Mark as exchanged · Submit rating (Post/Redirect/Get) ──
+// ── Accept · Decline · Handed over · Open again · Submit rating (Post/Redirect/Get) ──
 // Stage B, before anything else: check the CSRF token. The checks below stay, because a hand-made request can skip the
 // form: only an interest in the member's own open listing can be marked, and only a waiting exchange can be rated, once.
 
@@ -160,8 +201,9 @@ $rate_values = [];   // listing id => what was typed, kept when the form comes b
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = post_text('action');
 
-    if ($action === 'exchange') {
-        // Mark as exchanged (p20, element 5): closes the listing, records who it went to and unlocks rating
+    // The owner's answers to a request. Each function checks the owner, the open listing and the request's status in its SQL.
+    $answers = ['accept' => 'accept_interest', 'decline' => 'decline_interest', 'unaccept' => 'unaccept_interest', 'handover' => 'hand_over'];
+    if (isset($answers[$action])) {
         $interest_id = post_text('interest');
         $row = null;
         foreach ($received as $interest) {
@@ -169,11 +211,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $row = $interest;
             }
         }
-        if ($row && $listings_by_id[$row['listing_id']]['status'] === 'open' && mark_exchanged($me, $row['id'])) {
-            header('Location: ' . $tab_url('received', ['listing' => $row['listing_id'], 'exchanged' => 1]) . '#interests');
+        if ($row) {
+            $done = $answers[$action]($me, $row['id']);
+            header('Location: ' . $tab_url('received', ['listing' => $row['listing_id'], 'done' => $done ? $action : null]) . '#interests');
             exit;
         }
         header('Location: ' . $tab_url('received'));
+        exit;
+    }
+
+    if ($action === 'reopen') {
+        // Open again: a listing closed by mistake, or one the receiver never confirmed
+        $listing_id = post_text('listing');
+        if (ctype_digit($listing_id)) {
+            reopen_listing($me, (int) $listing_id);
+        }
+        header('Location: ' . $tab_url('received', ['listing' => $listing_id]) . '#interests');
         exit;
     }
 
@@ -204,10 +257,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // ── Messages after a redirect ───────────────────────────
-// Each is shown only when the data agrees, so a hand-made ?exchanged=1 or ?rated=5 shows nothing.
+// Each is shown only when the data agrees, so a hand-made ?done=accept or ?rated=5 shows nothing.
 
-$just_exchanged = get_text('exchanged') === '1' && $selected && $selected['status'] === 'closed'
-                  && isset($exchanges[$selected['id']]) && isset($waiting[$selected['id']]);
+$done_text = '';
+if ($partner && get_text('done') === 'accept' && $selected['status'] === 'open') {
+    $done_text = 'Accepted. @' . $partner['username'] . ' now sees your contact details, and the listing shows as reserved.';
+} elseif ($partner && get_text('done') === 'handover' && $waiting_for_receiver) {
+    $done_text = 'Handed over. You can rate each other as soon as @' . $partner['username'] . ' confirms.';
+}
 $rated_param    = get_text('rated');
 $just_rated     = null;
 foreach ($given as $rating) {
@@ -266,17 +323,12 @@ include __DIR__ . '/../includes/header.php';
               'title'   => 'No listings yet',
               'text'    => 'List a plant to swap it or give it away. The people who are interested appear here.',
               'actions' => [['label' => 'List a plant', 'href' => 'listing-form.php', 'icon' => 'plus'],
-                            ['label' => 'Browse the exchange', 'href' => 'exchange.php', 'icon' => 'repeat']],
+                            ['label' => 'Browse the exchange', 'href' => 'community.php?tab=exchange', 'icon' => 'repeat']],
           ]); ?>
         </section>
       <?php else: ?>
-        <?php if ($just_exchanged): ?>
-          <?php $partner = $exchanges[$selected['id']]['other']; ?>
-          <p class="alert alert-success exchanges-alert" role="status">
-            <?= icon('check') ?>
-            <span>Marked as exchanged with @<?= e($partner['username']) ?>. The listing is closed.
-              <a href="<?= e($tab_url('ratings')) ?>#rate-<?= e($selected['id']) ?>">Rate @<?= e($partner['username']) ?></a></span>
-          </p>
+        <?php if ($done_text !== ''): ?>
+          <p class="alert alert-success exchanges-alert" role="status"><?= icon('check') ?> <span><?= e($done_text) ?></span></p>
         <?php endif; ?>
 
         <?php // Listing selector (p20, element 2): open and exchanged listings; the chosen one fills the table ?>
@@ -290,11 +342,10 @@ include __DIR__ . '/../includes/header.php';
                 <span class="picker-text">
                   <span class="picker-title"><?= e($listing['title']) ?></span>
                   <span class="picker-meta">
+                    <span class="badge <?= e(listing_state($listing)['badge']) ?>"><?= e(listing_state($listing)['label']) ?></span>
                     <?php if ($listing['status'] === 'open'): ?>
-                      <span class="badge badge-open">Open</span>
                       <?= e($listing['interest_count'] > 0 ? $listing['interest_count'] . ' interested' : 'No interest yet') ?>
-                    <?php else: ?>
-                      <span class="badge badge-exchanged">Exchanged</span>
+                    <?php elseif ($listing['exchanged_at'] !== null): ?>
                       <?= e(format_day($listing['exchanged_at'])) ?>
                     <?php endif; ?>
                   </span>
@@ -314,6 +365,7 @@ include __DIR__ . '/../includes/header.php';
                 <summary class="btn btn-secondary btn-sm"><?= e($show_options[$show]) ?> (<?= e($show_counts[$show]) ?>) <?= icon('chevron-down') ?></summary>
                 <div class="menu-panel menu-panel-right">
                   <?php foreach ($show_options as $value => $label): ?>
+                    <?php if ($value !== '' && $show_counts[$value] === 0) { continue; }   // no menu lines that lead to nothing ?>
                     <a class="menu-item" href="<?= e($tab_url('received', ['listing' => $selected['id'], 'show' => $value])) ?>#interests"<?= $value === $show ? ' aria-current="page"' : '' ?>><?= e($label) ?> (<?= e($show_counts[$value]) ?>)</a>
                   <?php endforeach; ?>
                 </div>
@@ -323,6 +375,19 @@ include __DIR__ . '/../includes/header.php';
 
           <?php if ($selected['status'] === 'closed' && isset($exchanges[$selected['id']])): ?>
             <p class="interests-closed"><?= icon('lock') ?> <span><?= exchange_sentence($exchanges[$selected['id']]) ?> The listing is closed.</span></p>
+          <?php endif; ?>
+
+          <?php // Closed, but not finished: the owner can open the listing again ?>
+          <?php if ($selected['status'] === 'closed' && $selected['exchanged_at'] === null): ?>
+            <form class="interests-pending" method="post" action="<?= e($tab_url('received')) ?>">
+              <?= csrf_field() ?>
+              <input type="hidden" name="action" value="reopen">
+              <input type="hidden" name="listing" value="<?= e($selected['id']) ?>">
+              <p><?= icon($waiting_for_receiver ? 'clock' : 'lock') ?> <span><?= $waiting_for_receiver
+                  ? 'Waiting for @' . e($partner['username'] ?? 'the other member') . ' to confirm that the plant arrived.'
+                  : 'You closed this listing without an exchange.' ?></span></p>
+              <button type="submit" class="btn btn-secondary btn-sm">Open again</button>
+            </form>
           <?php endif; ?>
 
           <?php if ($shown_rows): ?>
@@ -361,19 +426,31 @@ include __DIR__ . '/../includes/header.php';
                       <?php // New rows keep a terracotta tag until the owner has seen them (p20, UX notes) ?>
                       <?php if ($interest['status'] === 'new'): ?>
                         <span class="badge badge-due">New</span>
+                      <?php elseif ($interest['status'] === 'accepted'): ?>
+                        <span class="badge badge-tag"><?= icon('check') ?> Accepted</span>
                       <?php else: ?>
-                        <span class="badge badge-neutral">Seen</span>
+                        <span class="badge badge-neutral"><?= $interest['status'] === 'declined' ? 'Declined' : 'Seen' ?></span>
                       <?php endif; ?>
                     </td>
                     <td class="interest-action">
-                      <?php if ($selected['status'] === 'open'): ?>
-                        <form method="post" action="<?= e($tab_url('received', ['listing' => $selected['id']])) ?>">
+                      <?php if ($selected['status'] === 'open' && $interest['status'] !== 'declined'): ?>
+                        <?php // One form, two buttons: the pressed button's own value is sent as "action". Accept is offered
+                              // only while the listing is not reserved for someone. ?>
+                        <form class="interest-buttons" method="post" action="<?= e($tab_url('received', ['listing' => $selected['id']])) ?>">
                           <?= csrf_field() ?>
-                          <input type="hidden" name="action" value="exchange">
                           <input type="hidden" name="interest" value="<?= e($interest['id']) ?>">
-                          <button type="submit" class="btn btn-secondary btn-sm">Mark as exchanged<span class="visually-hidden"> with @<?= e($interest['username']) ?></span></button>
+                          <?php $to_whom = '<span class="visually-hidden">: @' . e($interest['username']) . '</span>'; ?>
+                          <?php if ($interest['status'] === 'accepted'): ?>
+                            <button type="submit" class="btn btn-primary btn-sm" name="action" value="handover">Handed over<?= $to_whom ?></button>
+                            <button type="submit" class="btn btn-ghost btn-sm" name="action" value="unaccept">Cancel<?= $to_whom ?></button>
+                          <?php else: ?>
+                            <?php if (!$partner): ?>
+                              <button type="submit" class="btn btn-secondary btn-sm" name="action" value="accept">Accept<?= $to_whom ?></button>
+                            <?php endif; ?>
+                            <button type="submit" class="btn btn-ghost btn-sm" name="action" value="decline">Decline<?= $to_whom ?></button>
+                          <?php endif; ?>
                         </form>
-                      <?php elseif ($interest['user_id'] === $selected['exchanged_with']): ?>
+                      <?php elseif ($interest['user_id'] === $selected['exchanged_with'] && $selected['exchanged_at'] !== null): ?>
                         <span class="badge badge-tag"><?= icon('check') ?> <?= $selected['type'] === 'free' ? 'Given' : 'Exchanged' ?></span>
                       <?php endif; ?>
                     </td>
@@ -409,11 +486,10 @@ include __DIR__ . '/../includes/header.php';
                 <h2 class="exchange-row-title"><a href="<?= e(url('listing.php?id=' . $listing['id'])) ?>"><?= e($listing['title']) ?></a></h2>
                 <p class="exchange-row-meta">
                   <span class="badge badge-type-<?= e($listing['type']) ?>"><?= icon($type['icon']) ?> <?= e($type['label']) ?></span>
+                  <span class="badge <?= e(listing_state($listing)['badge']) ?>"><?= e(listing_state($listing)['label']) ?></span>
                   <?php if ($listing['status'] === 'open'): ?>
-                    <span class="badge badge-open">Open</span>
                     <span>Posted <?= e(format_day($listing['created_at'])) ?> · <?= e(count_words($listing['interest_count'], 'person', 'people')) ?> interested</span>
-                  <?php else: ?>
-                    <span class="badge badge-exchanged">Exchanged</span>
+                  <?php elseif ($listing['exchanged_at'] !== null): ?>
                     <span><?= e(format_day($listing['exchanged_at'])) ?><?php if (isset($exchanges[$listing['id']])): ?> · with @<?= e($exchanges[$listing['id']]['other']['username']) ?><?php endif; ?></span>
                   <?php endif; ?>
                 </p>
@@ -430,13 +506,13 @@ include __DIR__ . '/../includes/header.php';
       <?php endif; ?>
 
     <?php elseif ($tab === 'sent'): ?>
-      <?php // ── Interests sent: the member as the requester. The owner's contact details are on each listing (P11). ── ?>
+      <?php // ── Interests sent: the member as the requester. Contact details, once accepted, are on the listing (P11). ── ?>
       <?php if (!$sent): ?>
         <section class="panel">
           <?php partial('empty-state', [
               'title'   => 'No interest sent yet',
               'text'    => 'When you tap "I\'m interested" on a listing, it appears here with the owner\'s answer.',
-              'actions' => [['label' => 'Browse the exchange', 'href' => 'exchange.php', 'icon' => 'repeat']],
+              'actions' => [['label' => 'Browse the exchange', 'href' => 'community.php?tab=exchange', 'icon' => 'repeat']],
           ]); ?>
         </section>
       <?php else: ?>
@@ -448,13 +524,8 @@ include __DIR__ . '/../includes/header.php';
               <div class="exchange-row-text">
                 <h2 class="exchange-row-title"><a href="<?= e(url('listing.php?id=' . $listing['id'])) ?>"><?= e($listing['title']) ?></a></h2>
                 <p class="exchange-row-meta">
-                  <?php if ($listing['status'] !== 'open'): ?>
-                    <span class="badge badge-neutral">Closed</span>
-                  <?php elseif ($interest['status'] === 'new'): ?>
-                    <span class="badge badge-neutral">Not opened yet</span>
-                  <?php else: ?>
-                    <span class="badge badge-tag"><?= icon('eye') ?> Seen by the owner</span>
-                  <?php endif; ?>
+                  <?php $state = request_state($interest, $me); ?>
+                  <span class="badge <?= e($state['badge']) ?>"><?= icon($state['icon']) ?> <?= e($state['label']) ?></span>
                   <span>Sent <?= e(format_day($interest['created_at'])) ?> · @<?= e($listing['username']) ?></span>
                   <?php partial('rating', ['rating' => $listing]); ?>
                 </p>
@@ -463,7 +534,7 @@ include __DIR__ . '/../includes/header.php';
                 <?php endif; ?>
               </div>
               <div class="exchange-row-actions">
-                <a class="btn btn-secondary btn-sm" href="<?= e(url('listing.php?id=' . $listing['id'])) ?>#summary"><?= $listing['status'] === 'open' ? 'Contact details' : 'View listing' ?><span class="visually-hidden"> for <?= e($listing['title']) ?></span></a>
+                <a class="btn <?= $state['button'] === 'View listing' ? 'btn-secondary' : 'btn-primary' ?> btn-sm" href="<?= e(url('listing.php?id=' . $listing['id'])) ?>#summary"><?= e($state['button']) ?><span class="visually-hidden"> for <?= e($listing['title']) ?></span></a>
               </div>
             </li>
           <?php endforeach; ?>

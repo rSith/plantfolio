@@ -312,7 +312,8 @@ CREATE TABLE listing_interests (
     listing_id INT UNSIGNED NOT NULL,
     user_id    INT UNSIGNED NOT NULL,
     message    VARCHAR(500) NULL DEFAULT NULL,
-    status     ENUM('new','seen','withdrawn') NOT NULL DEFAULT 'new',
+    status     ENUM('new','seen','accepted','declined','withdrawn') NOT NULL DEFAULT 'new',
+    responded_at DATETIME NULL DEFAULT NULL,   -- when the owner accepted or declined
     created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uq_interests_listing_user (listing_id, user_id),
