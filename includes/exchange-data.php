@@ -348,17 +348,20 @@ function withdraw_interest(int $user_id, int $listing_id): void
 /**
  * Accept one request: the listing is now reserved for that member, and only they see the contact details. At most one
  * request per listing can be accepted. FOR UPDATE locks the listing's row, so two Accept clicks at the same moment wait
- * for each other and the second one finds the listing already reserved. Returns true when the request was accepted.
+ * for each other and the second one finds the listing already reserved. The listing is found first and locked alone: if
+ * each click locked its own request as well, they could wait for each other forever (a deadlock). Returns true when the
+ * request was accepted.
  */
 function accept_interest(int $owner_id, int $interest_id): bool
 {
+    $stmt = db()->prepare('SELECT listing_id FROM listing_interests WHERE id = :id');
+    $stmt->execute(['id' => $interest_id]);
+    $wanted_id = (int) $stmt->fetchColumn();
+
     db()->beginTransaction();
     try {
-        $stmt = db()->prepare(
-            "SELECT l.id FROM exchange_listings l JOIN listing_interests i ON i.listing_id = l.id
-             WHERE i.id = :interest_id AND l.user_id = :owner_id AND l.status = 'open' FOR UPDATE"
-        );
-        $stmt->execute(['interest_id' => $interest_id, 'owner_id' => $owner_id]);
+        $stmt = db()->prepare("SELECT id FROM exchange_listings WHERE id = :id AND user_id = :owner_id AND status = 'open' FOR UPDATE");
+        $stmt->execute(['id' => $wanted_id, 'owner_id' => $owner_id]);
         $listing_id = $stmt->fetchColumn();
 
         $taken = db()->prepare("SELECT 1 FROM listing_interests WHERE listing_id = :listing_id AND status = 'accepted' LIMIT 1 FOR UPDATE");
