@@ -179,7 +179,7 @@ document.querySelectorAll('input[type="file"][data-photo-input]').forEach((input
   const hint = document.getElementById(input.dataset.photoHint);
   const preview = document.getElementById(input.dataset.photoPreview);
   const hintHtml = hint ? hint.innerHTML : '';   // the page's own words (and icon), put back when the choice is undone
-  const previewSrc = preview ? preview.getAttribute('src') : null;   // a photo already there (Edit), or none
+  const previewSrc = preview && !preview.hidden ? preview.getAttribute('src') : null;   // a photo already there (Edit), or none
   const previewAlt = preview ? preview.alt : '';
   if (hint) {
     hint.setAttribute('aria-live', 'polite');   // a screen reader hears the file name or the error

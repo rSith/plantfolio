@@ -1,6 +1,6 @@
 <?php
 // Live username check for Sign up (CORE-08): GET ?username=kasun.silva → {"available": true, "message": "…"}.
-// Called by assets/js/register.js while the visitor types. It only helps: register.php checks again on submit.
+// Called by assets/js/username-check.js while the visitor types. It only helps: register.php checks again on submit.
 // Read-only, so no CSRF token is needed. Whether a username is taken is public anyway (user.php?u=… shows every member).
 
 require_once __DIR__ . '/../../includes/helpers.php';

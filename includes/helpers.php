@@ -236,6 +236,12 @@ function photo_url($photo)
     return url((str_starts_with((string) $photo, 'mock/') ? 'assets/img/' : 'uploads/') . $photo);
 }
 
+/** One see-through pixel: the src of a photo preview that is still hidden, because an <img> must always have a src. */
+function blank_image()
+{
+    return 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=';
+}
+
 /**
  * First letters of the first and last name, for avatars without a photo: "Nimali Perera" gives "NP".
  * The mb_ functions count letters, not bytes, so Sinhala and Tamil names work too.

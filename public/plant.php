@@ -350,7 +350,7 @@ include __DIR__ . '/../includes/header.php';
           <?php if ($is_owner): ?>
             <div>
               <dt><?= icon($plant['is_public'] ? 'eye' : 'lock') ?> Visibility</dt>
-              <dd><?= $plant['is_public'] ? 'Public · shown in Explore' : 'Private · only you can see it' ?></dd>
+              <dd><?= $plant['is_public'] ? 'Public · shown in Community' : 'Private · only you can see it' ?></dd>
             </div>
           <?php endif; ?>
           <?php if ($plant['is_public']): ?>
@@ -464,7 +464,7 @@ include __DIR__ . '/../includes/header.php';
           <div class="field">
             <span class="field-label" id="story-photo-label">Photo <span class="field-optional">(optional)</span></span>
             <div class="story-photo-field">
-              <img class="story-photo-preview" alt="Chosen photo" data-photo-preview hidden>
+              <img src="<?= e(blank_image()) ?>" class="story-photo-preview" alt="Chosen photo" data-photo-preview hidden>
               <label class="btn btn-secondary btn-sm" for="story-photo"><?= icon('camera') ?> <span data-photo-button>Add a photo</span></label>
               <input class="visually-hidden" type="file" id="story-photo" name="photo" accept="image/jpeg,image/png"
                      aria-labelledby="story-photo-label" aria-describedby="story-photo-hint">
@@ -513,7 +513,7 @@ include __DIR__ . '/../includes/header.php';
         <div class="modal-body photo-form-body">
           <?php // The <label> is the drop area: a click anywhere on it opens the file picker ?>
           <label class="dropzone photo-drop" for="new-photo" data-photo-drop>
-            <img class="photo-drop-preview" alt="The chosen photo" data-photo-preview hidden>
+            <img src="<?= e(blank_image()) ?>" class="photo-drop-preview" alt="The chosen photo" data-photo-preview hidden>
             <span class="photo-drop-empty" data-photo-empty>
               <span class="dropzone-icon"><?= icon('image-up') ?></span>
               <span class="dropzone-title">Choose a photo</span>

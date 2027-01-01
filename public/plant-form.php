@@ -468,7 +468,7 @@ include __DIR__ . '/../includes/header.php';
           <?php else: ?>
           <label class="dropzone" for="plant-photo">
             <?php // app.js shows the chosen photo here (data-photo-preview); components.css then hides the words ?>
-            <img class="dropzone-preview" id="plant-photo-preview" alt="" hidden>
+            <img src="<?= e(blank_image()) ?>" class="dropzone-preview" id="plant-photo-preview" alt="" hidden>
             <span class="dropzone-icon"><?= icon('image-up') ?></span>
             <span class="dropzone-title">Add a photo of your plant</span>
             <span class="dropzone-text">Drag it here, browse, or use your phone camera</span>
@@ -705,7 +705,7 @@ include __DIR__ . '/../includes/header.php';
           <div class="visibility-options">
             <label class="check">
               <input type="radio" name="is_public" value="1"<?= $values['is_public'] ? ' checked' : '' ?>>
-              <span><strong>Public</strong> <span class="text-small">· shown in Explore</span></span>
+              <span><strong>Public</strong> <span class="text-small">· shown in Community</span></span>
             </label>
             <label class="check">
               <input type="radio" name="is_public" value="0"<?= $values['is_public'] ? '' : ' checked' ?>>

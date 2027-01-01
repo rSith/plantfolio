@@ -165,7 +165,7 @@ include __DIR__ . '/../includes/header.php';
                    minlength="3" maxlength="30" pattern="[a-z0-9._]+" required<?= $field_attributes('username', 'username-hint username-status') ?>>
           </div>
           <span class="field-hint" id="username-hint">Lowercase letters, numbers, dots and underscores. It becomes your profile link.</span>
-          <?php // Filled by register.js while typing (CORE-08). aria-live: a screen reader reads each new answer. ?>
+          <?php // Filled by username-check.js while typing (CORE-08). aria-live: a screen reader reads each new answer. ?>
           <p class="field-hint username-status" id="username-status" aria-live="polite"
              data-username-status data-check-url="<?= e(url('api/check-username.php')) ?>"></p>
           <?php if (isset($errors['username'])): ?>

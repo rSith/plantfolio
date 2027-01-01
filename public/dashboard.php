@@ -131,8 +131,7 @@ include __DIR__ . '/../includes/header.php';
           <?php if (!$current_user['dashboard_reminders']): ?>
             <p class="panel-empty"><?= icon('bell') ?> Care tasks are hidden here. <a href="<?= e(url('settings.php#reminders')) ?>">Show them in Settings</a></p>
           <?php elseif ($care_count > 0): ?>
-            <?php // Three tasks show; more scroll inside the box, with no scrollbar drawn (.scroll-quiet) ?>
-            <div class="care-list scroll-quiet">
+            <div class="care-list">
               <?php foreach ($mock_reminders as $reminder): ?>
                 <?php partial('care-row', ['reminder' => $reminder]); ?>
               <?php endforeach; ?>

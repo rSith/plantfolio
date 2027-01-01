@@ -200,7 +200,7 @@ include __DIR__ . '/../includes/header.php';
           <h2 class="visually-hidden">Your photo</h2>
           <label class="dropzone" for="tool-photo">
             <?php // app.js shows the chosen photo here (data-photo-preview); components.css then hides the words ?>
-            <img class="dropzone-preview" id="tool-photo-preview" alt="" hidden>
+            <img src="<?= e(blank_image()) ?>" class="dropzone-preview" id="tool-photo-preview" alt="" hidden>
             <span class="dropzone-icon"><?= icon('image-up') ?></span>
             <span class="dropzone-title">Add a photo of an affected leaf</span>
             <span class="dropzone-text">One leaf, close up and sharp, in daylight</span>
