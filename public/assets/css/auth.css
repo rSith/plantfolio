@@ -177,6 +177,11 @@
   width: 100%;
 }
 
+.auth-privacy {
+  margin: var(--space-12) 0 0;
+  text-align: center;
+}
+
 /* ── Community panel ────────────────────────────────── */
 /* The Landing page's painted wall. Phones see only the member's story entry, so the page stays short; from 1024px the
    plant stands at the bottom, and when the panel is tall (Sign up) a second one hangs from the top. */

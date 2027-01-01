@@ -496,7 +496,7 @@ include __DIR__ . '/../includes/header.php';
       <?php // Delete account (p22, element 6): kept apart in a red card, and always confirmed in a dialog (S6, week 5) ?>
       <section class="settings-card settings-card-danger" id="delete" aria-labelledby="delete-title">
         <h2 class="settings-card-title" id="delete-title">Delete account</h2>
-        <p class="settings-card-intro">Removes your plants, listings and ratings for good.</p>
+        <p class="settings-card-intro">Removes your account, plants, photos and listings for good.</p>
         <?php // Opens the confirmation popup below (app.js, data-dialog) ?>
         <button type="button" class="btn btn-danger btn-sm" data-dialog="delete-account" aria-haspopup="dialog"><?= icon('trash-2') ?> Delete account</button>
       </section>
@@ -516,7 +516,7 @@ include __DIR__ . '/../includes/header.php';
         <button class="icon-btn" formmethod="dialog" formnovalidate aria-label="Close"><?= icon('x') ?></button>
       </div>
       <div class="modal-body">
-        <p>Your plants, stories, listings and ratings are deleted too. This can’t be undone.</p>
+        <p>Your plants, photos, stories, listings and the ratings you received are deleted too. Ratings you wrote about others stay, without your name. This can’t be undone.</p>
         <div class="field">
           <label class="field-label" for="delete-password">Your password</label>
           <input class="input" type="password" id="delete-password" name="current_password" autocomplete="current-password" required<?= $field_attributes('delete_password') ?>>

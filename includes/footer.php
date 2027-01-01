@@ -2,11 +2,13 @@
 // Page frame, bottom half: closes <main>, then prints the footer and the phone bottom bar (CORE-06).
 // Included last by every page. It reuses $show_bottom_bar, $area and $profile_url, which includes/header.php set.
 
-// The three links named on wireframe p4. They are the three sections of one page, about.php.
+// About, guidelines and help are sections of one page, about.php (wireframe p4). Privacy and Terms have their own.
 $footer_links = [
     ['label' => 'About',                'href' => 'about.php#about'],
     ['label' => 'Community guidelines', 'href' => 'about.php#guidelines'],
-    ['label' => 'Contact',              'href' => 'about.php#contact'],
+    ['label' => 'Privacy',              'href' => 'privacy.php'],
+    ['label' => 'Terms',                'href' => 'terms.php'],
+    ['label' => 'Help',                 'href' => 'about.php#contact'],
 ];
 
 // The phone bar, left and right of the round "+" button (wireframe p23).
