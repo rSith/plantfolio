@@ -16,8 +16,8 @@ development, so teach as you build.
 
 | | |
 |---|---|
-| **Done** | Week 0: proposal · wireframes · Figma · repo. **Stage F** (11 Nov 2026): every page UI. **Stage B** (12 Nov): all pages wired to PHP + MySQL (18 tables). **Stage M** (12 Nov): Identifier and Health Check on the Pl@ntNet API through Flask (D26, D27), AI care guide with Ollama. Full QA pass, 16 bugs fixed ([`QA_REPORT.md`](QA_REPORT.md)); release cleanup (stage F previews and Vercel files removed) |
-| **Current stage** | **D — test, report, submit**: real phones, usability test, report, hosting on ProFreeHost ([`docs/SETUP.md`](docs/SETUP.md)) |
+| **Done** | Week 0: proposal · wireframes · Figma · repo. **Stage F** (11 Nov 2026): every page UI. **Stage B** (12 Nov): all pages wired to PHP + MySQL (18 tables). **Stage M** (12 Nov): Identifier and Health Check on the Pl@ntNet API through Flask (D26, D27), AI care guide with Ollama. Full QA pass, 16 bugs fixed ([`QA_REPORT.md`](QA_REPORT.md)); release cleanup (stage F previews and Vercel files removed). **CMIS 3124 improvements** (1 Jan 2027, branch `feature/cmis3124-improvements`): audit, 12 improvements, reports in [`docs/cmis3124/`](docs/cmis3124/06-final-report.md) |
+| **Current stage** | **D — test, report, submit**: real phones and usability test ([`docs/usability-test.md`](docs/usability-test.md)), report, hosting on ProFreeHost ([`docs/SETUP.md`](docs/SETUP.md)) |
 | **Next stages** | Release `v1.0` · own disease model only if time allows |
 | **Build order** | [`docs/ROADMAP.md`](docs/ROADMAP.md) — follow it week by week |
 | **Task definitions** | PlantFolio Task Sheet (IDs like `CORE-14`, `COM-07`, `ML-12`) |
@@ -33,7 +33,7 @@ development, so teach as you build.
 | Pages | **Plain PHP 8+**, one `.php` file per page in `public/` | No framework (no Laravel/CodeIgniter) |
 | Styling | **Hand-written CSS** with custom properties (design tokens) | No Bootstrap or Tailwind — our design system is custom |
 | Scripts | **Vanilla JavaScript** (ES6, `fetch()`) | No React, Vue, jQuery or build tools |
-| Fonts & icons | Lora + Poppins (Google Fonts) · Lucide icons | |
+| Fonts & icons | Yaldevi (Google Fonts) · Lucide icons | |
 | Database | **MySQL** (InnoDB, utf8mb4) through **PDO** prepared statements | No ORM |
 | Local server | **XAMPP** (Apache + PHP + MySQL) | |
 | ML service | **Python 3.10+, Flask, TensorFlow/Keras**, trained on Google Colab | Separate service, called from PHP with cURL |
@@ -51,7 +51,7 @@ Ollama is approved (11 Nov 2026) only for the AI care guide. No paid LLM APIs an
 ```
 Browser ──HTTP──▶ PHP pages (public/*.php)
                      │  require includes/  (db, auth, header, flash)  ·  render partials/
-                     ├──PDO──▶ MySQL (18 tables)
+                     ├──PDO──▶ MySQL (21 tables)
                      ├──saves──▶ public/uploads/  (resized photos)
                      ├──cURL──▶ Flask ML service (localhost:5000)  /predict/species · /predict/disease
                      └──cURL──▶ Ollama LLM (localhost:11434)  /api/generate  → AI care guide
@@ -89,10 +89,11 @@ PlantFolio/
 │   ├── mock-data.php       # frontend stage only: arrays shaped like DB rows
 │   ├── header.php · footer.php · flash.php · helpers.php
 │   ├── care-guide.php · community-data.php · reminder-form.php   # page logic shared between pages
-│   ├── db.php · auth.php · upload.php · ml-client.php · llm-client.php   # backend + ML stages
+│   ├── garden-data.php · exchange-data.php   # every query: one function per question
+│   ├── db.php · auth.php · upload.php · limits.php · ml-client.php · llm-client.php   # backend + ML stages
 ├── partials/               # reusable UI pieces (plant-card.php, listing-card.php …)
 ├── config/                 # config.example.php (committed) · config.php (git-ignored)
-├── database/               # schema.sql · seed.sql · erd.png · species.csv
+├── database/               # schema.sql · seed.sql · migrations/ (changes for a database that has data) · data-dictionary.md
 ├── ml-service/             # Flask app, notebooks/, models/ (git-ignored)
 ├── docs/                   # proposal, wireframes, ROADMAP, conventions, report drafts
 └── .github/                # pull-request template
@@ -119,7 +120,9 @@ Don't add top-level folders or move files without asking — teammates' READMEs 
 | P13 | My Exchanges | `my-exchanges.php` | Login | p20 | Functional |
 | P14 | Public Profile | `user.php?u=` | Public | p21 | Warm |
 | P15 | Settings | `settings.php` | Login | p22 | Functional |
-| — | About · Community guidelines · Contact | `about.php` | Public | not in the wireframes | Warm |
+| — | About · Community guidelines · Help | `about.php` | Public | not in the wireframes | Warm |
+| — | Privacy · Terms | `privacy.php`, `terms.php` | Public | not in the wireframes | Warm |
+| — | For search engines | `sitemap.php` (`/sitemap.xml`), `robots.php` (`/robots.txt`) | Public | — | — |
 
 Explore and Exchange were merged into one page, **Community**, on 11 Nov 2026; `explore.php` and `exchange.php` now only
 redirect (301) to it, keeping their query string.
@@ -135,8 +138,14 @@ redirect (301) to it, keeping their query string.
 - Story entries look different by `health_logs.type` (`note`, `photo`, `care`, `health_check`, `milestone`),
   drawn by `partials/story-entry.php`. Reminders have **Done**, which adds a `care` entry and moves the next date on.
 
+**Exchange (P10–P13) decisions, 1 Jan 2027** (these replace the wireframe where they differ):
+- "I'm interested" is a request. Nobody sees contact details until the owner **accepts**; one request per listing can be accepted.
+- `listing_interests.status`: `new`, `seen`, `accepted`, `declined` (final), `withdrawn`. An open listing with an accepted request shows **Reserved**.
+- The owner presses **Handed over**, the receiver confirms, and only then is `exchanged_at` set and can both rate.
+- Exchange only: no cart, no prices, no payment. Saved listings are the "for later" list.
+
 `about.php` is an extra page: the footer links (wireframe p4) and the sign-up checkbox (p9) need somewhere to
-lead. It has three sections, `#about`, `#guidelines` and `#contact`. Its contact details are samples until final delivery.
+lead. It has three sections, `#about`, `#guidelines` and `#contact` (Help). There is no contact email, by decision (1 Jan 2027).
 
 Shared states S1–S6 (empty garden, analysing, low confidence, rate modal, log-update modal,
 confirm + toast) are on wireframe p24; mobile layouts on p23. The log-update modal (S5) is now the
@@ -177,21 +186,23 @@ Put these in `public/assets/css/variables.css` and use the variables everywhere 
 
 | Token | Hex | Use |
 |---|---|---|
-| Forest | `#2E4A2B` | Headings, logo, selected states |
-| Leaf | `#4A7043` | Primary buttons, links, bars (5.7:1 with white) |
-| Sage | `#E4ECDC` | Tags, tints, highlighted areas |
-| Cream | `#F7F4EC` | Page background |
+| Forest | `#12342B` | Headings, logo, selected states |
+| Leaf | `#2C6A4F` | Primary buttons, links, bars (6.4:1 with white) |
+| Sage | `#DBE9E3` | Tags, tints, highlighted areas |
+| Page | `#F1F6F3` | Page background |
 | Terracotta | `#B5552F` | Accent, "due today" |
-| Ink | `#2B2B28` | Body text |
-| Muted | `#6E6C62` | Secondary text |
-| Line | `#E6E0D2` | Borders and dividers |
+| Ink | `#1C2B26` | Body text |
+| Muted | `#56645E` | Secondary text |
+| Line | `#D6E1DB` | Borders and dividers |
+
+*These are "The windowsill" colours of the December 2026 UI upgrade; `variables.css` is the source.*
 
 **Health status** (always shown with its word, never colour alone):
 Thriving `#2F6E3C` on `#E3F1E4` · Stable `#3F5F84` on `#E4ECF5` · Needs attention `#8A5A0B` on `#FBEFD5` · Sick `#9A3524` on `#F7E0DA`.
 Database values: `thriving`, `stable`, `needs_attention`, `sick`. Red is used only for overdue care; terracotta for due today.
 
-- **Type:** Lora 600 for display (46), H1 (32), H2 (24), plant names and italic scientific names ·
-  Poppins for everything functional — H3 600/18, body 400/14–15 line-height 1.6, small 12–13, labels 600/12 caps.
+- **Type:** Yaldevi for everything (`--font-display`, `--font-body`): hero 44–96, display 46, H1 34, H2 26, H3 19, body 16,
+  small 14, label 13. Scientific names in italics.
 - **Layout:** 8-point spacing (4, 8, 12, 16, 24, 32, 48) · corners: inputs 10 px, cards 14 px, badges fully round ·
   12-column grid, 1040 px content, 24 px gutters.
 - **Breakpoints (mobile-first):** base styles for phones, `min-width: 768px` tablet, `min-width: 1024px` desktop.
@@ -227,9 +238,11 @@ Until `docs/conventions.md` (task DES-11) is written, follow these:
 - **Passwords:** `password_hash()` / `password_verify()`; one generic login error; lock for 15 min after 5 failures.
 - **Sessions:** `session_regenerate_id(true)` on login; logout destroys the session.
 - **CSRF:** a per-session token in every POST form, checked on every POST.
+- **Scripts:** the Content-Security-Policy in `helpers.php` runs only our own `.js` files. No inline `<script>`, `onclick` or outside script; a new outside source must be added there on purpose.
+- **Limits:** `limits.php` counts sign-ups, AI photos and new care guides per hour. A password change ends all other sessions (`users.session_version`).
 - **Access:** `require_login()` on private pages; check **ownership** before every edit or delete (try another user's ID in the URL).
 - **Uploads:** check MIME with `finfo` (JPG/PNG), max 5 MB, random file names, resize to 1600 px, never execute uploaded files.
-- **Privacy:** contact details appear only after "I'm interested", and only the fields the owner chose; private plants return Not found to others.
+- **Privacy:** contact details appear only after the owner accepts a request (`listing_contact()`), and only the fields the owner chose; private plants return Not found to others.
 - **Secrets:** real credentials only in `config/config.php` (git-ignored). Never commit passwords, API keys, uploads, datasets or model files.
 
 ---
@@ -319,7 +332,7 @@ the PlantFolio folder.
 - [ ] XAMPP Apache running (MySQL too from stage B); repo cloned into `C:/xampp/htdocs/plantfolio`
 - [ ] `config/config.php` created from `config/config.example.php`
 - [ ] Site opens at <http://localhost/plantfolio/public/>
-- [ ] Stage B: database `plantfolio` created and `database/schema.sql` + `seed.sql` imported
+- [ ] Stage B: database `plantfolio` created and `database/schema.sql` + `seed.sql` imported (an older database: back up, then `database/migrations/`)
 - [ ] Stage M: `ml-service/venv` created and `pip install -r requirements.txt` done
 - [ ] AI care guide (stage B): Ollama running (<http://localhost:11434> shows "Ollama is running") and
       `ollama pull llama3.2` done

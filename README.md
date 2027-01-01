@@ -3,15 +3,16 @@
 
 A mobile-responsive web platform where plant lovers build a profile for every plant they own, track its health, trade plants with others, and diagnose problems from a photo. Built for the **Plant Care & Exchange Community** coursework brief — B.Sc. (Hons) Computer Science, Wayamba University of Sri Lanka — and extended with two machine-learning features: plant species recognition and plant disease detection.
 
-> **Status — 12 Nov 2026:** all 15 pages are built and wired to PHP + MySQL; the Plant Identifier and Health Check work
-> through the Pl@ntNet API, the AI care guide through a local LLM (Ollama). A full QA pass is done ([`QA_REPORT.md`](QA_REPORT.md)).
-> **Next:** testing on real phones, the usability test, the report and the release.
+> **Status — 1 Jan 2027:** all 15 wireframe pages, plus About, Privacy and Terms, are built and wired to PHP + MySQL. The Plant
+> Identifier and Health Check work through the Pl@ntNet API, the AI care guide through a local LLM (Ollama). The site was checked
+> and improved against the CMIS 3124 module: see [`docs/cmis3124/`](docs/cmis3124/06-final-report.md).
+> **Next:** the usability test and real phones ([`docs/usability-test.md`](docs/usability-test.md)), the report and the release.
 > **Install it:** [`docs/SETUP.md`](docs/SETUP.md) (XAMPP on your computer, or free hosting online).
 
 ## Features
-**Core (coursework brief)** — secure sign-up and login · plant profiles with species care information · named collections (public or private) · health tracking with a dated plant story · care reminders with a due/overdue dashboard · search and discovery (plants and `@usernames`) · exchange marketplace with interest requests and contact reveal · trader ratings · responsive design for phone, tablet and desktop.
+**Core (coursework brief)** — secure sign-up and login · plant profiles with species care information · named collections (public or private) · health tracking with a dated plant story · care reminders with a due/overdue dashboard · search and discovery (plants and `@usernames`) · exchange marketplace: request, accept or decline, contact details only for the accepted member, both confirm, then rate · saved and similar listings · report a listing · responsive design for phone, tablet and desktop.
 
-**AI enhancements** — ✦ *Plant Identifier*: top-3 species from a photo (Pl@ntNet API), applied to a new plant in one click · ✦ *Health Check*: likely disease or pest from a leaf photo (Pl@ntNet disease API) with practical next steps · ✦ *AI care guide*: light, soil, watering, disease control and pruning for each species, written once by a local LLM (Ollama) and saved. All are helpers: when unsure they say "Not sure", and nothing is saved without the user's OK. A disease model of our own (MobileNetV2, PlantVillage) is future work.
+**AI enhancements** — ✦ *Plant Identifier*: top-3 species from a photo (Pl@ntNet API), applied to a new plant in one click · ✦ *Health Check*: likely disease or pest from a leaf photo (Pl@ntNet disease API) with practical next steps · ✦ *AI care guide*: light, soil, watering, disease control and pruning for each species, written once by a local LLM (Ollama) and saved. All are helpers: when unsure they say "Not sure", and nothing joins the garden without the user's OK. Photos go to Pl@ntNet; unsaved ones are deleted after 7 days. A disease model of our own (MobileNetV2, PlantVillage) is future work.
 
 ## Design
 | | |
@@ -25,7 +26,7 @@ To present the prototype: open the **🌿 Prototype** page → **Present** → p
 ## Tech stack
 | Layer | Technology |
 |---|---|
-| Front end | HTML5, hand-written CSS with design tokens (no CSS framework), vanilla JavaScript · mobile-first from 375 px · Lora + Poppins, Lucide icons |
+| Front end | HTML5, hand-written CSS with design tokens (no CSS framework), vanilla JavaScript · mobile-first from 375 px · Yaldevi, Lucide icons |
 | Back end | Plain PHP 8+ with PDO (no framework) |
 | Database | MySQL (InnoDB, utf8mb4) |
 | ML service | Python 3.10+, Flask — forwards photos to the Pl@ntNet API; called from PHP over REST (TensorFlow/Keras kept for our own model later) |
@@ -56,9 +57,9 @@ plantfolio/
 ├── includes/        # header/footer, helpers, db, auth, upload, ml-client, llm-client, data functions
 ├── partials/        # plant-card.php, listing-card.php and other reusable pieces
 ├── config/          # config.example.php (config.php is git-ignored)
-├── database/        # schema.sql, seed.sql, ERD, species care data
+├── database/        # schema.sql, seed.sql, migrations/, data dictionary
 ├── ml-service/      # Flask API (Pl@ntNet), notebooks/, models/ (git-ignored)
-├── docs/            # Proposal, wireframes, roadmap, SETUP guide, build notes (PROGRESS, DECISIONS, REVIEW)
+├── docs/            # Proposal, wireframes, roadmap, SETUP guide, build notes, usability test, cmis3124/ audit and reports
 ├── .github/         # Pull-request template
 └── CLAUDE.md        # Guide for Claude Code (stack, rules, design tokens)
 ```
@@ -71,6 +72,7 @@ Full steps, including free online hosting: **[`docs/SETUP.md`](docs/SETUP.md)**.
    git clone https://github.com/rSith/plantfolio.git
    ```
 2. Start **Apache** and **MySQL**, create a database called `plantfolio` in phpMyAdmin and import `database/schema.sql`, then `database/seed.sql`.
+   *Already have a database from before January 2027? Keep it: back it up and run [`database/migrations/`](database/migrations/README.md) instead.*
 3. Create your config: `cp config/config.example.php config/config.php`.
 4. Open <http://localhost/plantfolio/> and log in as `nimali.grows` (demo password in [`database/README.md`](database/README.md)).
 5. Optional: the ML service ([`ml-service/README.md`](ml-service/README.md)) and Ollama for the AI tools. The site works without them.

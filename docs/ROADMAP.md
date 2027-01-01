@@ -14,6 +14,13 @@ the data source without redesigning pages.
 
 ---
 
+> **Where we are, 1 Jan 2027.** Stages F, B and M were finished early (12 Nov 2026), recognition with the Pl@ntNet API instead of our
+> own model (D26, D27). In December the UI was upgraded, and on 1 January the site was improved against the CMIS 3124 module
+> ([`cmis3124/`](cmis3124/06-final-report.md)). **Still open:** TST-05 real phones and TST-08 usability test
+> ([`usability-test.md`](usability-test.md)), TST-06 other browsers, hosting, the report, slides, `v1.0`. The plan below is kept as it was written.
+
+---
+
 ## At a glance
 
 | Stage | Weeks | Dates | What gets built | Ends with |
@@ -88,8 +95,8 @@ because mock data uses their column names.
 | S1 Empty garden | CORE-25 (UI) | Shown on Dashboard and My Garden when the mock user has no plants | MOD-06 |
 
 Extra page, not in the wireframes: `about.php` (About, Community guidelines, Contact) — built early, on 13 Oct, so the
-footer links work. P02's "community guidelines" link points to `about.php#guidelines`. The contact details are
-samples; **replace them in week 16** (delivery).
+footer links work. P02's "community guidelines" link points to `about.php#guidelines`. There is
+no contact email, by decision of 1 Jan 2027; the section is now Help.
 
 **Learn:** semantic HTML, page layout with grid, forms and labels (MDN).
 Also this week: DES-05 is complete — the Figma link is in the README; mark it Done.

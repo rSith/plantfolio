@@ -5,7 +5,7 @@ Each partial expects one row-shaped array (e.g. `$plant`, `$listing`) so it work
 
 | File | Shows | Used by | Task |
 |---|---|---|---|
-| `plant-card.php` | Photo (4:3), health badge, nickname (Lora), species (italic), next-care hint, collection. With `'community' => true` (Community, Plants tab): only the health badge on the photo; in the body the town with a pin, an "Open to swap" tag linking to the plant's open listing, the like count as plain text, and the @username linking to the profile (both links sit above the card's stretched link); `alt=""` on the drawing. Add `'show_owner' => false` (Public Profile): the collection instead of the owner | P04 My Garden, Community (Plants tab), P14 Public Profile | CORE-05 |
+| `plant-card.php` | Photo (4:3), health badge, nickname, species (italic), next-care hint, collection. With `'community' => true` (Community, Plants tab): only the health badge on the photo; in the body the town with a pin, an "Open to swap" tag linking to the plant's open listing, the like count as plain text, and the @username linking to the profile (both links sit above the card's stretched link); `alt=""` on the drawing. Add `'show_owner' => false` (Public Profile): the collection instead of the owner | P04 My Garden, Community (Plants tab), P14 Public Profile | CORE-05 |
 | `listing-card.php` | Photo, Swap/Free badge, title, town · distance · age, Looking for, owner + rating, interest count. Opens P11 Listing Detail. With `'preview' => true` (P12): the title is plain text, because the listing has no page yet | P01 Landing (Fresh on the exchange), Community (Exchange tab), P14 Public Profile (Listings tab), P12 Create Listing (live preview), style guide | CORE-05 |
 | `person-card.php` | Avatar, @username, name, town, plant count and rating; "2 matching plants" when a search matched their plants. With `'compact' => true`: avatar and one line, "42 plants · ★ 4.8 (14)". The whole card opens the Public Profile; never email or phone | Community (People tab and the "Plant lovers matching" row), style guide | COM-01, COM-02 |
 | `status-badge.php` | Health status chip — colour **and** word (Thriving, Stable, Needs attention, Sick) | Everywhere | CORE-05 |
@@ -29,6 +29,9 @@ Each partial expects one row-shaped array (e.g. `$plant`, `$listing`) so it work
 | `near-filter.php` | The Distance group of the Community sidebar: "Near" (a town from the towns list) and "How far" (a 5–100 km slider; 100 = any distance). A visitor starts on "Choose a town" with the slider off. Takes `'near'`, `'distance'`, `'town_names'`, `'can_be_empty'` | Community: Exchange, Plants and People tabs | COM-03, COM-07 |
 | `town-picker.php` | Where someone is, on a form: "Nearest town" (the towns list) and "How far from the town" (a 0–30 km slider; 0 = in the town), fields `location` and `km_from_town`. Takes `'town_names'`, `'town'`, `'km'`, and optional `'label'`, `'km_label'`, `'required'`, `'hint'`, `'error'` | P02 Sign up, P15 Settings, P12 Create Listing (pick-up place) | CORE-08, COM-06 |
 | `modal.php` | Dialog shell for S4 Rate, S5 Log update, S6 Confirm delete | P05, P13, all deletes | Week 5 · COM-12, CORE-19, CORE-20 (built with its JavaScript, as in the roadmap) |
+| `contact-list.php` | The owner's shared email and phone as links, for the one member they accepted | P11 Listing Detail | COM-09 |
+| `photo-notice.php` | Where an AI photo goes and when it is deleted | P06, P07, P08 | ML-11 |
+| `share-button.php` | Share or copy link; hidden until app.js knows the browser can do it | P05, P11 | COM-16 |
 
 Render a partial with the `partial()` helper from `includes/helpers.php`, naming the variable it expects:
 

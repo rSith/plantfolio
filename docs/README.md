@@ -5,6 +5,8 @@
 | `PlantFolio — Project Proposal.pdf` | Scope, objectives, architecture, 10-table database, ML plan, timeline, risks, success criteria | PLN-02 | ✅ Done (30 Sep 2026) |
 | `PlantFolio_Wireframes_UX_Structure.pdf` | 25 pages: UX strategy, sitemap, flows A–D, design system, 15 page wireframes, mobile, states, build handoff | DES-01 – DES-04 | ✅ Done (30 Sep 2026) |
 | [Figma prototype](https://www.figma.com/design/el5WGQz2oTerXiAfFiKrPS) | Clickable journeys A–D, 32 desktop + 4 mobile screens, design-system page | DES-05 | ✅ Done — link in README |
+| [`cmis3124/`](cmis3124/06-final-report.md) | Audit against the CMIS 3124 module, coverage scores, plan, test report, final report with viva guide | — | ✅ 1 Jan 2027 |
+| [`usability-test.md`](usability-test.md) | Script, tasks and empty result tables; list for real phones | TST-05, TST-08 | Ready to run |
 | [`ROADMAP.md`](ROADMAP.md) | Week-by-week build order (frontend first) with task IDs and gates | — | ✅ v2, 4 Oct 2026 |
 | `architecture.md` | Request flow: browser → PHP → MySQL/uploads; PHP → Flask; offline behaviour | DES-09 | Week 1 |
 | `api-contract.md` | `/predict/species` and `/predict/disease`: request, JSON response, errors, timeout | DES-10 | Week 1–2 |
