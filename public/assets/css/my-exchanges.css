@@ -193,7 +193,7 @@
 
 .interest-table tr {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;   /* the buttons use two columns, so the name keeps the room beside the tag */
   gap: var(--space-8) var(--space-12);
   padding: var(--space-12) 0;
   border-top: 1px solid var(--color-line);
@@ -204,11 +204,11 @@
   min-width: 0;
 }
 
-.interest-person { grid-column: 1; grid-row: 1; }
-.interest-status { grid-column: 2; grid-row: 1; justify-self: end; }
+.interest-person { grid-column: 1 / 3; grid-row: 1; }
+.interest-status { grid-column: 3; grid-row: 1; justify-self: end; }
 .interest-note   { grid-column: 1 / -1; grid-row: 2; }
 .interest-date   { grid-column: 1; grid-row: 3; align-self: center; }
-.interest-action { grid-column: 2; grid-row: 3; justify-self: end; }
+.interest-action { grid-column: 2 / -1; grid-row: 3; justify-self: end; }
 
 /* ".interest-table td" above would make this cell a block again, so the selector names the table too */
 .interest-table .interest-person {
@@ -323,6 +323,7 @@
     font-weight: var(--weight-semibold);
     letter-spacing: 0.04em;
     text-transform: uppercase;
+    white-space: nowrap;
   }
 
   .interest-table th:first-child,
@@ -338,7 +339,7 @@
 
   .interest-table .interest-person {
     display: table-cell;
-    min-width: 170px;
+    min-width: 190px;
   }
 
   /* display: table-cell above undoes the flex, so the avatar and the name are lined up again inside the cell */

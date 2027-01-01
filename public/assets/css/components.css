@@ -1498,6 +1498,7 @@ textarea.input {
 /* margin-top: auto pushes the owner row to the bottom, so rows line up across cards of different length */
 .listing-card-owner {
   display: flex;
+  flex-wrap: wrap;   /* in a narrow card the rating moves down before the username is broken */
   align-items: center;
   gap: var(--space-8);
   margin-top: auto;
