@@ -25,7 +25,7 @@ $renew       = ($renew ?? false) && $state === 'ready';
 $retry_url   = $retry_url ?? url('plant.php?id=' . $plant_id . '#care-guide');
 $source_name = array_key_first($source);
 
-// The three things that can go wrong, each with a friendly title, what it means, and what to do next
+// The things that can go wrong, each with a friendly title, what it means, and what to do next
 $problems = [
     'offline' => [
         'title' => "The care guide can't be written right now",
@@ -34,6 +34,10 @@ $problems = [
     'invalid' => [
         'title' => 'The AI gave an answer we could not read',
         'text'  => 'Nothing was saved. Trying again usually works.',
+    ],
+    'limit' => [
+        'title' => 'Enough new guides for this hour',
+        'text'  => 'Writing a guide keeps our computer busy, so there is a limit. Please try again later.',
     ],
     'no-species' => [
         'title' => 'No species yet',
@@ -120,7 +124,7 @@ $show_problem = function ($state) use ($problems, $is_owner, $plant_id, $retry_u
 
   <?php if ($state === 'generating'): ?>
     <?php // A <template> is not shown and not read out until the script copies it into the card ?>
-    <?php foreach (['offline', 'invalid'] as $problem_state): ?>
+    <?php foreach (['offline', 'invalid', 'limit'] as $problem_state): ?>
       <template data-guide-problem="<?= e($problem_state) ?>"><?php $show_problem($problem_state); ?></template>
     <?php endforeach; ?>
   <?php endif; ?>

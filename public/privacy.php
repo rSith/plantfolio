@@ -55,6 +55,10 @@ include __DIR__ . '/../includes/header.php';
           <dd>The photo you send to Identify a plant or Health check, and the answer that came back.</dd>
         </div>
         <div>
+          <dt>Reports and limits</dt>
+          <dd>A report you send about a listing, with your name, so the team can ask you about it. To stop floods of new accounts, a scrambled form of your internet address is kept for up to a day.</dd>
+        </div>
+        <div>
           <dt>Cookies</dt>
           <dd>One keeps you logged in while you visit. A second one, only if you tick “Remember me”, lasts 30 days. There are no tracking cookies. Small display choices, such as “Pause motion”, stay in your own browser.</dd>
         </div>

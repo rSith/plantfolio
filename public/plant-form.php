@@ -81,7 +81,8 @@ if ($is_identify) {
         'is_public'     => post_text('is_public') === '0' ? 0 : 1,
     ];   // only shown again in the form: Save plant checks every field as usual
 
-    $upload = save_upload('photo', 'scans');
+    // The hourly limit is checked before anything is stored or sent
+    $upload = limit_reached('ai', limit_who($current_user['id'])) ? ['error' => ai_limit_message()] : save_upload('photo', 'scans');
     $kept   = $_SESSION['plant_form_photo'] ?? null;   // a photo this form already sent while Flask was offline
     if (isset($upload['error'])) {
         $add_errors['photo'] = $upload['error'];
@@ -95,6 +96,7 @@ if ($is_identify) {
         $file   = rtrim(config('upload_dir'), '/\\') . '/' . $photo_info['path'];
         $answer = ml_predict('species', $file, (new finfo(FILEINFO_MIME_TYPE))->file($file));
         if ($answer['ok']) {
+            limit_count('ai', limit_who($current_user['id']));
             unset($_SESSION['plant_form_photo']);
             $id = save_prediction($current_user['id'], null, 'species', $answer, $photo_info['path'],
                                   $photo_info['upload_name'], $photo_info['upload_size']);

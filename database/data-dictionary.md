@@ -1,6 +1,6 @@
 # Data dictionary (DES-08)
 
-Every column of the 18 tables in the [table plan](README.md#table-plan-des-07-31-oct-2026-updated-11-nov-2026). It follows
+Every column of the 21 tables in the [table plan](README.md#table-plan-des-07-31-oct-2026-updated-11-nov-2026). It follows
 `docs/PlantFolio — Database Design Document.pdf` with the seven [DES-07 decisions](README.md#decisions-des-07-31-oct-2026)
 applied, marked **(DES-07)**, and the seven [stage F close changes](README.md#stage-f-close-11-nov-2026), marked **(F)**. `schema.sql` (CORE-01, week 8) must match
 this file.
@@ -30,6 +30,7 @@ One row per member: login details, public profile and Settings choices.
 | email_reminders | TINYINT(1) | No | 0 | | Settings toggle, disabled in the UI for now |
 | failed_logins | TINYINT UNSIGNED | No | 0 | | Reset to 0 on a good login |
 | locked_until | DATETIME | Yes | NULL | | Set for 15 minutes after the 5th failure |
+| session_version | INT UNSIGNED | No | 1 | | + 1 on a password change, so older sessions end |
 | created_at | DATETIME | No | CURRENT_TIMESTAMP | | "Member since Mar 2025" |
 
 ## 2. towns **(DES-07)**
@@ -268,7 +269,38 @@ Cache of AI care guides (P05). The local LLM writes a guide once per species; ev
 | model_used | VARCHAR(50) | No | | | ollama:llama3.2 |
 | created_at | DATETIME | No | CURRENT_TIMESTAMP | | |
 
-## Foreign keys (26)
+## 19. saved_listings
+Listings a member keeps for later. Only they see the list.
+
+| Column | Type | Null | Default | Key | Notes |
+|---|---|---|---|---|---|
+| user_id | INT UNSIGNED | No | | PK, FK → users.id | |
+| listing_id | INT UNSIGNED | No | | PK, FK → exchange_listings.id | A closed listing stays, marked "No longer available" |
+| created_at | DATETIME | No | CURRENT_TIMESTAMP | | Latest first |
+
+## 20. listing_reports
+"Report this listing". Read by the project team in phpMyAdmin; the owner is never told.
+
+| Column | Type | Null | Default | Key | Notes |
+|---|---|---|---|---|---|
+| id | INT UNSIGNED | No | AUTO_INCREMENT | PK | |
+| listing_id | INT UNSIGNED | No | | FK → exchange_listings.id, UQ (listing_id, reporter_id) | |
+| reporter_id | INT UNSIGNED | No | | FK → users.id | |
+| reason | ENUM('money','unsafe','wrong','other') | No | | | |
+| note | VARCHAR(300) | Yes | NULL | | |
+| created_at | DATETIME | No | CURRENT_TIMESTAMP | | |
+
+## 21. request_limits
+How often someone did something in the current hour (`includes/limits.php`). Rows older than a day are deleted.
+
+| Column | Type | Null | Default | Key | Notes |
+|---|---|---|---|---|---|
+| action | VARCHAR(20) | No | | PK | `signup`, `ai` or `guide` |
+| who | VARCHAR(70) | No | | PK | `u` + member id, or a hash of a visitor's address; no foreign key |
+| window_start | DATETIME | No | | | When the hour started |
+| hits | SMALLINT UNSIGNED | No | 0 | | |
+
+## Foreign keys (30)
 
 CASCADE removes the child rows with the parent; SET NULL keeps them and clears the link; RESTRICT refuses to delete
 a parent that is still in use.
@@ -301,6 +333,8 @@ a parent that is still in use.
 | user_ratings.rater_id | users.id | SET NULL |
 | user_ratings.rated_id | users.id | CASCADE |
 | user_ratings.listing_id | exchange_listings.id | SET NULL |
+| saved_listings.user_id · saved_listings.listing_id | users.id · exchange_listings.id | CASCADE |
+| listing_reports.reporter_id · listing_reports.listing_id | users.id · exchange_listings.id | CASCADE |
 
 ## Unique keys and checks
 
@@ -316,6 +350,7 @@ a parent that is still in use.
 | uq_disease_guides_label | disease_guides | One guide per model class |
 | uq_care_guides_species | care_guides | One AI care guide per species name |
 | uq_interests_listing_user | listing_interests | One interest row per member per listing |
+| uq_reports_listing_reporter | listing_reports | One report per member per listing |
 | uq_ratings_rater_listing | user_ratings | One rating per member per exchange (several NULLs are allowed) |
 | chk_reminders_interval | care_reminders | `interval_days > 0` (NULL passes) |
 | chk_users_km · chk_listings_km | users, exchange_listings | `km_from_town BETWEEN 0 AND 30` |

@@ -33,7 +33,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $field = $name;
         }
     }
-    $upload = $field ? save_upload($field, 'scans') : ['path' => null];
+    // The hourly limit is checked before anything is stored or sent
+    $upload = match (true) {
+        $field === null                                       => ['path' => null],
+        limit_reached('ai', limit_who($current_user['id']))   => ['error' => ai_limit_message()],
+        default                                               => save_upload($field, 'scans'),
+    };
     if (isset($upload['error'])) {
         $photo_error = $upload['error'];
     } elseif ($upload['path'] === null) {
@@ -48,6 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: ' . url('identify.php?offline'));
             exit;
         }
+        limit_count('ai', limit_who($current_user['id']));
         $id = save_prediction($current_user['id'], null, 'species', $answer, $upload['path'], $_FILES[$field]['name'], (int) $_FILES[$field]['size']);
         header('Location: ' . url('identify.php?prediction=' . $id));
         exit;

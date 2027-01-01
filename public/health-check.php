@@ -53,7 +53,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $plant_value = $plant ? $plant['id'] : 'none';
 
     if ($action === 'check') {
-        $upload = save_upload('photo', 'scans');
+        // The hourly limit is checked before anything is stored or sent
+        $upload = limit_reached('ai', limit_who($current_user['id'])) ? ['error' => ai_limit_message()] : save_upload('photo', 'scans');
         if (isset($upload['error'])) {
             $photo_error = $upload['error'];
         } elseif ($upload['path'] === null) {
@@ -67,6 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: ' . query_url('health-check.php', ['offline' => 1, 'plant' => $plant_value]));
                 exit;
             }
+            limit_count('ai', limit_who($current_user['id']));
             $id = save_prediction($current_user['id'], $plant['id'] ?? null, 'disease', $answer, $upload['path'],
                                   $_FILES['photo']['name'], (int) $_FILES['photo']['size']);
             // No garden plant chosen: also ask which plant this is, so the result can name it. Logged like any species

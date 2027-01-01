@@ -1,4 +1,4 @@
--- PlantFolio database schema: creates all 18 tables, 26 foreign keys, unique keys, checks and indexes (CORE-01).
+-- PlantFolio database schema: creates all 21 tables, 30 foreign keys, unique keys, checks and indexes (CORE-01).
 -- Source of truth: database/data-dictionary.md. If the two disagree, fix this file to match the dictionary.
 --
 -- Run it on the `plantfolio` database (select it first in phpMyAdmin, or: mysql -u root plantfolio < database/schema.sql).
@@ -11,7 +11,7 @@ SET NAMES utf8mb4;
 
 -- Foreign key checks are switched off only while dropping, so tables can be dropped in any order.
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS saved_listings, care_guides, listing_categories, user_ratings, listing_interests, listing_photos,
+DROP TABLE IF EXISTS request_limits, listing_reports, saved_listings, care_guides, listing_categories, user_ratings, listing_interests, listing_photos,
     exchange_listings, disease_guides, plant_likes, care_reminders, health_logs, ml_predictions,
     plant_photos, plants, plant_species, collections, remember_tokens, users, towns;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -49,6 +49,7 @@ CREATE TABLE users (
     email_reminders     TINYINT(1)       NOT NULL DEFAULT 0,
     failed_logins       TINYINT UNSIGNED NOT NULL DEFAULT 0,
     locked_until        DATETIME         NULL DEFAULT NULL,
+    session_version     INT UNSIGNED     NOT NULL DEFAULT 1,   -- + 1 on a password change: older sessions end
     created_at          DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uq_users_username (username),
@@ -382,4 +383,32 @@ CREATE TABLE saved_listings (
     KEY idx_saved_listing (listing_id),
     CONSTRAINT fk_saved_user    FOREIGN KEY (user_id)    REFERENCES users (id)             ON DELETE CASCADE,
     CONSTRAINT fk_saved_listing FOREIGN KEY (listing_id) REFERENCES exchange_listings (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 20. listing_reports: "Report this listing", once per member and listing. The team reads it in phpMyAdmin
+-- ─────────────────────────────────────────────────────────────────────────────
+CREATE TABLE listing_reports (
+    id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    listing_id  INT UNSIGNED NOT NULL,
+    reporter_id INT UNSIGNED NOT NULL,
+    reason      ENUM('money','unsafe','wrong','other') NOT NULL,
+    note        VARCHAR(300) NULL DEFAULT NULL,
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_reports_listing_reporter (listing_id, reporter_id),
+    KEY idx_reports_reporter (reporter_id),
+    CONSTRAINT fk_reports_listing  FOREIGN KEY (listing_id)  REFERENCES exchange_listings (id) ON DELETE CASCADE,
+    CONSTRAINT fk_reports_reporter FOREIGN KEY (reporter_id) REFERENCES users (id)             ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 21. request_limits: how often a member or an address did something in the current hour (includes/limits.php)
+-- ─────────────────────────────────────────────────────────────────────────────
+CREATE TABLE request_limits (
+    action       VARCHAR(20)       NOT NULL,
+    who          VARCHAR(70)       NOT NULL,
+    window_start DATETIME          NOT NULL,
+    hits         SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (action, who)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
