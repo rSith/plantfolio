@@ -197,6 +197,9 @@
 /* ── Change email ───────────────────────────────────── */
 
 .settings-email > summary {
+  min-height: 44px;   /* a finger-sized target */
+  padding-block: var(--space-12);
+  margin-block: calc(var(--space-12) * -1) 0;
   list-style: none;
   cursor: pointer;
 }

@@ -106,7 +106,8 @@ if ($is_member) {
             <?php if ($bell_count > 0): ?><span class="icon-btn-dot"></span><?php endif; ?>
           </a>
           <details class="menu" name="site-menu">
-            <summary class="avatar-toggle" aria-label="Account menu"><?php partial('avatar', ['member' => $current_user]); ?></summary>
+            <?php // The name starts with the initials people see, so "click NP" works with voice control (WCAG 2.5.3) ?>
+            <summary class="avatar-toggle" aria-label="<?= empty($current_user['avatar']) ? e(initials($current_user['full_name'])) . ', account menu' : 'Account menu' ?>"><?php partial('avatar', ['member' => $current_user]); ?></summary>
             <div class="menu-panel menu-panel-right">
               <div class="menu-head">
                 <strong><?= e($current_user['full_name']) ?></strong>

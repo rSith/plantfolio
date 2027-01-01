@@ -165,6 +165,13 @@
   font-size: var(--text-body-sm);
 }
 
+/* A finger-sized target without making the row taller */
+.auth-row a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 /* One primary action, full width (p9, element 5) */
 .auth-submit {
   width: 100%;

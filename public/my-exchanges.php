@@ -327,6 +327,7 @@ include __DIR__ . '/../includes/header.php';
 
           <?php if ($shown_rows): ?>
             <table class="interest-table">
+              <caption class="visually-hidden">People interested in <?= e($selected['title']) ?></caption>
               <thead>
                 <tr>
                   <th scope="col">Person</th>

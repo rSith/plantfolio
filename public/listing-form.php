@@ -422,7 +422,7 @@ include __DIR__ . '/../includes/header.php';
                 <?php else: ?>
                   <label class="dropzone listing-dropzone" for="listing-photo">
                     <?php // app.js shows the chosen photo here (data-photo-preview); components.css then hides the words ?>
-                    <img class="dropzone-preview" id="listing-photo-preview" alt="" hidden>
+                    <img src="<?= e(blank_image()) ?>" class="dropzone-preview" id="listing-photo-preview" alt="" hidden>
                     <span class="dropzone-icon"><?= icon('image-up') ?></span>
                     <span class="dropzone-title">Add a photo of what you offer</span>
                     <span class="dropzone-text">Drag it here, browse, or use your phone camera</span>

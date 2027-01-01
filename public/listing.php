@@ -331,9 +331,10 @@ include __DIR__ . '/../includes/header.php';
         <div>
           <dt>Species</dt>
           <dd>
-            <?= e($listing['common_name']) ?>
-            <?php // "Aloe vera (Aloe vera)" says nothing twice: the scientific name only when it differs ?>
-            <?php if ($listing['scientific_name'] !== $listing['common_name']): ?>
+            <?= e($listing['common_name'] ?? 'Not known') ?>
+            <?php // "Aloe vera (Aloe vera)" says nothing twice: the scientific name only when it differs. A species the
+                  // owner typed has no scientific name at all: no empty brackets then. ?>
+            <?php if ($listing['scientific_name'] !== null && $listing['scientific_name'] !== $listing['common_name']): ?>
               <span class="scientific-name">(<?= e($listing['scientific_name']) ?>)</span>
             <?php endif; ?>
           </dd>
