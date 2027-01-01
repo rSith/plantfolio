@@ -497,6 +497,7 @@ include __DIR__ . '/../includes/header.php';
             <button class="btn btn-secondary btn-sm" type="submit" name="action" value="identify" formnovalidate data-identify-button>
               <?= icon('sparkles') ?> <span>Identify plant</span>
             </button>
+            <?php partial('photo-notice'); ?>
           </div>
         <?php endif; ?>
 

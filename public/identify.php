@@ -17,6 +17,7 @@ require_once __DIR__ . '/../includes/care-guide.php';
 
 // Members only: a visitor is sent to Log in and comes back here afterwards (includes/auth.php, CORE-10)
 require_login();
+clean_up_scans();   // AI photos nobody saved within 7 days
 
 // ── Sending a photo (Post/Redirect/Get) ─────────────────
 // The upload box and the Retake / Upload new buttons each have their own file field. The CSRF token first, then the
@@ -142,6 +143,7 @@ include __DIR__ . '/../includes/header.php';
             <p class="field-error" id="tool-photo-error" role="alert"><?= e($photo_error) ?></p>
           <?php endif; ?>
           <button class="btn btn-primary tool-submit" type="submit"><?= icon('sparkles') ?> Identify plant</button>
+          <?php partial('photo-notice'); ?>
         </form>
       <?php else: ?>
         <?php // Photo preview (p14, element 2): the photo with Retake (the phone camera) and Upload new ?>
@@ -235,7 +237,10 @@ include __DIR__ . '/../includes/header.php';
             <ul class="care-chips" aria-label="Care at a glance">
               <li class="care-chip"><?= icon('sun') ?> <?= e($guide['light']) ?> light</li>
               <li class="care-chip"><?= icon('droplet') ?> <?= e(water_words($guide['water_interval_days'])) ?></li>
-              <?php if ($guide['pet_safe']): ?>
+              <?php // pet_safe is NULL when nobody has checked the species: say that, never guess ?>
+              <?php if ($guide['pet_safe'] === null): ?>
+                <li class="care-chip"><?= icon('paw-print') ?> Pet safety not known</li>
+              <?php elseif ($guide['pet_safe']): ?>
                 <li class="care-chip"><?= icon('paw-print') ?> Safe for cats and dogs</li>
               <?php else: ?>
                 <li class="care-chip care-chip-warning"><?= icon('triangle-alert') ?> Toxic to cats and dogs</li>
@@ -268,7 +273,7 @@ include __DIR__ . '/../includes/header.php';
         <?php // Before a photo: what the result will look like, and what the confidence words mean ?>
         <section class="form-card tool-waiting" aria-labelledby="waiting-title">
           <h2 class="tool-card-title tool-waiting-title" id="waiting-title"><?= icon('sparkles') ?> Your result appears here</h2>
-          <p class="text-small">PlantFolio suggests the most likely species and says how sure it is. You always decide.</p>
+          <p class="text-small">The most likely species, and how sure the match is. You always decide, and nothing joins your garden until you add it.</p>
           <ul class="confidence-legend">
             <li><span class="legend-dot legend-high" aria-hidden="true"></span><span><strong>High</strong> · 80% or more</span></li>
             <li><span class="legend-dot legend-medium" aria-hidden="true"></span><span><strong>Medium</strong> · 60 to 79%</span></li>

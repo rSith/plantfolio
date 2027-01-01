@@ -53,9 +53,14 @@
 
 /* Identify plant (ML-13): under the photo, on the right, as in Ranshitha's sketch */
 .photo-identify {
-  display: flex;
-  justify-content: flex-end;
+  display: grid;
+  justify-items: end;
   margin-top: calc(var(--space-8) * -1);   /* closer to the photo it belongs to than the grid gap */
+}
+
+.photo-identify .photo-notice {
+  justify-self: stretch;
+  margin-top: var(--space-8);
 }
 
 .photo-identify .btn[aria-busy="true"] {

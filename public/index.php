@@ -29,7 +29,7 @@ if ($sample_due && $sample_due['state'] === 'overdue') {
 
 // One ML result of each type on a public plant, for the Smart tools section.
 $species_result = latest_public_prediction('species');
-$disease_result = latest_public_prediction('disease');
+$disease_result = latest_public_diagnosis();
 
 // "Plants looking for a new home": the four newest open listings (wireframe p8, UX notes). A closed listing is never
 // offered again.
@@ -167,8 +167,8 @@ include __DIR__ . '/../includes/header.php';
 <section class="landing-section tools" aria-labelledby="tools-title">
   <div class="container">
     <h2 id="tools-title">A second opinion when you need one</h2>
-    <p class="section-lead">Two helpers built on machine learning. They suggest, you decide: nothing is saved until you press Save,
-      and when the model is not sure, it says so.</p>
+    <p class="section-lead">Two helpers built on machine learning. They suggest, you decide: nothing joins your garden until you save it,
+      and when the match is not clear, they say so.</p>
     <div class="tool-grid">
       <article class="tool-card">
         <h3>Plant Identifier</h3>
@@ -193,8 +193,14 @@ include __DIR__ . '/../includes/header.php';
             <p class="tool-example-name">
               <?= e($disease_result['plant_nickname']) ?> the <?= e(mb_strtolower((string) $disease_result['plant_common_name'])) ?>: <strong><?= e(prediction_name($disease_result)) ?></strong> found
             </p>
-            <?php partial('confidence-meter', ['prediction' => $disease_result]); ?>
+            <?php partial('confidence-meter', ['prediction' => $disease_result, 'level' => $disease_result['level']]); ?>
           </div>
+        <?php else: ?>
+          <?php // No saved answer to show yet: say what an answer looks like instead of inventing one ?>
+          <ul class="tool-example tool-answers">
+            <li><strong>Possible match</strong> when one problem clearly stands out</li>
+            <li><strong>Not sure</strong> when nothing does, so no problem is named</li>
+          </ul>
         <?php endif; ?>
         <a class="tool-link" href="<?= e(url('health-check.php')) ?>">Try Health Check</a>
       </article>

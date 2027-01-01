@@ -443,6 +443,13 @@
   font-size: var(--text-small);
 }
 
+/* The two answers a Health Check can give */
+.tool-answers {
+  display: grid;
+  gap: var(--space-8);
+  list-style: none;
+}
+
 /* margin-top: auto pushes the link to the bottom, so both halves' links line up */
 .tool-link {
   display: inline-flex;
