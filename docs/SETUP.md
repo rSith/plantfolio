@@ -17,7 +17,7 @@ knows it, so treat the demo accounts as public.
 | `public/` | The website itself: one PHP file per page, styles, scripts, images |
 | `includes/`, `partials/` | Shared PHP code and page pieces (never opened directly by the browser) |
 | `config/` | `config.example.php`, the settings template. You make your own `config.php` from it |
-| `database/` | `schema.sql` (the 18 tables) and `seed.sql` (the demo data) |
+| `database/` | `schema.sql` (the 21 tables), `seed.sql` (the demo data) and `migrations/` (changes for an older database) |
 | `ml-service/` | The Python Flask service for the Plant Identifier and Health Check (computer only) |
 | `docs/` | Proposal, wireframes, database design, roadmap, build notes, this guide |
 | `QA_REPORT.md` | The test report |
@@ -41,7 +41,10 @@ The package holds no passwords, API keys, member photos or database dumps.
 4. **Switch on GD**, the image library that resizes photos.
    1. Open `C:\xampp\php\php.ini` and remove the `;` in front of `extension=gd`.
    2. Restart Apache.
-5. **Open the site:** <http://localhost/plantfolio/> (it forwards to `/plantfolio/public/`). Log in as `nimali.grows`.
+5. **Switch on compression** (optional, faster pages). Open `C:\xampp\apache\conf\httpd.conf` and remove the `#` in front of
+   `LoadModule deflate_module modules/mod_deflate.so` and, if it has one, `LoadModule headers_module modules/mod_headers.so`.
+   Restart Apache. The site works without them.
+6. **Open the site:** <http://localhost/plantfolio/> (it forwards to `/plantfolio/public/`). Log in as `nimali.grows`.
 
 ### The AI tools (optional, computer only)
 
@@ -51,6 +54,15 @@ The package holds no passwords, API keys, member photos or database dumps.
 | AI care guide | [Ollama](https://ollama.com) | Install Ollama, run `ollama pull llama3.2`. Or use a model you already have and set `llm_model` in `config/config.php` (e.g. `'llama3:latest'`) |
 
 Without them the site still works: those pages say the service can't be reached and offer the manual way.
+
+### Update a PlantFolio that already has data
+
+1. **Back up first.** phpMyAdmin → `plantfolio` → **Export** → **Export**. Also copy the folder `public/uploads`: the new
+   version deletes AI photos that were never saved and are older than 7 days.
+2. Update the files.
+3. **Import** each file of `database/migrations/` in number order, once. Each ends with the SQL that undoes it.
+   Until this is done, the new pages show "PlantFolio is having trouble".
+4. Log in again: everyone is logged out once.
 
 ### Reset the demo data
 
@@ -84,6 +96,8 @@ every step yourself in your browser; nobody else needs your password.
 2. Click **phpMyAdmin** next to the new database.
 3. **Import** → `database/schema.sql` → **Go**. Then **Import** → `database/seed.sql` → **Go**.
    Both should end with a green "Import has been successfully finished".
+
+> **Made this online database before January 2027?** Export it first, then import only the files in `database/migrations/`.
 
 > If `schema.sql` fails with an error about `ROW_NUMBER`, `CHECK` or `JSON`, the server runs an old MySQL (5.7). The
 > site needs MySQL 8.0+ or MariaDB 10.4+: choose another server version if the panel offers one, or ask ProFreeHost.
@@ -132,6 +146,7 @@ Leave the `ml_service_url` and `llm_url` lines as they are: online they simply c
 | **500 Internal Server Error** on every page | The host refused a line in `public/.htaccess`. Rename that file to `_htaccess` and try again; tell your team, because then folder lists are visible |
 | 404 on every page | The files are inside an extra folder (`htdocs/plantfolio/…`). Move them up into `htdocs`, or add `/plantfolio` to `base_url` |
 | "This form has expired" | Refresh the page and send the form again (the session ran out) |
+| `500` only after the January 2027 update | The host may not allow the speed rules. Delete the part from `# ── Speed` to the end in `public/.htaccess`; only speed is lost |
 | Photos upload but are not resized | The host has no GD. Photos are still checked and saved, only not made smaller |
 | Error 508 "Resource limit reached" | Free hosting limits; wait a few minutes |
 

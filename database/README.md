@@ -2,7 +2,8 @@
 
 | File | Purpose | Task | When |
 |---|---|---|---|
-| `erd.png` | Entity-relationship diagram (keys, cardinalities, ON DELETE rules) — also exported to `docs/` | DES-06 | Week 1–2 |
+| `migrations/` | One SQL file per change, for a database that already has data, with the SQL that undoes it | IMP-05, 10, 12 | Jan 2027 |
+| `erd.png` *(not made yet; the ERD is in the design PDF, without the 3 newest tables)* | Entity-relationship diagram (keys, cardinalities, ON DELETE rules) — also exported to `docs/` | DES-06 | Week 1–2 |
 | `data-dictionary.md` | Every column: type, null, default, constraint, index | DES-08 | Week 1–2 |
 | `species.csv` | Care data for ≥ 30 species (light, water, humidity, pet safety, default reminder intervals) — must include every class the recognition model predicts | DES-13 | Week 1–2 |
 | `schema.sql` | Creates every table, key and index (InnoDB, utf8mb4); re-runs cleanly on an empty database | CORE-01 | Week 8 |
@@ -27,16 +28,17 @@ rows, so they are smaller. Nimali's four older swaps (listings 1–4) were added
 > **Design these early.** The database tasks DES-06/07/08/13 finish in weeks 1–2 even though the tables are only created
 > in week 8, because the frontend's mock data uses the same column names.
 
-## Table plan (DES-07, accepted 31 Oct 2026, updated 11 Nov 2026)
+## Table plan (DES-07, accepted 31 Oct 2026, updated 1 Jan 2027)
 
-**18 tables, 26 foreign keys.** The proposal's 10 tables, plus 4 that the built pages rely on (`plant_photos`,
+**21 tables, 30 foreign keys.** The proposal's 10 tables, plus 4 that the built pages rely on (`plant_photos`,
 `plant_likes`, `listing_photos`, `disease_guides`), 2 added by the 31 Oct decisions (`towns`, `remember_tokens`) and
-2 added when stage F closed (`listing_categories`, `care_guides`, see [below](#stage-f-close-11-nov-2026)).
+2 added when stage F closed (`listing_categories`, `care_guides`, see [below](#stage-f-close-11-nov-2026)) and
+3 from the CMIS 3124 improvements (`saved_listings`, `listing_reports`, `request_limits`, see [below](#cmis-3124-improvements-1-jan-2027)).
 Column types, nulls, defaults and keys are in [`data-dictionary.md`](data-dictionary.md).
 
 | # | Table | Purpose | Columns |
 |---|---|---|---|
-| 1 | `users` | Accounts, public profiles, Settings choices | id, username, full_name, email, phone, password_hash, bio, town_id, km_from_town, avatar, new_plants_public, dashboard_reminders, email_reminders, failed_logins, locked_until, created_at |
+| 1 | `users` | Accounts, public profiles, Settings choices | id, username, full_name, email, phone, password_hash, bio, town_id, km_from_town, avatar, new_plants_public, dashboard_reminders, email_reminders, failed_logins, locked_until, session_version, created_at |
 | 2 | `towns` | Towns with coordinates, for "3 km" on listing cards and the P10 distance filter | id, name, latitude, longitude |
 | 3 | `remember_tokens` | Secure "Remember me" logins (P02) | id, user_id, selector, token_hash, expires_at |
 | 4 | `collections` | Named groups of plants per member | id, user_id, name, is_public, created_at |
@@ -50,10 +52,13 @@ Column types, nulls, defaults and keys are in [`data-dictionary.md`](data-dictio
 | 12 | `disease_guides` | What P08 says about each disease class; matched to a result by `class_label`, no foreign key | id, class_label, crop, cause, symptoms, steps, status |
 | 13 | `exchange_listings` | Plants offered for swap or free | id, user_id, plant_id, species_id, title, description, type, looking_for, town_id, km_from_town, size, plant_condition, light_level, water_need, photo, share_email, share_phone, status, exchanged_with, exchanged_at, created_at |
 | 14 | `listing_photos` | Extra photos for the P11 gallery, after the listing's own `photo` | id, listing_id, path, created_at |
-| 15 | `listing_interests` | "I'm interested" requests, one row per member and listing | id, listing_id, user_id, message, status, created_at |
+| 15 | `listing_interests` | "I'm interested" requests, one row per member and listing | id, listing_id, user_id, message, status, responded_at, created_at |
 | 16 | `user_ratings` | Trust ratings after a finished exchange | id, rater_id, rated_id, listing_id, score, comment, created_at |
 | 17 | `listing_categories` | The categories a listing is filed under (one or more), for the Exchange filters | listing_id, category |
 | 18 | `care_guides` | Cache of AI care guides, one per species name, so the local LLM writes each guide once | id, species, guide_json, model_used, created_at |
+| 19 | `saved_listings` | Listings a member keeps for later | user_id, listing_id, created_at |
+| 20 | `listing_reports` | "Report this listing", read by the team | id, listing_id, reporter_id, reason, note, created_at |
+| 21 | `request_limits` | How often someone did something in the current hour | action, who, window_start, hits |
 
 **Pages keep their mock keys.** Queries return `towns.name AS location`, so `location` in `includes/mock-data.php`
 stays as it is. Counts and averages (`plant_count`, `rating_avg`, `interest_count`, `like_count`, `distance_km`) are
@@ -95,6 +100,16 @@ closed, so the plan above, `data-dictionary.md` and `schema.sql` (CORE-01) inclu
 | 5 | `care_reminders.task` adds `mist`, `rotate`, `prune`, `repot`; new `remind_time TIME`, `repeat_type ENUM('once','daily','days','interval')`, `repeat_days SET('mon',…,'sun')`; `interval_days` becomes NULL | The Add a reminder popup. UNIQUE (plant_id, task) **stays**: the built UI replaces a plant's earlier reminder for the same task (with Undo), so saving is `INSERT … ON DUPLICATE KEY UPDATE`. A website cannot ring when it is closed; the time orders the Dashboard list and could drive email reminders later |
 | 6 | New table `care_guides (id, species, guide_json, model_used, created_at)`, UQ `species` | The AI care guide on P05. The local LLM writes a guide once per species and the page reads the saved copy. `species` is the normalised name from `normalise_species()`; no foreign key, because a typed `custom_species` can have a guide too |
 | 7 | No change for plant stacks | Stacks are worked out from species + collection when the page loads, so nothing is stored. `plants.nickname` stays NOT NULL |
+
+## CMIS 3124 improvements (1 Jan 2027)
+
+Each change is one file in [`migrations/`](migrations/README.md) for databases that already have data.
+
+| File | Change | Why |
+|---|---|---|
+| 001 | `listing_interests.status` adds `accepted` and `declined`; new `responded_at`. `exchanged_at` is now set only when the receiver confirms | Contact details go to one accepted member, not to everyone who asks; nobody can be rated for a swap they did not agree to |
+| 002 | New `saved_listings`, PK (user_id, listing_id) | Keep a listing for later |
+| 003 | New `users.session_version`, `listing_reports`, `request_limits` | A password change ends other sessions; members can report a listing; floods are stopped |
 
 ## Rules
 - `plants.health_status`, `health_logs.status` and `disease_guides.status` use exactly: `thriving`, `stable`, `needs_attention`, `sick`. `health_logs.status` is NULL for entries that say nothing about health (care, milestone without a check).
