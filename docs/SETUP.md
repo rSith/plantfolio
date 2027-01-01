@@ -155,3 +155,11 @@ Leave the `ml_service_url` and `llm_url` lines as they are: online they simply c
 - `config/config.php` holds the database password. Never upload it to GitHub or send it to anyone.
 - To reset the online demo data, import `database/seed.sql` again in phpMyAdmin. It deletes everything,
   including members who signed up online.
+
+## This folder: `plantfolio-final`
+
+The 12 November 2026 release (the shared zip) with the CMIS 3124 improvements of 1 January 2027, and none of the later designs.
+
+- Address: <http://localhost/plantfolio-final/public/>. `base_url` in `config/config.php` must name this folder.
+- It needs the same database changes as [`database/migrations/`](../database/migrations/README.md). A new database made from
+  `schema.sql` and `seed.sql` already has them.

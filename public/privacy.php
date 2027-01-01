@@ -60,7 +60,7 @@ include __DIR__ . '/../includes/header.php';
         </div>
         <div>
           <dt>Cookies</dt>
-          <dd>One keeps you logged in while you visit. A second one, only if you tick “Remember me”, lasts 30 days. There are no tracking cookies. Small display choices, such as “Pause motion”, stay in your own browser.</dd>
+          <dd>One keeps you logged in while you visit. A second one, only if you tick “Remember me”, lasts 30 days. There are no tracking cookies. Small display choices, such as closing “How the exchange works”, stay in your own browser.</dd>
         </div>
       </dl>
     </section>

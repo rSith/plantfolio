@@ -26,7 +26,7 @@ To present the prototype: open the **🌿 Prototype** page → **Present** → p
 ## Tech stack
 | Layer | Technology |
 |---|---|
-| Front end | HTML5, hand-written CSS with design tokens (no CSS framework), vanilla JavaScript · mobile-first from 375 px · Yaldevi, Lucide icons |
+| Front end | HTML5, hand-written CSS with design tokens (no CSS framework), vanilla JavaScript · mobile-first from 375 px · Lora + Poppins, Lucide icons |
 | Back end | Plain PHP 8+ with PDO (no framework) |
 | Database | MySQL (InnoDB, utf8mb4) |
 | ML service | Python 3.10+, Flask — forwards photos to the Pl@ntNet API; called from PHP over REST (TensorFlow/Keras kept for our own model later) |

@@ -2951,3 +2951,12 @@ textarea.input {
   color: var(--color-muted);
   font-size: var(--text-body-sm);
 }
+
+/* ── Small grey text on a tinted background ─────────── */
+/* The muted grey is readable on white and cream, but just under the limit of 4.5:1 on Sage and grey tints (WCAG AA) */
+.tools .section-lead,
+.community-tab .chip-count,
+.story-ai > span,
+.picker-card[aria-current="true"] .picker-meta {
+  color: #5A584F;
+}

@@ -33,7 +33,7 @@ development, so teach as you build.
 | Pages | **Plain PHP 8+**, one `.php` file per page in `public/` | No framework (no Laravel/CodeIgniter) |
 | Styling | **Hand-written CSS** with custom properties (design tokens) | No Bootstrap or Tailwind — our design system is custom |
 | Scripts | **Vanilla JavaScript** (ES6, `fetch()`) | No React, Vue, jQuery or build tools |
-| Fonts & icons | Yaldevi (Google Fonts) · Lucide icons | |
+| Fonts & icons | Lora + Poppins (Google Fonts) · Lucide icons | |
 | Database | **MySQL** (InnoDB, utf8mb4) through **PDO** prepared statements | No ORM |
 | Local server | **XAMPP** (Apache + PHP + MySQL) | |
 | ML service | **Python 3.10+, Flask, TensorFlow/Keras**, trained on Google Colab | Separate service, called from PHP with cURL |
@@ -186,23 +186,21 @@ Put these in `public/assets/css/variables.css` and use the variables everywhere 
 
 | Token | Hex | Use |
 |---|---|---|
-| Forest | `#12342B` | Headings, logo, selected states |
-| Leaf | `#2C6A4F` | Primary buttons, links, bars (6.4:1 with white) |
-| Sage | `#DBE9E3` | Tags, tints, highlighted areas |
-| Page | `#F1F6F3` | Page background |
+| Forest | `#2E4A2B` | Headings, logo, selected states |
+| Leaf | `#4A7043` | Primary buttons, links, bars (5.7:1 with white) |
+| Sage | `#E4ECDC` | Tags, tints, highlighted areas |
+| Cream | `#F7F4EC` | Page background |
 | Terracotta | `#B5552F` | Accent, "due today" |
-| Ink | `#1C2B26` | Body text |
-| Muted | `#56645E` | Secondary text |
-| Line | `#D6E1DB` | Borders and dividers |
-
-*These are "The windowsill" colours of the December 2026 UI upgrade; `variables.css` is the source.*
+| Ink | `#2B2B28` | Body text |
+| Muted | `#6E6C62` | Secondary text |
+| Line | `#E6E0D2` | Borders and dividers |
 
 **Health status** (always shown with its word, never colour alone):
 Thriving `#2F6E3C` on `#E3F1E4` · Stable `#3F5F84` on `#E4ECF5` · Needs attention `#8A5A0B` on `#FBEFD5` · Sick `#9A3524` on `#F7E0DA`.
 Database values: `thriving`, `stable`, `needs_attention`, `sick`. Red is used only for overdue care; terracotta for due today.
 
-- **Type:** Yaldevi for everything (`--font-display`, `--font-body`): hero 44–96, display 46, H1 34, H2 26, H3 19, body 16,
-  small 14, label 13. Scientific names in italics.
+- **Type:** Lora 600 for display (46), H1 (32), H2 (24), plant names and italic scientific names ·
+  Poppins for everything functional — H3 600/18, body 400/14–15 line-height 1.6, small 12–13, labels 600/12 caps.
 - **Layout:** 8-point spacing (4, 8, 12, 16, 24, 32, 48) · corners: inputs 10 px, cards 14 px, badges fully round ·
   12-column grid, 1040 px content, 24 px gutters.
 - **Breakpoints (mobile-first):** base styles for phones, `min-width: 768px` tablet, `min-width: 1024px` desktop.
