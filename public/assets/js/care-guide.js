@@ -3,15 +3,24 @@
 // On Identify the card sits inside the closed "Read care guide" <details>: the LLM is only asked once it is opened.
 // The answer fills the five small cards; if the LLM is not running or its answer cannot be read, the page shows the
 // friendly message for that instead.
+// After Regenerate the card already shows the saved guide: it stays until the new one is complete, and if that fails the
+// status line says so and nothing else changes.
 // Every AI sentence goes on the page with textContent, never as HTML.
 
 (() => {
-  const card = document.querySelector('[data-guide-state="generating"]');
+  const card = document.querySelector('[data-guide-state="generating"], [data-guide-renew]');
   if (!card) {
     return;
   }
 
+  const isRenew = 'guideRenew' in card.dataset;
+
   const showProblem = (state) => {
+    if (isRenew) {
+      const status = card.querySelector('.ai-guide-status');
+      status.textContent = "Couldn't write a new guide. The saved one is kept.";
+      return;
+    }
     // The server draws the message for 'offline', 'invalid' and 'no-species' (partials/care-guide.php)
     const address = new URL(window.location.href);
     address.searchParams.set('guide', state);
@@ -23,6 +32,9 @@
     const body = new FormData();
     body.append(card.dataset.sourceName, card.dataset.sourceId);
     body.append('csrf_token', card.dataset.token);
+    if (isRenew) {
+      body.append('renew', '1');
+    }
 
     fetch(card.dataset.guideUrl, { method: 'POST', body, headers: { Accept: 'application/json' } })
       .then((response) => (response.ok ? response.json() : { state: 'offline' }))
@@ -36,6 +48,7 @@
           item.classList.remove('ai-guide-skeleton');
         });
         card.querySelector('.ai-guide-list').removeAttribute('aria-hidden');
+        card.querySelector('.ai-guide-meta')?.remove();   // after Regenerate: the old guide's date
         const meta = document.createElement('p');
         meta.className = 'ai-guide-meta';
         const name = document.createElement('em');

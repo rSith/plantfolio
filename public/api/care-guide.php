@@ -49,6 +49,12 @@ if ($prediction_id) {
         exit(json_encode(['state' => 'error', 'message' => 'Plant not found.']));
     }
     $species = care_guide_species($plant);
+    // Regenerate replaces the guide of every plant of this species, so only an owner of such a plant may ask for it
+    $renew = post_text('renew') === '1';
+    if ($renew && $plant['user_id'] !== ($viewer['id'] ?? null)) {
+        http_response_code(403);
+        exit(json_encode(['state' => 'error', 'message' => 'Only the owner can write a new guide.']));
+    }
 }
 
 if ($species === null || trim($species) === '') {
@@ -56,7 +62,7 @@ if ($species === null || trim($species) === '') {
 }
 
 set_time_limit((int) (config('llm_timeout') ?? 120) + 30);   // room for the LLM's own time limit
-$result = care_guide_generate($species);
+$result = care_guide_generate($species, null, $renew ?? false);
 if ($result['state'] !== 'ready') {
     exit(json_encode(['state' => $result['state']]));
 }
