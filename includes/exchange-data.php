@@ -224,6 +224,36 @@ function listing_contact(int $listing_id, int $viewer_id): ?array
     return $row ?: null;
 }
 
+/**
+ * "Similar listings" on Listing Detail: up to $limit open listings that are like this one, best first, each with a
+ * 'reason' the page prints, so the suggestion explains itself (a content-based recommendation, CMIS 3124 lesson 10.08).
+ * Points: 4 for the same species, 1 for each shared category, 1 for the same type, 1 for the same town. Type and town
+ * only decide the order: without a shared species or category a listing is not similar. Left out: this listing, closed
+ * and reserved ones, and the viewer's own.
+ */
+function similar_listings(array $listing, array $listings, ?int $viewer_id, int $limit = 3): array
+{
+    $similar = [];
+    foreach ($listings as $other) {
+        if ($other['id'] === $listing['id'] || $other['status'] !== 'open' || $other['accepted_user_id'] !== null || $other['user_id'] === $viewer_id) {
+            continue;
+        }
+        $same_species = $listing['species_id'] !== null && $other['species_id'] === $listing['species_id'];
+        $shared       = array_values(array_intersect($listing['categories'], $other['categories']));
+        if (!$same_species && !$shared) {
+            continue;
+        }
+        // The most telling shared category is named: nearly every listing is an indoor or outdoor plant
+        usort($shared, fn ($a, $b) => in_array($a, ['indoor', 'outdoor'], true) <=> in_array($b, ['indoor', 'outdoor'], true));
+        $other['score']  = ($same_species ? 4 : 0) + count($shared)
+                         + ($other['type'] === $listing['type'] ? 1 : 0) + ($other['location'] === $listing['location'] ? 1 : 0);
+        $other['reason'] = ($same_species ? 'Same species' : 'Also in ' . listing_categories()[$shared[0]]['label']) . ' · ' . $other['location'];
+        $similar[] = $other;
+    }
+    usort($similar, fn ($a, $b) => [$b['score'], $b['created_at']] <=> [$a['score'], $a['created_at']]);   // equal points: newest first
+    return array_slice($similar, 0, $limit);
+}
+
 // ── Saving ───────────────────────────────────────────────────────────────────
 
 /**

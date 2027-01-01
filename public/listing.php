@@ -185,6 +185,9 @@ $exchanged_with = (!$is_open && $is_owner && $listing['exchanged_with'] !== null
     ? ($mock_users[$listing['exchanged_with']] ?? null)
     : null;
 
+// Up to three other listings like this one, each with its reason; none: the section is not there at all
+$similar = similar_listings($listing, $mock_listings, $current_user['id'] ?? null);
+
 $page_title = $listing['title'];
 $page_css   = 'listing.css';
 
@@ -449,5 +452,19 @@ include __DIR__ . '/../includes/header.php';
       </aside>
     </div>
   </div>
+
+  <?php if ($similar): ?>
+    <section class="listing-similar" aria-labelledby="similar-title">
+      <h2 class="listing-similar-title" id="similar-title">Similar listings</h2>
+      <ul class="listing-similar-grid">
+        <?php foreach ($similar as $other): ?>
+          <li>
+            <p class="listing-similar-reason"><?= e($other['reason']) ?></p>
+            <?php partial('listing-card', ['listing' => $other]); ?>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    </section>
+  <?php endif; ?>
 </div>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

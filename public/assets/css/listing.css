@@ -498,3 +498,43 @@ a.listing-contact-item:hover {
   width: 14px;
   height: 14px;
 }
+
+/* ── Similar listings ───────────────────────────────── */
+/* Under everything else. Each card has its reason above it ("Same species · Kandy"). */
+
+.listing-similar {
+  margin-top: var(--space-32);
+  padding-top: var(--space-24);
+  border-top: 1px solid var(--color-line);
+}
+
+.listing-similar-title {
+  margin-bottom: var(--space-16);
+}
+
+.listing-similar-grid {
+  display: grid;
+  gap: var(--space-24) var(--gutter);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The reason keeps its own height and the card fills the rest, so the cards of one row end together */
+.listing-similar-grid > li {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+}
+
+.listing-similar-reason {
+  margin: 0 0 var(--space-8);
+  color: var(--color-muted);
+  font-size: var(--text-small);
+}
+
+@media (min-width: 768px) {
+  .listing-similar-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
