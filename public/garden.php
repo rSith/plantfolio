@@ -39,6 +39,24 @@ function posted_plant_ids()
     return array_values(array_unique(array_map('intval', $posted)));
 }
 
+/** What is wrong with a collection name, or null. $except_id: the collection being renamed may keep its own name. */
+function collection_name_problem($name, $collections, $except_id = null)
+{
+    if ($name === '') {
+        return 'Give the collection a name.';
+    }
+    if (mb_strlen($name) > 60) {
+        return 'Use 60 characters or fewer.';
+    }
+    // mb_strtolower(): "balcony" and "Balcony" count as the same name
+    foreach ($collections as $collection) {
+        if ($collection['id'] !== $except_id && mb_strtolower($collection['name']) === mb_strtolower($name)) {
+            return 'You already have a collection called ' . $collection['name'] . '.';
+        }
+    }
+    return null;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_text('form') === 'collection') {
     // trim() and collapsing spaces stop "  Balcony " from counting as a different name from "Balcony"
     $collection_values['name']      = preg_replace('/\s+/u', ' ', trim(post_text('name')));
@@ -47,17 +65,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_text('form') === 'collection')
 
     $name = $collection_values['name'];
     // The same rules the browser checks, checked again here: the browser's checks can be switched off
-    if ($name === '') {
-        $collection_errors['name'] = 'Give the collection a name.';
-    } elseif (mb_strlen($name) > 60) {
-        $collection_errors['name'] = 'Use 60 characters or fewer.';
-    } else {
-        // mb_strtolower(): "balcony" and "Balcony" count as the same name
-        foreach ($mock_collections as $collection) {
-            if (mb_strtolower($collection['name']) === mb_strtolower($name)) {
-                $collection_errors['name'] = 'You already have a collection called ' . $collection['name'] . '.';
-            }
-        }
+    $problem = collection_name_problem($name, $mock_collections);
+    if ($problem !== null) {
+        $collection_errors['name'] = $problem;
     }
 
     // Greyed-out boxes cannot be ticked, but a hand-made request can still send their ids. Only the member's own
@@ -83,6 +93,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_text('form') === 'collection')
             $collection_errors['name'] = 'You already have a collection called ' . $name . '.';
         }
     }
+}
+
+// ── Edit a collection: its name and who can see it (CORE-13) ──
+// update_collection(): UPDATE … WHERE id = ? AND user_id = ? (the ownership check).
+$edit_values = null;   // what was typed, when the popup comes back with an error
+$edit_error  = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_text('form') === 'edit_collection') {
+    $target_id = post_text('collection');
+    $target    = null;
+    foreach ($mock_collections as $collection) {
+        if (ctype_digit($target_id) && $collection['id'] === (int) $target_id) {
+            $target = $collection;   // $mock_collections holds only the member's own
+        }
+    }
+    if (!$target) {
+        header('Location: ' . url('garden.php'));
+        exit;
+    }
+
+    $edit_values = ['name' => preg_replace('/\s+/u', ' ', trim(post_text('name'))), 'is_public' => post_text('is_public') === '0' ? 0 : 1];
+    $edit_error  = collection_name_problem($edit_values['name'], $mock_collections, $target['id']) ?? '';
+    if ($edit_error === '') {
+        try {
+            update_collection($current_user['id'], $target['id'], $edit_values['name'], $edit_values['is_public'] === 1);
+            $_SESSION['collection_toast'] = 'Collection saved: ' . $edit_values['name'];
+            header('Location: ' . url('garden.php?collection=' . $target['id']));
+            exit;
+        } catch (PDOException $error) {
+            if ($error->getCode() !== '23000') {   // the same name saved in another tab a moment ago
+                throw $error;
+            }
+            $edit_error = 'You already have a collection called ' . $edit_values['name'] . '.';
+        }
+    }
+    // An error: the form was sent to garden.php?collection=<id>, so the same tab shows again with the popup open
 }
 
 // ── Add plants to a collection (CORE-13) ────────────────
@@ -431,6 +477,9 @@ include __DIR__ . '/../includes/header.php';
           <button type="button" class="btn btn-ghost btn-sm collection-action collection-choose" data-dialog="add-plants" aria-haspopup="dialog">
             <?= icon('folder-input') ?> <span class="hover-bold" data-label="Choose plants">Choose plants</span>
           </button>
+          <button type="button" class="btn btn-ghost btn-sm collection-action" data-dialog="edit-collection" aria-haspopup="dialog">
+            <?= icon('pencil') ?> <span class="hover-bold" data-label="Edit collection">Edit collection</span>
+          </button>
           <button type="button" class="btn btn-ghost btn-sm collection-action collection-delete" data-dialog="delete-collection" aria-haspopup="dialog">
             <?= icon('trash-2') ?> <span class="hover-bold" data-label="Delete collection">Delete collection</span>
           </button>
@@ -585,6 +634,54 @@ include __DIR__ . '/../includes/header.php';
       </div>
     </form>
   </dialog>
+
+  <?php // Edit collection popup: the name and who can see it, filled in with what is saved ?>
+  <?php if ($open_collection): ?>
+    <?php $edit = $edit_values ?? $open_collection; ?>
+    <dialog class="modal" id="edit-collection" aria-labelledby="edit-collection-title"<?= $edit_error !== '' ? ' data-open-on-load' : '' ?>>
+      <form class="modal-form" method="post" action="<?= e(url('garden.php?collection=' . $open_collection['id'])) ?>">
+        <?= csrf_field() ?>
+        <input type="hidden" name="form" value="edit_collection">
+        <input type="hidden" name="collection" value="<?= e($open_collection['id']) ?>">
+
+        <div class="modal-head">
+          <h2 class="modal-title" id="edit-collection-title">Edit collection</h2>
+          <button class="icon-btn" formmethod="dialog" formnovalidate aria-label="Close"><?= icon('x') ?></button>
+        </div>
+
+        <div class="modal-body">
+          <div class="field">
+            <label class="field-label" for="edit-collection-name">Name</label>
+            <input class="input" type="text" id="edit-collection-name" name="name" value="<?= e($edit['name']) ?>" maxlength="60" required autofocus
+                   <?= $edit_error !== '' ? 'aria-invalid="true" aria-describedby="edit-collection-error"' : '' ?>>
+            <?php if ($edit_error !== ''): ?>
+              <p class="field-error" id="edit-collection-error"><?= e($edit_error) ?></p>
+            <?php endif; ?>
+          </div>
+
+          <fieldset class="form-fieldset">
+            <legend class="field-label">Who can see it?</legend>
+            <div class="collection-visibility">
+              <label class="check">
+                <input type="radio" name="is_public" value="1"<?= $edit['is_public'] ? ' checked' : '' ?>>
+                <span><strong>Public</strong> <span class="text-small">· on your profile</span></span>
+              </label>
+              <label class="check">
+                <input type="radio" name="is_public" value="0"<?= $edit['is_public'] ? '' : ' checked' ?>>
+                <span><strong>Private</strong> <span class="text-small">· only you</span></span>
+              </label>
+            </div>
+            <p class="field-hint">This hides the collection. Each plant has its own setting on its Edit page.</p>
+          </fieldset>
+        </div>
+
+        <div class="modal-foot">
+          <button class="btn btn-secondary" formmethod="dialog" formnovalidate>Cancel</button>
+          <button class="btn btn-primary" type="submit"><?= icon('check') ?> Save collection</button>
+        </div>
+      </form>
+    </dialog>
+  <?php endif; ?>
 
   <?php // Add plants popup: the picker again, for the open collection. Opens at once when the server sent back an error. ?>
   <?php if ($open_collection): ?>

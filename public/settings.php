@@ -29,10 +29,11 @@ $saved_messages = [
     'email'     => 'Email updated.',
     'password'  => 'Password updated.',
     'privacy'   => 'Privacy saved.',
+    'phone'     => 'Phone number saved.',
     'reminders' => 'Reminder settings saved.',
 ];
 $card_of = ['profile' => 'profile', 'email' => 'account', 'password' => 'account',
-            'privacy' => 'privacy', 'reminders' => 'reminders'];
+            'privacy' => 'privacy', 'phone' => 'privacy', 'reminders' => 'reminders'];
 
 $errors = [];   // field name => message, printed under that field
 
@@ -174,6 +175,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // An unticked checkbox is not sent at all, so "not sent" means 0
         $stmt = db()->prepare('UPDATE users SET new_plants_public = :value WHERE id = :id');
         $stmt->execute(['value' => post_text('new_plants_public') === '1' ? 1 : 0, 'id' => $me['id']]);
+    } elseif ($form === 'phone') {
+        // Optional, and only ever shown to someone whose request the member accepted, on listings that share it
+        $phone  = preg_replace('/\s+/', ' ', trim(post_text('phone')));
+        $digits = strlen(preg_replace('/\D/', '', $phone));
+        if ($phone !== '' && (!preg_match('/^\+?[0-9 ]{7,20}$/', $phone) || $digits < 7 || $digits > 15)) {
+            $errors['phone'] = 'Enter a phone number with 7 to 15 digits, like +94 77 123 4567.';
+        } elseif ($phone === '') {
+            // Removing it must not leave an open listing with no way to get in touch
+            $stmt = db()->prepare(
+                "SELECT title FROM exchange_listings WHERE user_id = :id AND status = 'open' AND share_phone = 1 AND share_email = 0 LIMIT 1"
+            );
+            $stmt->execute(['id' => $me['id']]);
+            $title = $stmt->fetchColumn();
+            if ($title !== false) {
+                $errors['phone'] = 'Your phone number is the only contact on “' . $title . '”. Share your email on that listing first, or close it.';
+            }
+        }
+        if (!isset($errors['phone'])) {
+            $stmt = db()->prepare('UPDATE users SET phone = :phone WHERE id = :id');
+            $stmt->execute(['phone' => $phone === '' ? null : $phone, 'id' => $me['id']]);
+            if ($phone === '') {
+                $stmt = db()->prepare("UPDATE exchange_listings SET share_phone = 0 WHERE user_id = :id AND status = 'open'");
+                $stmt->execute(['id' => $me['id']]);
+            }
+        }
     } elseif ($form === 'reminders') {
         $stmt = db()->prepare('UPDATE users SET dashboard_reminders = :value WHERE id = :id');
         $stmt->execute(['value' => post_text('dashboard_reminders') === '1' ? 1 : 0, 'id' => $me['id']]);
@@ -469,6 +495,23 @@ include __DIR__ . '/../includes/header.php';
               <input type="checkbox" name="new_plants_public" value="1"<?= $current_user['new_plants_public'] ? ' checked' : '' ?>>
             </label>
             <button class="btn btn-secondary btn-sm settings-save" type="submit">Save privacy</button>
+          </form>
+
+          <?php // Optional phone number: Create Listing offers to share it, and links here when there is none ?>
+          <form class="settings-phone" id="phone-form" method="post" action="<?= e(url('settings.php#phone-form')) ?>">
+            <?= csrf_field() ?>
+            <input type="hidden" name="form" value="phone">
+            <?= saved_message(['phone'], $saved, $saved_messages) ?>
+            <div class="field">
+              <label class="field-label" for="phone">Phone number <span class="field-optional">(optional)</span></label>
+              <input class="input" type="tel" id="phone" name="phone" value="<?= e(isset($errors['phone']) ? post_text('phone') : ($me['phone'] ?? '')) ?>"
+                     autocomplete="tel" maxlength="20" placeholder="+94 77 123 4567"<?= $field_attributes('phone', 'phone-hint') ?>>
+              <span class="field-hint" id="phone-hint">Never on your profile. You choose on each listing whether to share it. Leave it empty to remove it.</span>
+              <?php if (isset($errors['phone'])): ?>
+                <p class="field-error" id="phone-error"><?= e($errors['phone']) ?></p>
+              <?php endif; ?>
+            </div>
+            <button class="btn btn-secondary btn-sm settings-save" type="submit">Save phone number</button>
           </form>
         </section>
       </div>
