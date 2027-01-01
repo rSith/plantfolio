@@ -270,7 +270,7 @@ include __DIR__ . '/../includes/header.php';
           <details class="menu tool-plant-menu">
             <summary class="tool-plant-toggle" aria-describedby="plant-link-label">
               <?php if ($plant): ?>
-                <img class="tool-plant-thumb" src="<?= e(photo_url($plant['photo'])) ?>" alt="">
+                <img width="32" height="32" class="tool-plant-thumb" src="<?= e(photo_small_url($plant['photo'])) ?>" alt="">
                 <span><strong><?= e($plant['nickname']) ?></strong> <span class="tool-plant-meta">· <?= e($plant['common_name']) ?><?= $plant['collection_name'] ? ', ' . e($plant['collection_name']) : '' ?></span></span>
               <?php else: ?>
                 <?= icon('leaf') ?> <span>Not from my garden</span>

@@ -54,7 +54,7 @@ $kinds     = ['note' => 'Update', 'photo' => 'Photo', 'health_check' => 'Health 
           </p>
         <?php endif; ?>
         <?php if ($has_photo && $type !== 'milestone'): ?>
-          <img class="story-photo" src="<?= e(photo_url($log['photo'])) ?>" alt="Photo from <?= e(date('j M Y', strtotime($log['logged_at']))) ?>" width="160" height="160" loading="lazy">
+          <img class="story-photo" src="<?= e(photo_small_url($log['photo'])) ?>" alt="Photo from <?= e(date('j M Y', strtotime($log['logged_at']))) ?>" width="160" height="160" loading="lazy">
         <?php endif; ?>
       </div>
     </div>

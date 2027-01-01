@@ -11,7 +11,7 @@ $is_preview = !empty($preview);
 ?>
 <article class="card listing-card">
   <div class="card-media">
-    <img src="<?= e(photo_url($listing['photo'])) ?>" alt="Photo of <?= e($listing['title']) ?>" loading="lazy">
+    <img width="400" height="300" src="<?= e(photo_small_url($listing['photo'])) ?>" alt="Photo of <?= e($listing['title']) ?>" loading="lazy">
     <span class="badge badge-type-<?= e($listing['type']) ?>"><?= icon($type['icon']) ?> <?= e($type['label']) ?></span>
     <?php if (!empty($listing['accepted_user_id'])): ?>
       <span class="badge listing-card-interest"><?= icon('lock') ?> Reserved</span>

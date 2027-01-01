@@ -40,7 +40,7 @@ $step     = $plant ? 0 : 1;   // with one plant, "Which plant?" is not asked, so
             <?php foreach ($plants as $pick): ?>
               <label class="plant-pick">
                 <input class="visually-hidden" type="radio" name="plant" value="<?= e($pick['id']) ?>" required<?= (string) $pick['id'] === $values['plant'] ? ' checked' : '' ?><?= reminder_error_attrs('plant', $errors) ?>>
-                <img class="plant-pick-photo" src="<?= e(photo_url($pick['photo'])) ?>" alt="">
+                <img width="56" height="56" class="plant-pick-photo" src="<?= e(photo_small_url($pick['photo'])) ?>" alt="">
                 <span class="plant-pick-name"><?= e($pick['nickname']) ?></span>
                 <span class="plant-pick-meta"><?= e($pick['collection_name'] ?? 'No collection') ?></span>
               </label>

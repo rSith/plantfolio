@@ -178,7 +178,7 @@ include __DIR__ . '/../includes/header.php';
                   <strong class="glance-collection-count"><?= e($collection['plant_count']) ?></strong>
                   <span class="glance-photos" aria-hidden="true">
                     <?php foreach ($collection['cover_photos'] as $photo): ?>
-                      <img src="<?= e(photo_url($photo)) ?>" alt="" loading="lazy">
+                      <img width="28" height="28" src="<?= e(photo_small_url($photo)) ?>" alt="" loading="lazy">
                     <?php endforeach; ?>
                     <?php if ($more > 0): ?><span class="glance-more">+<?= e($more) ?></span><?php endif; ?>
                   </span>
@@ -236,7 +236,7 @@ include __DIR__ . '/../includes/header.php';
           <ul class="reminder-rows">
             <?php foreach ($day_reminders as $reminder): ?>
               <li class="reminder-row">
-                <img class="thumb" src="<?= e(photo_url($reminder['photo'])) ?>" alt="">
+                <img width="48" height="48" class="thumb" src="<?= e(photo_small_url($reminder['photo'])) ?>" alt="">
                 <span class="reminder-row-text">
                   <a href="<?= e(url('plant.php?id=' . $reminder['plant_id'])) ?>"><strong><?= e($reminder['nickname']) ?></strong></a>
                   <span class="reminder-row-task"><?= task_name($reminder['task']) ?> · <?= e(schedule_words($reminder)) ?></span>

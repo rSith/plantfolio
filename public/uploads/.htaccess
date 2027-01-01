@@ -13,3 +13,12 @@
 
 # No folder listings: photo addresses can't be browsed
 Options -Indexes
+
+# A photo's random name is never used again for another picture, so a browser may keep it for a year. "private": only the
+# member's own browser, no shared copy on the way.
+<IfModule mod_headers.c>
+    # Inside FilesMatch, because Apache applies such blocks last: a plain line here would lose to the one in public/
+    <FilesMatch "\.(webp|png|jpe?g)$">
+        Header set Cache-Control "private, max-age=31536000, immutable"
+    </FilesMatch>
+</IfModule>

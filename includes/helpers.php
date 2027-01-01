@@ -236,6 +236,22 @@ function photo_url($photo)
     return url((str_starts_with((string) $photo, 'mock/') ? 'assets/img/' : 'uploads/') . $photo);
 }
 
+/**
+ * The small copy of a photo (640 px, WebP), for cards and thumbnails; the full photo when there is no small copy, as for
+ * the drawings and for photos uploaded before January 2027. See save_small_copy() in upload.php.
+ */
+function photo_small_url($photo)
+{
+    if (preg_match('/\.(jpg|png)$/', (string) $photo)) {
+        $small  = preg_replace('/\.(jpg|png)$/', '-s.webp', $photo);
+        $folder = str_starts_with($photo, 'mock/') ? __DIR__ . '/../public/assets/img' : rtrim(config('upload_dir'), '/\\');
+        if (is_file($folder . '/' . $small)) {
+            return photo_url($small);
+        }
+    }
+    return photo_url($photo);
+}
+
 /** One see-through pixel: the src of a photo preview that is still hidden, because an <img> must always have a src. */
 function blank_image()
 {
