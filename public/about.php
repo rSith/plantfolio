@@ -78,6 +78,8 @@ include __DIR__ . '/../includes/header.php';
       <h3 id="password">I forgot my password</h3>
       <p>PlantFolio can’t send emails, so it can’t reset a password for you. Ask the person who showed you PlantFolio:
         the project team can set a new one. You can also <a href="<?= e(url('register.php')) ?>">create a new account</a> with another email.</p>
+      <h3>Something is wrong with a listing</h3>
+      <p>Open the listing and choose “Report this listing”. The project team reads the reports. The owner is not told who sent one.</p>
       <h3>I want to see, change or delete my details</h3>
       <p>You can do all of it yourself in <a href="<?= e(url('settings.php')) ?>">Settings</a>. <a href="<?= e(url('privacy.php')) ?>">Privacy</a> explains what is kept.</p>
     </section>

@@ -56,10 +56,33 @@ if (config('app_env') !== 'development') {
 //   X-Content-Type-Options: the browser must trust the file type the server names, never guess it from the bytes
 //                    (an uploaded file can then only ever be an image)
 //   Referrer-Policy: other sites learn which site a visitor came from, never the full address (it can hold ?q= etc.)
+//   Content-Security-Policy: the browser loads only from the places named here. The important one is script-src: even if
+//                    a <script> ever got past e(), the browser would not run it, because it is not a file of ours.
+//                    style-src-attr allows style="width: 62%", which the confidence and rating bars need.
+//   Strict-Transport-Security: on a hosted copy with HTTPS, never again over plain HTTP
 if (!headers_sent() && PHP_SAPI !== 'cli') {
     header('X-Frame-Options: DENY');
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: strict-origin-when-cross-origin');
+    header_remove('X-Powered-By');   // no need to tell everyone the PHP version
+    // base_url's own host is named too: the page may be open as 127.0.0.1 while its files are addressed as localhost
+    $address = parse_url(config('base_url'));
+    $own     = "'self' " . $address['scheme'] . '://' . $address['host'] . (isset($address['port']) ? ':' . $address['port'] : '');
+    header('Content-Security-Policy: ' . implode('; ', [
+        'default-src ' . $own,
+        'script-src ' . $own,
+        'style-src ' . $own . ' https://fonts.googleapis.com',
+        "style-src-attr 'unsafe-inline'",
+        'font-src https://fonts.gstatic.com',
+        'img-src ' . $own . ' data: blob:',   // blob: the preview of a photo that was just chosen
+        'form-action ' . $own,
+        "frame-ancestors 'none'",
+        "base-uri 'none'",
+        "object-src 'none'",
+    ]));
+    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+        header('Strict-Transport-Security: max-age=31536000');
+    }
 }
 
 /**

@@ -5,6 +5,7 @@
 // the site never breaks because of ML.
 
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/limits.php';   // how many photos a member may send in an hour
 
 /** How long an AI photo is kept when the member does not save its result (shown by partials/photo-notice.php). */
 const SCAN_KEEP_DAYS = 7;

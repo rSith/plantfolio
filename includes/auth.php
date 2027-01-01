@@ -77,14 +77,16 @@ function current_user(): ?array
         if (!empty($_SESSION['user_id'])) {
             $stmt = db()->prepare(
                 'SELECT u.id, u.username, u.full_name, u.email, u.phone, u.bio, u.town_id, t.name AS location,
-                        u.km_from_town, u.avatar, u.new_plants_public, u.dashboard_reminders, u.email_reminders, u.created_at
+                        u.km_from_town, u.avatar, u.new_plants_public, u.dashboard_reminders, u.email_reminders, u.created_at, u.session_version
                  FROM users u LEFT JOIN towns t ON t.id = u.town_id
                  WHERE u.id = :id'
             );
             $stmt->execute(['id' => $_SESSION['user_id']]);
             $user = $stmt->fetch() ?: null;
-            if ($user === null) {
-                unset($_SESSION['user_id']);   // the account was deleted: treat the browser as a visitor
+            // The account was deleted, or its password was changed in another browser after this login: a visitor again
+            if ($user === null || $user['session_version'] !== ($_SESSION['session_version'] ?? null)) {
+                $user = null;
+                unset($_SESSION['user_id'], $_SESSION['session_version']);
             }
         }
     }
@@ -239,7 +241,10 @@ function log_in(int $user_id): void
     start_session();
     // A new session id at the moment of login: an id someone saw before login is worthless afterwards.
     session_regenerate_id(true);
-    $_SESSION['user_id'] = $user_id;
+    $stmt = db()->prepare('SELECT session_version FROM users WHERE id = :id');
+    $stmt->execute(['id' => $user_id]);
+    $_SESSION['user_id']         = $user_id;
+    $_SESSION['session_version'] = $stmt->fetchColumn();   // compared on every page by current_user()
     unset($_SESSION['csrf_token']);   // a fresh token for the logged-in session
 }
 

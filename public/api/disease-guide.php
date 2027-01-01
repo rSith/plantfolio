@@ -34,8 +34,16 @@ if (!$result || !is_plantnet_disease($result['predicted_label']) || disease_leve
     exit(json_encode(['state' => 'error', 'message' => 'Result not found.']));
 }
 
+$who = limit_who($viewer['id']);
+if (limit_reached('guide', $who)) {
+    exit(json_encode(['state' => 'offline']));   // the page then goes on without the text
+}
+
 set_time_limit((int) (config('llm_timeout') ?? 120) + 30);
 $answer = disease_guide_generate($result['predicted_label']);
+if ($answer['state'] !== 'offline') {
+    limit_count('guide', $who);
+}
 if ($answer['state'] !== 'ready') {
     exit(json_encode(['state' => $answer['state']]));
 }

@@ -261,15 +261,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if (!$errors) {
-            $stmt = db()->prepare('UPDATE users SET password_hash = :hash WHERE id = :id');
+            $stmt = db()->prepare('UPDATE users SET password_hash = :hash, session_version = session_version + 1 WHERE id = :id');
             $stmt->execute(['hash' => password_hash($new, PASSWORD_DEFAULT), 'id' => $me['id']]);
 
             // A new password should shut out anyone who had the old one: every "Remember me" token of this member
-            // stops working (on every device), and this browser gets a fresh session id. This browser stays logged in.
+            // stops working (on every device), every other open session ends (session_version, see current_user()), and
+            // this browser gets a fresh session id. This browser stays logged in.
             $stmt = db()->prepare('DELETE FROM remember_tokens WHERE user_id = :id');
             $stmt->execute(['id' => $me['id']]);
             remember_cookie('', time() - 3600);
             session_regenerate_id(true);
+            $_SESSION['session_version'] = $me['session_version'] + 1;
         }
     }
 

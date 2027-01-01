@@ -262,6 +262,25 @@ function saved_listing_ids(int $user_id): array
     return $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
 }
 
+/** What a member can report about a listing: listing_reports.reason => the words on the form. */
+function report_reasons(): array
+{
+    return [
+        'money'  => 'It asks for money',
+        'unsafe' => 'It looks unsafe or not allowed',
+        'wrong'  => 'The photo or text is not true',
+        'other'  => 'Something else',
+    ];
+}
+
+/** Whether this member has reported the listing already. */
+function has_reported(int $user_id, int $listing_id): bool
+{
+    $stmt = db()->prepare('SELECT 1 FROM listing_reports WHERE listing_id = :listing_id AND reporter_id = :user_id');
+    $stmt->execute(['listing_id' => $listing_id, 'user_id' => $user_id]);
+    return (bool) $stmt->fetchColumn();
+}
+
 // ── Saving ───────────────────────────────────────────────────────────────────
 
 /**
@@ -283,6 +302,16 @@ function send_interest(int $user_id, int $listing_id, ?string $message): bool
     );
     $stmt->execute(['user_id' => $user_id, 'message' => $message, 'listing_id' => $listing_id, 'user_id2' => $user_id]);
     return $stmt->rowCount() > 0;
+}
+
+/** Report someone else's listing, once (UNIQUE (listing_id, reporter_id)). The project team reads the table. */
+function report_listing(int $user_id, int $listing_id, string $reason, ?string $note): void
+{
+    $stmt = db()->prepare(
+        'INSERT IGNORE INTO listing_reports (listing_id, reporter_id, reason, note)
+         SELECT id, :user_id, :reason, :note FROM exchange_listings WHERE id = :listing_id AND user_id <> :user_id2'
+    );
+    $stmt->execute(['user_id' => $user_id, 'reason' => $reason, 'note' => $note, 'listing_id' => $listing_id, 'user_id2' => $user_id]);
 }
 
 /** Keep a listing for later. Only an open one of someone else; INSERT IGNORE: saving it twice changes nothing. */

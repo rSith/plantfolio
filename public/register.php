@@ -5,6 +5,7 @@
 
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';   // header data and the community panel; loads auth.php
+require_once __DIR__ . '/../includes/limits.php';      // how many new accounts one address may make in an hour
 
 // A logged-in member does not need this page: they go to their Dashboard (wireframe p8).
 if ($current_user) {
@@ -85,6 +86,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    // ── Not too many new accounts from one address in an hour (includes/limits.php) ──
+    if (!$errors && limit_reached('signup', limit_who())) {
+        $errors['limit'] = 'Too many new accounts from this connection. Please try again in an hour.';
+    }
+
     // ── Save, log in, and leave the page (Post/Redirect/Get: refreshing the Dashboard cannot sign up twice). ──
     if (!$errors) {
         try {
@@ -100,7 +106,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'town_id'       => $town_id,
                 'km_from_town'  => $km_from_town,
             ]);
-            log_in((int) db()->lastInsertId());
+            $new_id = (int) db()->lastInsertId();
+            limit_count('signup', limit_who());
+            log_in($new_id);
             header('Location: ' . url('dashboard.php'));
             exit;
         } catch (PDOException $error) {
@@ -217,6 +225,9 @@ include __DIR__ . '/../includes/header.php';
           <p class="field-error" id="agree-error"><?= e($errors['agree']) ?></p>
         <?php endif; ?>
 
+        <?php if (isset($errors['limit'])): ?>
+          <p class="alert alert-warning" role="alert"><?= icon('info') ?> <span><?= e($errors['limit']) ?></span></p>
+        <?php endif; ?>
         <button class="btn btn-primary btn-lg auth-submit" type="submit">Create account</button>
         <p class="field-hint auth-privacy"><a href="<?= e(url('privacy.php')) ?>" target="_blank" rel="noopener">What we keep about you, and why<span class="visually-hidden"> (opens in a new tab)</span></a></p>
       </form>

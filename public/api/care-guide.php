@@ -9,7 +9,7 @@
 require_once __DIR__ . '/../../includes/helpers.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/care-guide.php';
-require_once __DIR__ . '/../../includes/ml-client.php';
+require_once __DIR__ . '/../../includes/ml-client.php';   // also limits.php
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -61,8 +61,19 @@ if ($species === null || trim($species) === '') {
     exit(json_encode(['state' => 'no-species']));
 }
 
+// Reading a saved guide is free; writing one keeps the computer busy for a minute, so that is limited per hour
+$renew = $renew ?? false;
+$who   = limit_who($viewer['id'] ?? null);
+$write = $renew || !care_guide_get($species);
+if ($write && limit_reached('guide', $who)) {
+    exit(json_encode(['state' => 'limit']));
+}
+
 set_time_limit((int) (config('llm_timeout') ?? 120) + 30);   // room for the LLM's own time limit
-$result = care_guide_generate($species, null, $renew ?? false);
+$result = care_guide_generate($species, null, $renew);
+if ($write && $result['state'] !== 'offline') {
+    limit_count('guide', $who);
+}
 if ($result['state'] !== 'ready') {
     exit(json_encode(['state' => $result['state']]));
 }

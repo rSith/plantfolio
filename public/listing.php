@@ -90,6 +90,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'save' || $action === 'unsave') {
         // Both functions check the listing and the member again in their SQL
         $action === 'save' ? save_for_later($current_user['id'], $listing['id']) : remove_saved($current_user['id'], $listing['id']);
+    } elseif ($action === 'report' && !$is_owner) {
+        if (isset(report_reasons()[post_text('reason')])) {
+            $note = mb_substr(trim(str_replace("\r\n", "\n", post_text('note'))), 0, 300);
+            report_listing($current_user['id'], $listing['id'], post_text('reason'), $note === '' ? null : $note);
+        }
+        header('Location: ' . url($back) . '#report');
+        exit;
     } elseif ($is_open && !$is_owner) {
         if ($action === 'interest' && !$my_interest) {
             // The note is optional and kept as typed (at most 300 letters); e() escapes it wherever it is shown.
@@ -475,6 +482,36 @@ include __DIR__ . '/../includes/header.php';
           <li><?= icon('check') ?> Rate each other afterwards</li>
         </ul>
         <a class="listing-tips-link" href="<?= e(url('about.php#guidelines')) ?>">Read the community guidelines</a>
+
+        <?php // Report: <details> opens without JavaScript. The owner is never told who reported, or that someone did. ?>
+        <?php if (!$is_owner): ?>
+          <div class="listing-report" id="report">
+            <?php if (!$current_user): ?>
+              <a class="listing-report-link" href="<?= e($login_url) ?>"><?= icon('flag') ?> Log in to report this listing</a>
+            <?php elseif (has_reported($current_user['id'], $listing['id'])): ?>
+              <p class="listing-report-done"><?= icon('check') ?> <span>Thank you, your report is saved. The project team will look at it.</span></p>
+            <?php else: ?>
+              <details>
+                <summary class="listing-report-link"><?= icon('flag') ?> Report this listing</summary>
+                <form method="post" action="<?= e($form_action) ?>">
+                  <?= csrf_field() ?>
+                  <input type="hidden" name="action" value="report">
+                  <fieldset class="form-fieldset">
+                    <legend class="field-label">What is wrong?</legend>
+                    <?php foreach (report_reasons() as $value => $label): ?>
+                      <label class="check"><input type="radio" name="reason" value="<?= e($value) ?>" required> <span><?= e($label) ?></span></label>
+                    <?php endforeach; ?>
+                  </fieldset>
+                  <div class="field">
+                    <label class="field-label" for="report-note">Tell us more <span class="field-optional">(optional)</span></label>
+                    <textarea class="input" id="report-note" name="note" rows="2" maxlength="300"></textarea>
+                  </div>
+                  <button type="submit" class="btn btn-secondary btn-sm">Send report</button>
+                </form>
+              </details>
+            <?php endif; ?>
+          </div>
+        <?php endif; ?>
       </aside>
     </div>
   </div>

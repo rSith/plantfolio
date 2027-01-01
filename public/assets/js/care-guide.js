@@ -45,7 +45,7 @@
       .then((response) => (response.ok ? response.json() : { state: 'offline' }))
       .then((answer) => {
         if (answer.state !== 'ready') {
-          showProblem(answer.state === 'invalid' ? 'invalid' : 'offline');
+          showProblem(['invalid', 'limit'].includes(answer.state) ? answer.state : 'offline');
           return;
         }
         card.querySelectorAll('[data-guide-key]').forEach((item) => {
