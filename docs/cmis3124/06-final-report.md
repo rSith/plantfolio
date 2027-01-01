@@ -152,6 +152,15 @@ New code: `includes/limits.php`, `public/privacy.php`, `terms.php`, `sitemap.php
 2. Then run the "To undo" lines at the end of the migration files, in the order 003, 002, 001. Or import your backup.
 3. One item only: `git revert <commit>`. Each item is its own commit (`git log --oneline`).
 
+**State of your computer (1 January 2027, Verified):**
+
+- The branch is checked out in `C:\xampp\htdocs\plantfolio`, and migrations 001 to 003 have run: 21 tables, 30 foreign keys, no member, request, exchange or rating lost.
+- 17 pages as a guest and 16 as `nimali.grows` open without an error. Private files answer 403 or 404.
+- The first clean-up deleted 45 unsaved AI photos. The 2 that are in use stayed.
+- **Backups:** the database `plantfolio_backup_20270101` in phpMyAdmin, and your uploads in `database/dumps/uploads_before_cmis3124/` (not in Git).
+  They hold members' emails and photos, so delete both when you no longer need them.
+- `mod_deflate` is still off in XAMPP, so pages are not compressed there yet.
+
 ## 6. Viva guide
 
 | Feature | Lesson | Where | Say this |
