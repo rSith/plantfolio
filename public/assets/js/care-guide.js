@@ -21,11 +21,16 @@
       status.textContent = "Couldn't write a new guide. The saved one is kept.";
       return;
     }
-    // The server draws the message for 'offline', 'invalid' and 'no-species' (partials/care-guide.php)
-    const address = new URL(window.location.href);
-    address.searchParams.set('guide', state);
-    address.hash = 'care-guide';
-    window.location.replace(address.toString());
+    // The words come from the server, in a <template> on the card (partials/care-guide.php). They take the place of the
+    // grey bars, and the page stays where the reader is.
+    const message = card.querySelector(`template[data-guide-problem="${state}"]`);
+    card.querySelector('.ai-guide-status').remove();
+    card.querySelector('.ai-guide-list').replaceWith(message.content.cloneNode(true));
+    // "Try again" leads to this same page; a browser would only jump to #care-guide, so load the page again
+    card.querySelector('.ai-guide-problem a')?.addEventListener('click', (event) => {
+      event.preventDefault();
+      window.location.reload();
+    });
   };
 
   const generate = () => {
@@ -40,7 +45,7 @@
       .then((response) => (response.ok ? response.json() : { state: 'offline' }))
       .then((answer) => {
         if (answer.state !== 'ready') {
-          showProblem(['invalid', 'no-species'].includes(answer.state) ? answer.state : 'offline');
+          showProblem(answer.state === 'invalid' ? 'invalid' : 'offline');
           return;
         }
         card.querySelectorAll('[data-guide-key]').forEach((item) => {

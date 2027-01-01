@@ -222,11 +222,6 @@ if ($guide_species === null) {
     $guide_state = 'no-species';
 } else {
     $guide_state = $guide ? 'ready' : 'generating';
-    // No guide and the LLM did not answer: care-guide.js reloads the page with &guide=offline or invalid, and the card
-    // then shows the friendly message with Try again. Without this the card would say "Generating…" for ever.
-    if (!$guide && in_array(get_text('guide'), ['offline', 'invalid'], true)) {
-        $guide_state = get_text('guide');
-    }
 }
 // Regenerate was pressed on this plant: care-guide.js asks for a new guide while the saved one stays on the page
 $guide_renew = $is_owner && $guide && ($_SESSION['guide_renew'] ?? null) === $plant['id'];
@@ -234,6 +229,14 @@ unset($_SESSION['guide_renew']);
 
 $collection_url = url('garden.php?collection=' . $plant['collection_id']);
 $page_title     = $plant['nickname'];
+// Search results and shared links: the plant, its species and its grower. A private plant is never indexed.
+$species_words    = $plant['common_name'] ?? ($plant['custom_species'] ?? 'plant');
+$page_description = excerpt($plant['nickname'] . ' is a ' . mb_strtolower($species_words)
+    . (($plant['scientific_name'] ?? '') !== '' ? ' (' . $plant['scientific_name'] . ')' : '') . ' on PlantFolio. See its photos, its care guide and its story.');
+$page_path        = 'plant.php?id=' . $plant['id'];
+$page_image       = $plant['photo'];
+$page_noindex     = !$plant['is_public'];
+$structured       = breadcrumb_data([['Community plants', 'community.php?tab=plants'], [$plant['nickname'], $page_path]]);
 $page_css       = 'plant.css';
 $page_js        = ['plant.js', 'care-guide.js'];   // the Add photo and Add to story popups, Done on reminders (UI only in stage F)
 
@@ -289,7 +292,7 @@ include __DIR__ . '/../includes/header.php';
       <div class="plant-head">
         <div class="plant-identity">
           <h1 class="plant-name"><?= e($plant['nickname']) ?></h1>
-          <p class="plant-species"><span class="scientific-name"><?= e($plant['scientific_name']) ?></span> · <?= e($plant['common_name']) ?></p>
+          <p class="plant-species"><?php if (($plant['scientific_name'] ?? '') !== ''): ?><span class="scientific-name"><?= e($plant['scientific_name']) ?></span> · <?php endif; ?><?= e(($plant['common_name'] ?? '') !== '' ? $plant['common_name'] : 'Species not known yet') ?></p>
           <p class="plant-meta">Updated <?= e(mb_strtolower(time_ago($plant['last_logged_at']))) ?></p>
         </div>
         <?php // The page's actions, stacked on the right and as tall as the name block (Ranshitha's choice) ?>
@@ -308,6 +311,9 @@ include __DIR__ . '/../includes/header.php';
             </form>
           <?php else: ?>
             <a class="btn btn-secondary btn-sm" href="<?= e(query_url('login.php', ['next' => 'plant.php?id=' . $plant['id']])) ?>"><?= icon('heart') ?> Log in to like · <?= e($like_count) ?></a>
+          <?php endif; ?>
+          <?php if ($plant['is_public']): ?>
+            <?php partial('share-button', ['title' => $plant['nickname'], 'path' => 'plant.php?id=' . $plant['id']]); ?>
           <?php endif; ?>
         </div>
       </div>

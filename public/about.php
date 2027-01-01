@@ -28,7 +28,8 @@ $guidelines = [
      'text'  => 'The Plant Identifier and the Health Check can be wrong. Check a result before you act on it.'],
 ];
 
-$page_title = 'About';
+$page_title       = 'About';
+$page_description = 'What PlantFolio is, the guidelines that keep swaps friendly and fair, and where to find help.';
 
 include __DIR__ . '/../includes/header.php';
 ?>

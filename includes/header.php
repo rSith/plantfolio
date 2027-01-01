@@ -4,6 +4,10 @@
 // A page may also set $page_css, the name of one extra stylesheet in assets/css/ that only it needs (and $page_js,
 // one extra script in assets/js/),
 // and $hide_bottom_bar = true to leave out the phone bottom bar: inner pages with their own action bar (p23).
+// For search engines and shared links a public page may also set (all optional):
+//   $page_description  one or two sentences; $page_path  its one true address, e.g. 'listing.php?id=8';
+//   $page_image        a photo for the preview; $page_noindex = true  do not show it in search results;
+//   $structured        JSON-LD data (json_ld() in helpers.php)
 // Expects $current_user from the page: a users row, or null for a visitor (mock data now, the session in stage B).
 // The stylesheets go through asset_url(), which adds ?v=<last change time>: after a CSS change every browser
 // loads the new file instead of an old copy it kept (Ctrl + F5 is no longer needed).
@@ -44,6 +48,14 @@ if ($is_member) {
     // Requests are answered on "Interests received"; everything else is about requests the member sent
     $bell_url    = url('my-exchanges.php' . ($bell_todos && !in_array('request', array_column($bell_todos, 'kind'), true) ? '?tab=sent' : ''));
 }
+
+// Pages a search engine may show. Everything else, every error page and every search result page is "noindex".
+$public_pages = ['index.php', 'community.php', 'listing.php', 'plant.php', 'user.php', 'about.php', 'privacy.php', 'terms.php', 'register.php'];
+$is_indexable = in_array(current_page(), $public_pages, true) && http_response_code() === 200 && empty($page_noindex);
+$page_description = $page_description ?? 'PlantFolio gives every plant its own profile, care reminders and a story, and helps you swap cuttings with plant lovers near you.';
+$canonical_url    = url($page_path ?? (current_page() === 'index.php' ? '' : current_page()));
+// Social sites cannot show SVG drawings, so a plant that only has a sample drawing gets the site's own picture
+$preview_image    = !empty($page_image) && preg_match('/\.(jpg|png)$/', $page_image) ? photo_url($page_image) : url('assets/img/share.jpg');
 ?>
 <!doctype html>
 <?php // data-time picks the wall's colours (variables.css), decided here so the first paint is already right ?>
@@ -52,8 +64,28 @@ if ($is_member) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?= e($page_title ?? 'Welcome') ?> · PlantFolio</title>
-  <?php // Shown under the page's name in search results; a page may set its own $page_description ?>
-  <meta name="description" content="<?= e($page_description ?? 'PlantFolio gives every plant its own profile, care reminders and a story, and helps you swap cuttings with plant lovers near you.') ?>">
+  <?php // Shown under the page's name in search results ?>
+  <meta name="description" content="<?= e($page_description) ?>">
+  <?php if ($is_indexable): ?>
+    <?php // canonical: the same page can have several addresses (?photo=2, ?saved=1); this is the one that counts ?>
+    <link rel="canonical" href="<?= e($canonical_url) ?>">
+    <?php // Open Graph: the title, text and picture WhatsApp, Facebook and others show when someone shares the link ?>
+    <meta property="og:site_name" content="PlantFolio">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="<?= e($page_title ?? 'PlantFolio') ?>">
+    <meta property="og:description" content="<?= e($page_description) ?>">
+    <meta property="og:url" content="<?= e($canonical_url) ?>">
+    <meta property="og:image" content="<?= e($preview_image) ?>">
+    <meta name="twitter:card" content="summary_large_image">
+    <?php if (!empty($structured)): ?>
+      <?= json_ld($structured) ?>
+
+    <?php endif; ?>
+  <?php else: ?>
+    <meta name="robots" content="noindex">
+  <?php endif; ?>
+  <link rel="icon" href="<?= e(asset_url('assets/img/favicon.svg')) ?>" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="<?= e(asset_url('assets/img/icon-180.png')) ?>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yaldevi:wght@400..700&display=swap">

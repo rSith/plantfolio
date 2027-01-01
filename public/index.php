@@ -54,6 +54,8 @@ $tags = [
 ];
 
 $page_title = 'Plant care & exchange community';
+$structured = ['@type' => 'WebSite', 'name' => 'PlantFolio', 'url' => url(),
+               'description' => 'A community for plant lovers: plant profiles, care reminders and plant swaps.'];
 $page_css   = 'landing.css';
 $page_js    = 'landing.js';   // the Pause motion button
 

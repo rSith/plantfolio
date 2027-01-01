@@ -81,11 +81,6 @@ if ($result) {
         $guide_species = $top['label'];
         $guide_row     = care_guide_get($guide_species);
         $guide_state   = $guide_row ? 'ready' : 'generating';
-        // After a problem, care-guide.js reloads with &guide=offline or invalid: the card then opens with the message
-        $guide_problem = get_text('guide');
-        if (in_array($guide_problem, ['generating', 'offline', 'invalid'], true)) {
-            $guide_state = $guide_problem;
-        }
     }
 }
 
@@ -252,8 +247,8 @@ include __DIR__ . '/../includes/header.php';
             <?php // Nothing is saved until Save on the plant form: the AI suggests, the member decides ?>
             <a class="btn btn-primary" href="<?= e($add_url) ?>"><?= icon('plus') ?> Add to my garden</a>
             <?php // "Read care guide" opens the AI care guide right here. <details> opens without JavaScript; a saved
-                  // guide is already in the page, a new one is written once it is opened. Open after a problem. ?>
-            <details class="care-guide"<?= in_array($guide_state, ['offline', 'invalid'], true) ? ' open' : '' ?>>
+                  // guide is already in the page, a new one is written once it is opened. ?>
+            <details class="care-guide">
               <summary class="btn btn-secondary"><?= icon('book-open') ?> Read care guide</summary>
               <?php partial('care-guide', [
                   'plant'     => null,

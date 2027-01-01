@@ -125,7 +125,8 @@ $field_attributes = function ($field, $hint_id = '') use ($errors) {
          . ($describe !== '' ? ' aria-describedby="' . e($describe) . '"' : '');
 };
 
-$page_title = 'Sign up';
+$page_title       = 'Sign up';
+$page_description = 'Make a free PlantFolio account and start a garden: a profile, reminders and a story for every plant.';
 $page_css   = 'auth.css';
 $page_js    = 'username-check.js';   // the live username check
 

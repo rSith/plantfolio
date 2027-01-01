@@ -2,3 +2,10 @@
 # (public/api/, public/assets/…): a visitor could browse every script and image name. With this line such an
 # address answers 403 Forbidden instead. public/uploads/ has its own, stricter .htaccess.
 Options -Indexes
+
+# Search engines ask for these two names; the answers are made by PHP, because they need the site's own address and data
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^robots\.txt$ robots.php [L]
+    RewriteRule ^sitemap\.xml$ sitemap.php [L]
+</IfModule>

@@ -646,3 +646,34 @@ function tel_href($phone)
 {
     return 'tel:' . preg_replace('/[^0-9+]/', '', $phone);
 }
+
+/** The first words of a text, for a page description: at most $limit characters, cut at a space and ended with "…". */
+function excerpt($text, $limit = 155)
+{
+    $text = trim(preg_replace('/\s+/u', ' ', (string) $text));
+    if (mb_strlen($text) <= $limit) {
+        return $text;
+    }
+    return rtrim(preg_replace('/\s+\S*$/u', '', mb_substr($text, 0, $limit)), ' .,;:') . '…';
+}
+
+/**
+ * Structured data (schema.org, JSON-LD) for search engines. It is data, not a script: no browser runs it.
+ * JSON_HEX_TAG writes < as \u003C, so a title with "</script>" in it can never end the block early.
+ */
+function json_ld(array $data)
+{
+    return '<script type="application/ld+json">'
+         . json_encode(['@context' => 'https://schema.org'] + $data, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+         . '</script>';
+}
+
+/** The breadcrumb of a page as structured data: [['Exchange', 'community.php'], ['Aloe vera pups', 'listing.php?id=8']]. */
+function breadcrumb_data(array $steps)
+{
+    $items = [];
+    foreach ($steps as $index => [$name, $path]) {
+        $items[] = ['@type' => 'ListItem', 'position' => $index + 1, 'name' => $name, 'item' => url($path)];
+    }
+    return ['@type' => 'BreadcrumbList', 'itemListElement' => $items];
+}
