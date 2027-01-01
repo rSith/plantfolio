@@ -59,7 +59,6 @@ if (config('app_env') !== 'development') {
 //   Content-Security-Policy: the browser loads only from the places named here. The important one is script-src: even if
 //                    a <script> ever got past e(), the browser would not run it, because it is not a file of ours.
 //                    style-src-attr allows style="width: 62%", which the confidence and rating bars need.
-//   Strict-Transport-Security: on a hosted copy with HTTPS, never again over plain HTTP
 if (!headers_sent() && PHP_SAPI !== 'cli') {
     header('X-Frame-Options: DENY');
     header('X-Content-Type-Options: nosniff');
@@ -80,9 +79,6 @@ if (!headers_sent() && PHP_SAPI !== 'cli') {
         "base-uri 'none'",
         "object-src 'none'",
     ]));
-    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
-        header('Strict-Transport-Security: max-age=31536000');
-    }
 }
 
 /**
