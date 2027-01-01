@@ -499,6 +499,22 @@ a.listing-contact-item:hover {
   height: 14px;
 }
 
+/* Save and Share, under the summary. The negative margin lines the ghost buttons' text up with the card's own. */
+.listing-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: var(--space-12) calc(var(--space-12) * -1) calc(var(--space-8) * -1);
+}
+
+.listing-save[aria-pressed="true"] {
+  color: var(--color-leaf);
+}
+
+.listing-save[aria-pressed="true"] .icon {
+  fill: currentColor;
+}
+
 /* ── Similar listings ───────────────────────────────── */
 /* Under everything else. Each card has its reason above it ("Same species · Kandy"). */
 

@@ -87,7 +87,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $action = post_text('action');
-    if ($is_open && !$is_owner) {
+    if ($action === 'save' || $action === 'unsave') {
+        // Both functions check the listing and the member again in their SQL
+        $action === 'save' ? save_for_later($current_user['id'], $listing['id']) : remove_saved($current_user['id'], $listing['id']);
+    } elseif ($is_open && !$is_owner) {
         if ($action === 'interest' && !$my_interest) {
             // The note is optional and kept as typed (at most 300 letters); e() escapes it wherever it is shown.
             // The textarea's maxlength counts a line break as one character, but the browser sends it as two (\r\n),
@@ -185,6 +188,8 @@ $exchanged_with = (!$is_open && $is_owner && $listing['exchanged_with'] !== null
     ? ($mock_users[$listing['exchanged_with']] ?? null)
     : null;
 
+$is_saved = $current_user && isset(saved_listing_ids($current_user['id'])[$listing['id']]);
+
 // Up to three other listings like this one, each with its reason; none: the section is not there at all
 $similar = similar_listings($listing, $mock_listings, $current_user['id'] ?? null);
 
@@ -244,6 +249,21 @@ include __DIR__ . '/../includes/header.php';
           <p class="label">Looking for</p>
           <p><?= e(ucfirst(listing_wants($listing))) ?></p>
         </div>
+
+        <?php // Save for later: the list is in My exchanges. aria-pressed tells a screen reader whether it is saved. ?>
+        <?php if (!$is_owner && ($is_open || $is_saved)): ?>
+          <div class="listing-summary-actions">
+            <?php if ($current_user): ?>
+              <form method="post" action="<?= e($form_action) ?>">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="<?= $is_saved ? 'unsave' : 'save' ?>">
+                <button type="submit" class="btn btn-ghost btn-sm listing-save" aria-pressed="<?= $is_saved ? 'true' : 'false' ?>"><?= icon('bookmark') ?> <?= $is_saved ? 'Saved' : 'Save for later' ?></button>
+              </form>
+            <?php else: ?>
+              <a class="btn btn-ghost btn-sm" href="<?= e($login_url) ?>"><?= icon('bookmark') ?> Log in to save</a>
+            <?php endif; ?>
+          </div>
+        <?php endif; ?>
       </section>
 
       <?php // Interest and contact reveal (p18, element 6): one card, whatever the situation ?>

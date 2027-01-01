@@ -48,7 +48,7 @@ include __DIR__ . '/../includes/header.php';
         </div>
         <div>
           <dt>Exchanges</dt>
-          <dd>Your listings, the requests you send and how they were answered, and ratings given and received.</dd>
+          <dd>Your listings, the requests you send and how they were answered, the listings you save, and ratings given and received.</dd>
         </div>
         <div>
           <dt>Photos for the AI tools</dt>
@@ -65,7 +65,7 @@ include __DIR__ . '/../includes/header.php';
       <h2 id="sees-title">Who can see it</h2>
       <ul>
         <li><strong>Everyone:</strong> your username, name, photo, bio, town, ratings, open listings, and the plants and collections you mark as public.</li>
-        <li><strong>Only you:</strong> private plants and collections, your reminders and your AI results.</li>
+        <li><strong>Only you:</strong> private plants and collections, your reminders, the listings you saved and your AI results.</li>
         <li><strong>One person at a time:</strong> your email or phone number, when you accept that member’s request for one of your listings, and only if you chose to share it. They stop seeing it when the swap is finished.</li>
       </ul>
     </section>

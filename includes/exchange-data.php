@@ -254,6 +254,14 @@ function similar_listings(array $listing, array $listings, ?int $viewer_id, int 
     return array_slice($similar, 0, $limit);
 }
 
+/** The listings a member saved, the latest first: listing id => when it was saved. */
+function saved_listing_ids(int $user_id): array
+{
+    $stmt = db()->prepare('SELECT listing_id, created_at FROM saved_listings WHERE user_id = :user_id ORDER BY created_at DESC, listing_id DESC');
+    $stmt->execute(['user_id' => $user_id]);
+    return $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+}
+
 // ── Saving ───────────────────────────────────────────────────────────────────
 
 /**
@@ -275,6 +283,23 @@ function send_interest(int $user_id, int $listing_id, ?string $message): bool
     );
     $stmt->execute(['user_id' => $user_id, 'message' => $message, 'listing_id' => $listing_id, 'user_id2' => $user_id]);
     return $stmt->rowCount() > 0;
+}
+
+/** Keep a listing for later. Only an open one of someone else; INSERT IGNORE: saving it twice changes nothing. */
+function save_for_later(int $user_id, int $listing_id): void
+{
+    $stmt = db()->prepare(
+        "INSERT IGNORE INTO saved_listings (user_id, listing_id)
+         SELECT :user_id, id FROM exchange_listings WHERE id = :listing_id AND status = 'open' AND user_id <> :user_id2"
+    );
+    $stmt->execute(['user_id' => $user_id, 'listing_id' => $listing_id, 'user_id2' => $user_id]);
+}
+
+/** Take a listing off the member's saved list. */
+function remove_saved(int $user_id, int $listing_id): void
+{
+    $stmt = db()->prepare('DELETE FROM saved_listings WHERE user_id = :user_id AND listing_id = :listing_id');
+    $stmt->execute(['user_id' => $user_id, 'listing_id' => $listing_id]);
 }
 
 /**
