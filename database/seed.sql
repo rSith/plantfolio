@@ -334,10 +334,10 @@ INSERT INTO listing_categories (listing_id, category) VALUES
 INSERT INTO listing_interests (id, listing_id, user_id, message, status, created_at) VALUES
     (10, 5, 5, NULL, 'seen', '2026-09-06 12:15:00'),
     (11, 5, 3, 'Lovely! Would one cutting be possible?', 'seen', '2026-09-06 19:00:00'),
-    (12, 5, 4, 'I have a snake plant pup ready for you.', 'seen', '2026-09-07 08:30:00'),
+    (12, 5, 4, 'I have a snake plant pup ready for you.', 'accepted', '2026-09-07 08:30:00'),
     (14, 14, 4, 'One pup would be perfect for my hallway.', 'seen', TIMESTAMP(CURDATE() - INTERVAL 10 DAY, '20:15:00')),
-    (15, 14, 2, 'Could I have both pups for my new shelf? I can pick them up this week.', 'seen', TIMESTAMP(CURDATE() - INTERVAL 9 DAY, '09:40:00')),
-    (16, 11, 1, 'Hello! Could I have two of these for my balcony? I can bring a pothos cutting in return.', 'seen', TIMESTAMP(CURDATE() - INTERVAL 6 DAY, '20:10:00')),
+    (15, 14, 2, 'Could I have both pups for my new shelf? I can pick them up this week.', 'accepted', TIMESTAMP(CURDATE() - INTERVAL 9 DAY, '09:40:00')),
+    (16, 11, 1, 'Hello! Could I have two of these for my balcony? I can bring a pothos cutting in return.', 'accepted', TIMESTAMP(CURDATE() - INTERVAL 6 DAY, '20:10:00')),
     (17, 6, 3, 'I have a small bird''s nest fern for you. Could we meet in Kurunegala on Saturday?', 'seen', TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '10:30:00')),
     (18, 7, 3, 'Is one cutting still available?', 'new', TIMESTAMP(CURDATE() - INTERVAL 2 DAY, '16:45:00')),
     (19, 7, 5, NULL, 'new', TIMESTAMP(CURDATE() - INTERVAL 1 DAY, '11:30:00')),
@@ -351,10 +351,10 @@ INSERT INTO listing_interests (id, listing_id, user_id, message, status, created
     (34, 10, 4, NULL, 'new', TIMESTAMP(CURDATE() - INTERVAL 5 DAY, '12:00:00')),
     (35, 10, 5, NULL, 'new', TIMESTAMP(CURDATE() - INTERVAL 3 DAY, '12:00:00')),
     (36, 11, 5, NULL, 'new', TIMESTAMP(CURDATE() - INTERVAL 8 DAY, '12:00:00')),
-    (37, 1, 4, NULL, 'seen', '2026-03-02 09:00:00'),
-    (38, 2, 5, NULL, 'seen', '2026-05-26 10:00:00'),
-    (39, 3, 2, NULL, 'seen', '2026-07-11 10:00:00'),
-    (40, 4, 3, NULL, 'seen', '2026-08-21 10:00:00');
+    (37, 1, 4, NULL, 'accepted', '2026-03-02 09:00:00'),
+    (38, 2, 5, NULL, 'accepted', '2026-05-26 10:00:00'),
+    (39, 3, 2, NULL, 'accepted', '2026-07-11 10:00:00'),
+    (40, 4, 3, NULL, 'accepted', '2026-08-21 10:00:00');
 
 -- user_ratings: both sides of Nimali's five finished swaps (listings 1-5). Listing 14 is waiting for her rating
 INSERT INTO user_ratings (id, rater_id, rated_id, listing_id, score, comment, created_at) VALUES

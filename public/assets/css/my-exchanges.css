@@ -258,6 +258,31 @@
   font-size: var(--text-small);
 }
 
+.interest-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+}
+
+/* A closed listing whose exchange is not finished: what it waits for, and the way back */
+.interests-pending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-16);
+  margin-bottom: var(--space-16);
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-input);
+  background: var(--color-sage);
+  color: var(--color-forest);
+  font-size: var(--text-body-sm);
+}
+
+.interests-pending p {
+  margin: 0;
+}
+
 /* Tablet and up: a real table again, with its column headings */
 @media (min-width: 768px) {
   .interest-table {

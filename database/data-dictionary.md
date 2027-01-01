@@ -203,8 +203,8 @@ Plants offered for swap or free.
 | light_level | ENUM('low','medium','bright') | Yes | NULL | | **(F)** Exchange Light filter. NULL = "Not sure" |
 | water_need | ENUM('low','moderate','high') | Yes | NULL | | **(F)** Exchange Watering filter. NULL = "Not sure" |
 | photo | VARCHAR(255) | No | | | Card photo |
-| share_email | TINYINT(1) | No | 1 | | Shown only after "I'm interested" |
-| share_phone | TINYINT(1) | No | 0 | | Shown only after "I'm interested" |
+| share_email | TINYINT(1) | No | 1 | | Shown only to the member whose request is accepted |
+| share_phone | TINYINT(1) | No | 0 | | Shown only to the member whose request is accepted |
 | status | ENUM('open','closed') | No | 'open' | Index (status, created_at) | |
 | exchanged_with | INT UNSIGNED | Yes | NULL | FK → users.id | Set by Mark as exchanged |
 | exchanged_at | DATETIME | Yes | NULL | | NULL while open; "Exchanged 13 Sep" |
@@ -222,7 +222,8 @@ Extra photos for the Listing Detail gallery, shown after the listing's own photo
 
 ## 15. listing_interests
 "I'm interested" requests. One row per member per listing; withdrawing changes the status instead of deleting, and
-showing interest again sets it back to `new`.
+showing interest again sets it back to `new`. The owner accepts one request at a time (`accepted` = the listing is
+reserved for that member, who now sees the contact details) or declines it; a declined member cannot ask again.
 
 | Column | Type | Null | Default | Key | Notes |
 |---|---|---|---|---|---|
@@ -230,7 +231,8 @@ showing interest again sets it back to `new`.
 | listing_id | INT UNSIGNED | No | | FK → exchange_listings.id, UQ (listing_id, user_id) | |
 | user_id | INT UNSIGNED | No | | FK → users.id | The requester |
 | message | VARCHAR(500) | Yes | NULL | | |
-| status | ENUM('new','seen','withdrawn') | No | 'new' | | Withdrawn rows are not counted |
+| status | ENUM('new','seen','accepted','declined','withdrawn') | No | 'new' | | Withdrawn and declined rows are not counted |
+| responded_at | DATETIME | Yes | NULL | | When the owner accepted or declined |
 | created_at | DATETIME | No | CURRENT_TIMESTAMP | | |
 
 ## 16. user_ratings
@@ -329,10 +331,12 @@ These span rows or tables, so a column constraint cannot check them.
 - `health_logs.care_task` is set only for `type` = 'care'; `care_reminders.repeat_days` only for `repeat_type` = 'days', and `interval_days` is NULL exactly for 'once' and 'days'.
 - A listing has at least one `listing_categories` row.
 - `users.km_from_town` is NULL when `users.town_id` is NULL.
-- `exchanged_with` and `exchanged_at` are set only when `status` = 'closed'.
-- A rating needs a closed listing; the rater must be its owner or `exchanged_with`, and `rated_id` differs from `rater_id`.
+- `exchanged_with` and `exchanged_at` are set only when `status` = 'closed'. `exchanged_with` without `exchanged_at` means:
+  the owner says it was handed over, and the receiver has not confirmed yet.
+- At most one request per listing is `accepted`.
+- A rating needs a finished exchange (`exchanged_at` is set); the rater must be its owner or `exchanged_with`, and `rated_id` differs from `rater_id`.
 - Private plants and collections (`is_public` = 0) are never returned to other members.
-- Contact details appear only after "I'm interested", and only the fields with `share_email` or `share_phone` = 1.
+- Contact details appear only after the owner accepts a request, and only the fields with `share_email` or `share_phone` = 1.
 - An account locks for 15 minutes after 5 failed logins.
 - **Deleting a member** first runs `UPDATE user_ratings SET rater_id = NULL WHERE rater_id = ?`, then `DELETE FROM users`,
   in one transaction (CORE-26, found 11 Nov 2026). A review written on the member's *own* listing is reached by two

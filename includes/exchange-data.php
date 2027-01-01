@@ -23,7 +23,8 @@ function towns_by_name(): array
 /**
  * Every listing, newest first, in the shape of $mock_listings: every column, the town as location, the species
  * (the offered plant's, else the listing's own), the owner's public columns and rating, the live interest count and
- * the categories as a list. distance_km is added by mock-data.php, because it depends on who is looking.
+ * the categories as a list. accepted_user_id: the member whose request the owner accepted, so an open listing with one
+ * is "Reserved"; null when there is none. distance_km is added by mock-data.php, because it depends on who is looking.
  */
 function all_listings(): array
 {
@@ -34,7 +35,8 @@ function all_listings(): array
                 COALESCE(p.species_id, l.species_id) AS species_id,
                 COALESCE(s.common_name, p.custom_species) AS common_name, s.scientific_name,
                 u.username, u.full_name, u.avatar,
-                (SELECT COUNT(*) FROM listing_interests i WHERE i.listing_id = l.id AND i.status <> 'withdrawn') AS interest_count,
+                (SELECT COUNT(*) FROM listing_interests i WHERE i.listing_id = l.id AND i.status NOT IN ('withdrawn', 'declined')) AS interest_count,
+                (SELECT i.user_id FROM listing_interests i WHERE i.listing_id = l.id AND i.status = 'accepted' LIMIT 1) AS accepted_user_id,
                 (SELECT ROUND(AVG(r.score), 1) FROM user_ratings r WHERE r.rated_id = l.user_id) AS rating_avg,
                 (SELECT COUNT(*) FROM user_ratings r WHERE r.rated_id = l.user_id) AS rating_count,
                 (SELECT GROUP_CONCAT(c.category ORDER BY c.category) FROM listing_categories c WHERE c.listing_id = l.id) AS categories
@@ -62,7 +64,7 @@ function all_listing_photos(): array
 function sent_interests(int $user_id): array
 {
     $stmt = db()->prepare(
-        'SELECT id, listing_id, user_id, message, status, created_at FROM listing_interests WHERE user_id = :user_id ORDER BY created_at DESC'
+        'SELECT id, listing_id, user_id, message, status, responded_at, created_at FROM listing_interests WHERE user_id = :user_id ORDER BY created_at DESC'
     );
     $stmt->execute(['user_id' => $user_id]);
     return $stmt->fetchAll();
@@ -75,7 +77,7 @@ function sent_interests(int $user_id): array
 function received_interests(int $owner_id): array
 {
     $stmt = db()->prepare(
-        'SELECT i.id, i.listing_id, i.user_id, i.message, i.status, i.created_at,
+        'SELECT i.id, i.listing_id, i.user_id, i.message, i.status, i.responded_at, i.created_at,
                 u.username, u.full_name, u.avatar,
                 (SELECT ROUND(AVG(r.score), 1) FROM user_ratings r WHERE r.rated_id = i.user_id) AS rating_avg,
                 (SELECT COUNT(*) FROM user_ratings r WHERE r.rated_id = i.user_id) AS rating_count,
@@ -154,7 +156,7 @@ function others_public_collections(?int $viewer_id): array
 
 /**
  * Each member's trader numbers, keyed by id: rating_avg and rating_count (ratings received) and swap_count
- * (closed swap listings they took part in, as owner or as the one it went to).
+ * (finished swaps they took part in, as owner or as the one it went to; exchanged_at is set once both sides agree).
  */
 function trader_numbers(): array
 {
@@ -163,7 +165,7 @@ function trader_numbers(): array
                 COALESCE((SELECT ROUND(AVG(r.score), 1) FROM user_ratings r WHERE r.rated_id = u.id), 0) AS rating_avg,
                 (SELECT COUNT(*) FROM user_ratings r WHERE r.rated_id = u.id) AS rating_count,
                 (SELECT COUNT(*) FROM exchange_listings l
-                 WHERE l.status = 'closed' AND l.type = 'swap' AND (l.user_id = u.id OR l.exchanged_with = u.id)) AS swap_count
+                 WHERE l.exchanged_at IS NOT NULL AND l.type = 'swap' AND (l.user_id = u.id OR l.exchanged_with = u.id)) AS swap_count
          FROM users u"
     )->fetchAll();
     $numbers = [];
@@ -174,20 +176,36 @@ function trader_numbers(): array
     return $numbers;
 }
 
-/** How many people newly showed interest in the member's open listings: the dot on the header's bell. */
-function new_interest_count(int $owner_id): int
+/**
+ * What waits for the member in the exchange: the dot on the header's bell and the Exchanges box on the Dashboard.
+ * One row per listing: kind, listing_id, title, other_name (the other person's first name is taken from it) and
+ * total (how many people). The kinds: 'request' (new requests on your open listing), 'accepted' (the owner accepted
+ * yours: get in touch) and 'confirm' (the owner says you received it: did you?).
+ */
+function exchange_todos(int $user_id): array
 {
     $stmt = db()->prepare(
-        "SELECT COUNT(*) FROM listing_interests i JOIN exchange_listings l ON l.id = i.listing_id
-         WHERE l.user_id = :owner_id AND l.status = 'open' AND i.status = 'new'"
+        "SELECT 'confirm' AS kind, l.id AS listing_id, l.title, u.full_name AS other_name, 1 AS total
+         FROM exchange_listings l JOIN users u ON u.id = l.user_id
+         WHERE l.exchanged_with = :a AND l.status = 'closed' AND l.exchanged_at IS NULL
+         UNION ALL
+         SELECT 'accepted', l.id, l.title, u.full_name, 1
+         FROM listing_interests i JOIN exchange_listings l ON l.id = i.listing_id JOIN users u ON u.id = l.user_id
+         WHERE i.user_id = :b AND i.status = 'accepted' AND l.status = 'open'
+         UNION ALL
+         SELECT 'request', l.id, l.title, MAX(u.full_name), COUNT(*)
+         FROM listing_interests i JOIN exchange_listings l ON l.id = i.listing_id JOIN users u ON u.id = i.user_id
+         WHERE l.user_id = :c AND i.status = 'new' AND l.status = 'open'
+         GROUP BY l.id, l.title"
     );
-    $stmt->execute(['owner_id' => $owner_id]);
-    return (int) $stmt->fetchColumn();
+    $stmt->execute(['a' => $user_id, 'b' => $user_id, 'c' => $user_id]);
+    return $stmt->fetchAll();
 }
 
 /**
  * The contact details a listing's owner chose to share, for one viewer, or null. Only two people ever get a row:
- * the owner (their own details) and a member with a live interest in the open listing. Fields not shared are null.
+ * the owner (their own details) and the member whose request the owner accepted, until the exchange is finished. Fields
+ * not shared are null.
  * The contact columns are read here and nowhere else, so no page can print them by mistake (privacy rule).
  */
 function listing_contact(int $listing_id, int $viewer_id): ?array
@@ -195,12 +213,13 @@ function listing_contact(int $listing_id, int $viewer_id): ?array
     $stmt = db()->prepare(
         "SELECT IF(l.share_email, u.email, NULL) AS email, IF(l.share_phone, u.phone, NULL) AS phone
          FROM exchange_listings l JOIN users u ON u.id = l.user_id
-         WHERE l.id = :id AND l.status = 'open'
-           AND (l.user_id = :viewer
-                OR EXISTS (SELECT 1 FROM listing_interests i
-                           WHERE i.listing_id = l.id AND i.user_id = :viewer2 AND i.status <> 'withdrawn'))"
+         WHERE l.id = :id
+           AND ((l.status = 'open' AND l.user_id = :viewer)
+                OR (l.status = 'open' AND EXISTS (SELECT 1 FROM listing_interests i
+                                                  WHERE i.listing_id = l.id AND i.user_id = :viewer2 AND i.status = 'accepted'))
+                OR (l.status = 'closed' AND l.exchanged_with = :viewer3 AND l.exchanged_at IS NULL))"
     );
-    $stmt->execute(['id' => $listing_id, 'viewer' => $viewer_id, 'viewer2' => $viewer_id]);
+    $stmt->execute(['id' => $listing_id, 'viewer' => $viewer_id, 'viewer2' => $viewer_id, 'viewer3' => $viewer_id]);
     $row = $stmt->fetch();
     return $row ?: null;
 }
@@ -209,7 +228,8 @@ function listing_contact(int $listing_id, int $viewer_id): ?array
 
 /**
  * "I'm interested" (COM-09): one row per member and listing (UNIQUE (listing_id, user_id)), so showing interest again
- * after withdrawing turns the old row back to 'new'. Only an open listing, and never your own: both are in the SQL.
+ * after withdrawing turns the old row back to 'new'; any other row, such as a declined one, stays as it is. Only an open
+ * listing, and never your own: both are in the SQL.
  * Returns true when the interest was saved.
  */
 function send_interest(int $user_id, int $listing_id, ?string $message): bool
@@ -218,36 +238,132 @@ function send_interest(int $user_id, int $listing_id, ?string $message): bool
         "INSERT INTO listing_interests (listing_id, user_id, message, status)
          SELECT l.id, :user_id, :message, 'new' FROM exchange_listings l
          WHERE l.id = :listing_id AND l.status = 'open' AND l.user_id <> :user_id2
-         ON DUPLICATE KEY UPDATE message = VALUES(message), status = 'new', created_at = NOW()"
+         ON DUPLICATE KEY UPDATE
+             message    = IF(listing_interests.status = 'withdrawn', VALUES(message), listing_interests.message),
+             created_at = IF(listing_interests.status = 'withdrawn', NOW(), listing_interests.created_at),
+             status     = IF(listing_interests.status = 'withdrawn', 'new', listing_interests.status)"
     );
     $stmt->execute(['user_id' => $user_id, 'message' => $message, 'listing_id' => $listing_id, 'user_id2' => $user_id]);
     return $stmt->rowCount() > 0;
 }
 
-/** Withdraw interest: the row stays, marked 'withdrawn', so it no longer counts (COM-09). Only the member's own row. */
+/**
+ * Withdraw interest: the row stays, marked 'withdrawn', so it no longer counts (COM-09). Only the member's own row, and
+ * only while the listing is open. A declined row cannot be withdrawn: asking again would undo the owner's answer.
+ */
 function withdraw_interest(int $user_id, int $listing_id): void
 {
-    $stmt = db()->prepare("UPDATE listing_interests SET status = 'withdrawn' WHERE listing_id = :listing_id AND user_id = :user_id");
+    $stmt = db()->prepare(
+        "UPDATE listing_interests i JOIN exchange_listings l ON l.id = i.listing_id
+         SET i.status = 'withdrawn', i.responded_at = NULL
+         WHERE i.listing_id = :listing_id AND i.user_id = :user_id AND l.status = 'open' AND i.status <> 'declined'"
+    );
     $stmt->execute(['listing_id' => $listing_id, 'user_id' => $user_id]);
 }
 
 /**
- * Mark as exchanged (COM-11): the owner closes their open listing and records who it went to, the member behind one of
- * its live interests. Returns true when the listing was closed.
+ * Accept one request: the listing is now reserved for that member, and only they see the contact details. At most one
+ * request per listing can be accepted. FOR UPDATE locks the listing's row, so two Accept clicks at the same moment wait
+ * for each other and the second one finds the listing already reserved. Returns true when the request was accepted.
  */
-function mark_exchanged(int $owner_id, int $interest_id): bool
+function accept_interest(int $owner_id, int $interest_id): bool
+{
+    db()->beginTransaction();
+    try {
+        $stmt = db()->prepare(
+            "SELECT l.id FROM exchange_listings l JOIN listing_interests i ON i.listing_id = l.id
+             WHERE i.id = :interest_id AND l.user_id = :owner_id AND l.status = 'open' FOR UPDATE"
+        );
+        $stmt->execute(['interest_id' => $interest_id, 'owner_id' => $owner_id]);
+        $listing_id = $stmt->fetchColumn();
+
+        $taken = db()->prepare("SELECT 1 FROM listing_interests WHERE listing_id = :listing_id AND status = 'accepted' LIMIT 1 FOR UPDATE");
+        $taken->execute(['listing_id' => (int) $listing_id]);
+        if ($listing_id === false || $taken->fetchColumn()) {
+            db()->rollBack();
+            return false;
+        }
+
+        $stmt = db()->prepare(
+            "UPDATE listing_interests SET status = 'accepted', responded_at = NOW() WHERE id = :id AND status IN ('new', 'seen')"
+        );
+        $stmt->execute(['id' => $interest_id]);
+        $accepted = $stmt->rowCount() === 1;
+        db()->commit();
+        return $accepted;
+    } catch (Throwable $error) {
+        db()->rollBack();
+        throw $error;
+    }
+}
+
+/** Decline a request that waits for an answer. It is final: the same member cannot ask for this listing again. */
+function decline_interest(int $owner_id, int $interest_id): bool
+{
+    $stmt = db()->prepare(
+        "UPDATE listing_interests i JOIN exchange_listings l ON l.id = i.listing_id
+         SET i.status = 'declined', i.responded_at = NOW()
+         WHERE i.id = :interest_id AND l.user_id = :owner_id AND l.status = 'open' AND i.status IN ('new', 'seen')"
+    );
+    $stmt->execute(['interest_id' => $interest_id, 'owner_id' => $owner_id]);
+    return $stmt->rowCount() === 1;
+}
+
+/** Cancel a reservation: the request goes back to waiting, and the member no longer sees the contact details. */
+function unaccept_interest(int $owner_id, int $interest_id): bool
+{
+    $stmt = db()->prepare(
+        "UPDATE listing_interests i JOIN exchange_listings l ON l.id = i.listing_id
+         SET i.status = 'seen', i.responded_at = NULL
+         WHERE i.id = :interest_id AND l.user_id = :owner_id AND l.status = 'open' AND i.status = 'accepted'"
+    );
+    $stmt->execute(['interest_id' => $interest_id, 'owner_id' => $owner_id]);
+    return $stmt->rowCount() === 1;
+}
+
+/**
+ * Handed over (COM-11): the owner says the plant went to the member whose request they accepted. The listing closes, but
+ * the exchange is finished only when the receiver confirms (confirm_received()): until then exchanged_at is NULL and
+ * nobody can rate. So nobody can be drawn into an exchange, or a rating, they never agreed to.
+ */
+function hand_over(int $owner_id, int $interest_id): bool
 {
     $stmt = db()->prepare(
         "UPDATE exchange_listings l JOIN listing_interests i ON i.listing_id = l.id
-         SET l.status = 'closed', l.exchanged_with = i.user_id, l.exchanged_at = NOW()
-         WHERE i.id = :interest_id AND l.user_id = :owner_id AND l.status = 'open' AND i.status <> 'withdrawn'"
+         SET l.status = 'closed', l.exchanged_with = i.user_id, l.exchanged_at = NULL
+         WHERE i.id = :interest_id AND l.user_id = :owner_id AND l.status = 'open' AND i.status = 'accepted'"
     );
     $stmt->execute(['interest_id' => $interest_id, 'owner_id' => $owner_id]);
     return $stmt->rowCount() > 0;
 }
 
+/** "Yes, I have it": the receiver confirms, the exchange is finished and both may rate. */
+function confirm_received(int $receiver_id, int $listing_id): bool
+{
+    $stmt = db()->prepare(
+        "UPDATE exchange_listings SET exchanged_at = NOW()
+         WHERE id = :id AND exchanged_with = :receiver_id AND status = 'closed' AND exchanged_at IS NULL"
+    );
+    $stmt->execute(['id' => $listing_id, 'receiver_id' => $receiver_id]);
+    return $stmt->rowCount() === 1;
+}
+
 /**
- * Rate the other member of a finished exchange (COM-12). Only the two members of a closed listing may rate, each once
+ * Open a closed listing again, as long as its exchange is not finished: the owner (a mistake, or the receiver never
+ * confirmed) or the receiver ("No, I don't have it"). An accepted request stays accepted.
+ */
+function reopen_listing(int $member_id, int $listing_id): bool
+{
+    $stmt = db()->prepare(
+        "UPDATE exchange_listings SET status = 'open', exchanged_with = NULL
+         WHERE id = :id AND status = 'closed' AND exchanged_at IS NULL AND (user_id = :owner OR exchanged_with = :receiver)"
+    );
+    $stmt->execute(['id' => $listing_id, 'owner' => $member_id, 'receiver' => $member_id]);
+    return $stmt->rowCount() === 1;
+}
+
+/**
+ * Rate the other member of a finished exchange (COM-12). Only its two members may rate, once it is confirmed, each once
  * (UNIQUE (rater_id, listing_id)); the one rated is always the other side, worked out by the SQL, never sent by the
  * form. Returns true when the rating was saved, false when it was not allowed or already given.
  */
@@ -258,7 +374,7 @@ function rate_exchange(int $rater_id, int $listing_id, int $score, ?string $comm
             "INSERT INTO user_ratings (rater_id, rated_id, listing_id, score, comment)
              SELECT :rater, IF(l.user_id = :rater2, l.exchanged_with, l.user_id), l.id, :score, :comment
              FROM exchange_listings l
-             WHERE l.id = :listing_id AND l.status = 'closed' AND l.exchanged_with IS NOT NULL
+             WHERE l.id = :listing_id AND l.exchanged_at IS NOT NULL AND l.exchanged_with IS NOT NULL
                AND (l.user_id = :rater3 OR l.exchanged_with = :rater4)"
         );
         $stmt->execute(['rater' => $rater_id, 'rater2' => $rater_id, 'score' => $score, 'comment' => $comment,

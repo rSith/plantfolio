@@ -232,6 +232,18 @@
   width: 100%;
 }
 
+/* "Did you receive this plant?": two answers side by side, one under the other where they do not fit */
+.listing-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-bottom: var(--space-16);
+}
+
+.listing-confirm .btn {
+  flex: 1 1 auto;
+}
+
 /* "Your contact is not shared …" under the button, with a lock */
 .listing-privacy {
   display: flex;

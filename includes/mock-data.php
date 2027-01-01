@@ -43,7 +43,7 @@ $current_user = [
     'swap_count'       => 12,
     'rating_avg'       => 4.9,
     'rating_count'     => 23,
-    'new_interest_count' => 4,   // people newly interested in her listings (p10): the dot on the header bell
+    'exchange_todos' => [],   // what waits for her in the exchange: the dot on the header bell
 ];
 
 // Who is logged in: the real session (includes/auth.php, CORE-09). A visitor has no users row, so $current_user is null.
@@ -54,7 +54,7 @@ start_session();
 $session_user = current_user();
 $current_user = $session_user === null ? null : $session_user + [
     'plant_count' => 0, 'collection_count' => 0, 'swap_count' => 0,
-    'rating_avg' => 0, 'rating_count' => 0, 'new_interest_count' => 0,
+    'rating_avg' => 0, 'rating_count' => 0, 'exchange_todos' => [],
 ];
 
 // Nimali's plants — rows of `plants` (wireframe p11), each joined with:
@@ -831,7 +831,7 @@ foreach (public_members() as $member_id => $member) {
 }
 if ($viewer_id) {
     $current_user = array_merge($current_user, $trader_numbers[$viewer_id] ?? [],
-                                ['new_interest_count' => new_interest_count($viewer_id)]);
+                                ['exchange_todos' => exchange_todos($viewer_id)]);
 }
 
 // ── Stage B, step 4.1: the exchange comes from the database ─────────────────

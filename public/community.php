@@ -370,7 +370,7 @@ $search_label       = [
 ][$tab];
 
 // The four-step exchange flow (p17, element 2)
-$steps = ['Browse listings', "Tap \u{201C}I'm interested\u{201D}", "Get the owner's contact", 'Swap, then rate'];
+$steps = ['Browse listings', "Tap \u{201C}I'm interested\u{201D}", 'Accepted? Get in touch', 'Swap, then rate'];
 
 $page_title = $q !== '' ? 'Search: ' . $q : 'Community';
 $page_css   = 'community.css';
@@ -634,7 +634,7 @@ include __DIR__ . '/../includes/header.php';
           <?php endforeach; ?>
         </div>
       <?php elseif ($tab === 'exchange'): ?>
-        <?php // Contact details are never on a card: only Listing Detail shows them, after "I'm interested" ?>
+        <?php // Contact details are never on a card: only Listing Detail shows them, once the owner accepts ?>
         <div class="community-grid community-grid-compact" data-grid>
           <?php foreach ($shown_rows as $listing): ?>
             <?php partial('listing-card', ['listing' => $listing]); ?>
