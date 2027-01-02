@@ -31,6 +31,7 @@ Each partial expects one row-shaped array (e.g. `$plant`, `$listing`) so it work
 | `modal.php` | Dialog shell for S4 Rate, S5 Log update, S6 Confirm delete | P05, P13, all deletes | Week 5 · COM-12, CORE-19, CORE-20 (built with its JavaScript, as in the roadmap) |
 | `contact-list.php` | The owner's shared email and phone as links, for the one member they accepted | P11 Listing Detail | COM-09 |
 | `chat-confirm.php` | The Block and Report forms of a conversation: in a popup, or in the page without JavaScript (`messages.php?id=5&confirm=block`). Expects `$kind`, `$name`, `$action`, `$back`, `$in_dialog`; for a report also `$error`, `$reason`, `$note` | Messages | COM-20 |
+| `chat-toast.php` | The short message after Ignore (with Undo) or Report: above the text box in an open conversation, else at the bottom of the screen. Expects `$toast`, `$undo_url`, `$close_url` | Messages | COM-20 |
 | `photo-notice.php` | Where an AI photo goes and when it is deleted | P06, P07, P08 | ML-11 |
 | `share-button.php` | Share or copy link; hidden until app.js knows the browser can do it | P05, P11 | COM-16 |
 

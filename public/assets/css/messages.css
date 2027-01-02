@@ -406,6 +406,18 @@
   scroll-margin-top: 100vh;
 }
 
+/* "Report sent" stands in the page above the box to write in. Fixed to the screen, it covered Send on a phone */
+.chat .toast-region {
+  position: static;
+  padding: var(--space-8) var(--space-12);
+}
+
+/* One reason per line: two on a line, it is not clear which circle belongs to which words */
+.chat .form-fieldset .check {
+  display: flex;
+  width: fit-content;
+}
+
 /* Block or Report in the page (no JavaScript, or an answer is missing) takes the place of the messages */
 .chat-confirm {
   flex: 1;

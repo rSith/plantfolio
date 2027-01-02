@@ -179,3 +179,23 @@ Tick each line; write down anything that differs.
 **Security**
 - [ ] `http://localhost/plantfolio/public/api/` and `…/public/assets/` answer **Forbidden**, not a file list. *(BUG-11)*
 - [ ] `http://localhost/plantfolio/.git/config` and `…/config/config.php` answer **Not Found** / show nothing.
+
+## 8. Private chat test, 2 Jan 2027 (COM-20)
+
+Branch `feature/private-chat`, database `plantfolio_chat_dev`. Two test members in two separate Edge browsers, each with
+its own profile, with real mouse clicks and typing. The test members were deleted afterwards.
+
+| | |
+|---|---|
+| One whole journey, 44 checks: first message, one-message limit, unread number, ignore, reply, history, block, unblock, report, message limit, a chat about a listing, and an exchange from request to rating with a block in the middle | 375, 768 and 1280 px, and 375 px without JavaScript: **176 of 176 pass** |
+| Extra rule checks (hand-made requests, CSRF, double clicks, both members blocked, account deletion) | All pass |
+| Measured audit of 9 screens at the 3 sizes | No contrast failure, every focus ring visible, no sideways scrolling |
+
+**Found and fixed**
+
+| ID | Problem | Fix |
+|---|---|---|
+| CHAT-01 | On a phone, "Report sent" covered the text box and Send until it was closed | In an open chat the message stands above the text box (`partials/chat-toast.php`) |
+| CHAT-02 | On a wide screen the report reasons ran two on a line, so it was unclear which circle belonged to which reason | One reason per line |
+
+**Not tested:** a real phone; a screen reader; Firefox and Safari.

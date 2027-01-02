@@ -405,6 +405,10 @@ include __DIR__ . '/../includes/header.php';
           </div>
         <?php endif; ?>
 
+        <?php if ($toast): ?>
+          <?php partial('chat-toast', ['toast' => $toast, 'undo_url' => $page(['id' => $toast['id']]), 'close_url' => $chat ? $chat_address : $page()]); ?>
+        <?php endif; ?>
+
         <?php if (!$confirm): ?>
         <div class="chat-write" id="write">
           <?php if ($state === 'closed'): ?>
@@ -474,21 +478,8 @@ include __DIR__ . '/../includes/header.php';
   </div>
   <?php endif; ?>
 
-  <?php if ($toast): ?>
-    <div class="toast-region">
-      <div class="toast" role="status">
-        <?= icon('check') ?>
-        <span class="toast-message"><?= e($toast['message']) ?></span>
-        <?php if ($toast['id'] !== null): ?>
-          <form method="post" action="<?= e($page(['id' => $toast['id']])) ?>">
-            <?= csrf_field() ?>
-            <input type="hidden" name="action" value="restore">
-            <button class="toast-action" type="submit">Undo</button>
-          </form>
-        <?php endif; ?>
-        <a class="toast-close" href="<?= e($chat ? $chat_address : $page()) ?>" data-toast-close aria-label="Close message"><?= icon('x') ?></a>
-      </div>
-    </div>
+  <?php if ($toast && !$is_open): ?>
+    <?php partial('chat-toast', ['toast' => $toast, 'undo_url' => $page(['id' => $toast['id']]), 'close_url' => $chat ? $chat_address : $page()]); ?>
   <?php endif; ?>
 </div>
 <?php include __DIR__ . '/../includes/footer.php'; ?>
