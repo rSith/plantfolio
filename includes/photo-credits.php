@@ -1,6 +1,6 @@
 <?php
-// Who took the plant photos of the demo members (database/demo-members.sql): title on Wikimedia Commons, author, licence (CORE-02).
-// The Creative Commons licences ask for this; about.php shows the list. Each photo was cropped to 4:3 and made smaller.
+// Who took the photos of the demo members and their plants (database/demo-members.sql, demo-community.sql): title on Wikimedia Commons, author, licence (CORE-02).
+// The Creative Commons licences ask for this; about.php shows the list. Each photo was cropped and made smaller.
 // The key is the file's name in public/assets/img/mock/.
 const PHOTO_CREDITS = [
     'monstera-leaf'=> ['HK_SW_Leaves_with_holes.JPG', 'Princesleaf', 'CC BY-SA 3.0'],
@@ -30,6 +30,15 @@ const PHOTO_CREDITS = [
     'anthurium'    => ['Anthurium_andraeanum_Flamingo_flower_Barbados_0987.jpg', 'ImagePerson', 'CC BY 4.0'],
     'aglaonema'    => ["Aglaonema_commutatum_'Silver_Queen',_Kew_Gardens_2026_01.jpg", 'Shuvaev', 'CC BY 4.0'],
     'spider-plant' => ['Chlorophytum_comosum_in_Palm_House_Schoenbrunn_(1).jpg', 'Tournasol7', 'CC BY 4.0'],
+    // Profile pictures: hands at work in a garden. No face is visible, because these accounts belong to nobody real.
+    'member-sanduni'  => ["Gardener's_hands_planting_closeup.jpg", 'Shixart1985', 'CC BY 2.0'],
+    'member-tharindu' => ['Hands_shaping_a_potted_plant_against_a_dark_background_during_indoor_gardening_session.jpg', 'Shixart1985', 'CC BY 2.0'],
+    'member-ishara'   => ['Person_waters_succulents_on_a_table_in_an_outdoor_setting.jpg', 'Shixart1985', 'CC BY 2.0'],
+    'member-farah'    => ['Hands_wearing_colorful_gloves_hold_a_potted_plant_above_a_blue_container_while_preparing_for_repotting.jpg', 'Shixart1985', 'CC BY 2.0'],
+    'member-arjun'    => ['Watering_small_tomato_plants_in_a_greenhouse.jpg', 'Shixart1985', 'CC BY 2.0'],
+    'member-chathuri' => ['Gardener_hands_planting_a_flower_in_the_ground.jpg', 'Shixart1985', 'CC BY 2.0'],
+    'member-lahiru'   => ['Hand_touching_water_spray_in_a_garden.jpg', 'Shixart1985', 'CC BY 2.0'],
+    'member-dilini'   => ['Plant_a_Sapling_for_Better_Future.jpg', 'Robbieross123', 'CC BY-SA 4.0'],
 ];
 
 /** Where each licence can be read; public domain photos have no licence text. */

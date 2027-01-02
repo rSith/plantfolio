@@ -52,10 +52,12 @@ include __DIR__ . '/../includes/header.php';
       <p>Members swap cuttings and spare plants with people nearby, and two smart tools help along the way:
         one suggests the species from a photo, the other looks for signs of disease on a leaf.</p>
       <p>The site is a group project by Computer Science students at Wayamba University of Sri Lanka.</p>
+      <p>To show how it works, the team filled it with sample members, plants and listings. Their names and stories are invented,
+        and the photos do not show them.</p>
       <?php // The photos' Creative Commons licences ask for title, author, source and licence. <details> opens without JavaScript. ?>
       <details class="photo-credits">
         <summary>Photo credits</summary>
-        <p class="text-small">Sample plant photos from Wikimedia Commons, cropped and made smaller:</p>
+        <p class="text-small">Photos of the sample members and plants, from Wikimedia Commons, cropped and made smaller:</p>
         <ul class="text-small">
           <?php foreach (PHOTO_CREDITS as [$title, $author, $licence]): ?>
             <li>
