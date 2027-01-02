@@ -199,3 +199,26 @@ its own profile, with real mouse clicks and typing. The test members were delete
 | CHAT-02 | On a wide screen the report reasons ran two on a line, so it was unclear which circle belonged to which reason | One reason per line |
 
 **Not tested:** a real phone; a screen reader; Firefox and Safari.
+
+## 9. Landing page test, 2 Jan 2027 (CORE-27)
+
+Branch `feature/landing-page`, headless Edge on localhost. Few and no listings were imitated in a test script; the database was not changed.
+
+| | |
+|---|---|
+| 14 links and buttons clicked with a real mouse, at 375 and 1280 px, with and without JavaScript, and the phone menu opened | All 56 clicks reach the right page |
+| Logged in: the page sends a member to the Dashboard. Logged out again: the page shows. Tool link, then Log in | Leads to the chosen tool |
+| 0, 1, 2, 3 and 4 listings, long names, a missing photo, at 375, 768 and 1280 px | Nothing cut off, no sideways scrolling |
+| Keyboard, whole page (19 stops on a phone, 21 on a desktop) | Focus always visible and never covered |
+| Contrast of every text, heading order, alt text, landmarks, wider text spacing at 320 px | No failure |
+| Title, description, canonical, sharing tags, robots.txt, sitemap | Present and correct |
+| Lighthouse mobile, 3 runs | Performance 93, 92, 93 (before the redesign 81, 81, 82); Accessibility, Best Practices, SEO 100 |
+
+**Found and fixed**
+
+| ID | Problem | Fix |
+|---|---|---|
+| LAND-01 | A note in grey on sage was too light (Accessibility 96) | Ink colour |
+| LAND-02 | A listing whose photo file is gone showed the browser's broken-image icon | The "no photo" drawing, on this page |
+
+**Not tested:** a real phone; a screen reader; Firefox and Safari; creating a new account from this page (the sign-up page opens).

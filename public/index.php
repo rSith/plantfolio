@@ -35,6 +35,13 @@ $disease_example[0]['predicted_label'] = $disease_example[0]['label'];   // the 
 $open_listings  = array_filter($mock_listings, fn ($listing) => $listing['status'] === 'open');
 $open_count     = count($open_listings);
 $fresh_listings = array_slice($open_listings, 0, 4);
+foreach ($fresh_listings as &$listing) {   // a photo whose file is gone shows the "no photo" drawing, not a broken image
+    $folder = str_starts_with((string) $listing['photo'], 'mock/') ? __DIR__ . '/assets/img' : rtrim(config('upload_dir'), '/\\');
+    if (!is_file($folder . '/' . $listing['photo'])) {
+        $listing['photo'] = null;
+    }
+}
+unset($listing);   // ends the reference, so the loop further down cannot change the last listing
 
 // "How it works": three steps in the order of the headline, know → care → share (wireframe p8, element 4).
 $steps = [
