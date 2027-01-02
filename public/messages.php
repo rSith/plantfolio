@@ -25,7 +25,7 @@ function id_param(string $name): ?int
 $chat    = null;
 $compose = false;
 $other   = null;   // the other member: username, full_name, avatar
-$listing = null;   // id, title, photo, status of the listing it is about
+$listing = null;   // id, title, photo, status, type of the listing it is about
 $problem = null;   // title and text when there is nothing to show
 
 if (get_text('id') !== '') {
@@ -34,7 +34,8 @@ if (get_text('id') !== '') {
     if ($chat) {
         $other = ['username' => $chat['username'], 'full_name' => $chat['full_name'], 'avatar' => $chat['avatar']];
         if ($chat['listing_id'] !== null) {
-            $listing = ['id' => $chat['listing_id'], 'title' => $chat['listing_title'], 'photo' => $chat['listing_photo'], 'status' => $chat['listing_status']];
+            $listing = ['id' => $chat['listing_id'], 'title' => $chat['listing_title'], 'photo' => $chat['listing_photo'],
+                        'status' => $chat['listing_status'], 'type' => $chat['listing_type']];
         }
     } else {
         // Missing, or between two other members: the same answer, so nobody learns which ids exist
@@ -117,15 +118,18 @@ if ($problem) {
     http_response_code(404);
 }
 $is_detail   = $chat || $compose || $problem;   // a phone shows the list or the chat, never both
+$is_open     = $chat || $compose;               // on a phone an open chat fills the whole screen (messages.css)
 $other_first = $other ? first_name($other['full_name']) : '';
 $form_url    = $chat ? url('messages.php?id=' . $chat['id'])
              : query_url('messages.php', ['listing' => $listing['id'] ?? '', 'to' => $listing ? '' : ($other['username'] ?? '')]);
 
 $page_title = $problem ? $problem[0] : ($other ? 'Messages with ' . $other['full_name'] : 'Messages');
 $page_css   = 'messages.css';
+$page_js    = 'messages.js';
+$hide_bottom_bar = $is_open;   // the box to write in takes its place; the back button leads to the list
 include __DIR__ . '/../includes/header.php';
 ?>
-<div class="container page messages<?= $is_detail ? ' is-detail' : '' ?>">
+<div class="container page messages<?= $is_detail ? ' is-detail' : '' ?><?= $is_open ? ' is-open' : '' ?>">
   <h1 class="messages-title">Messages</h1>
 
   <?php if (!$chats && !$is_detail): ?>
@@ -141,9 +145,9 @@ include __DIR__ . '/../includes/header.php';
     </section>
   <?php else: ?>
   <div class="messages-layout">
-    <nav class="panel chat-list" aria-label="Conversations">
+    <nav class="chat-list" aria-label="Conversations">
       <?php if (!$chats): ?>
-        <p class="panel-empty">No conversations yet.</p>
+        <p class="chat-list-empty">Your conversations will be listed here.</p>
       <?php endif; ?>
       <ul>
         <?php foreach ($chats as $row): ?>
@@ -151,20 +155,23 @@ include __DIR__ . '/../includes/header.php';
             <a class="chat-row<?= $row['unread_count'] > 0 ? ' is-unread' : '' ?>" href="<?= e(url('messages.php?id=' . $row['id'])) ?>"<?= $chat && $row['id'] === $chat['id'] ? ' aria-current="page"' : '' ?>>
               <?php partial('avatar', ['member' => $row]); ?>
               <span class="chat-row-text">
-                <span class="chat-row-head">
+                <span class="chat-row-line">
                   <span class="chat-row-name"><?= e($row['full_name']) ?></span>
-                  <span class="chat-row-time"><?= e(time_ago($row['last_at'])) ?></span>
+                  <time class="chat-row-time" datetime="<?= e(date('c', strtotime($row['last_at']))) ?>"><?= e(chat_time($row['last_at'])) ?></time>
                 </span>
                 <?php if ($row['listing_title'] !== null): ?>
-                  <span class="chat-row-listing"><?= icon('repeat') ?> <?= e($row['listing_title']) ?></span>
+                  <span class="chat-row-listing"><?= icon('leaf') ?> <?= e($row['listing_title']) ?></span>
                 <?php endif; ?>
-                <span class="chat-row-last"><?= $row['last_sender_id'] === $me ? 'You: ' : '' ?><?= e(excerpt($row['last_body'], 80)) ?></span>
+                <span class="chat-row-line">
+                  <span class="chat-row-last"><?= $row['last_sender_id'] === $me ? 'You: ' : '' ?><?= e(excerpt($row['last_body'], 80)) ?></span>
+                  <?php if ($row['unread_count'] > 0): ?>
+                    <span class="chat-row-count"><?= e($row['unread_count'] > 99 ? '99+' : $row['unread_count']) ?><span class="visually-hidden"> unread</span></span>
+                  <?php endif; ?>
+                </span>
                 <?php if (!$row['is_starter'] && $row['status'] === 'pending'): ?>
                   <span class="badge badge-warning">New request</span>
                 <?php elseif (chat_is_waiting($row)): ?>
                   <span class="badge badge-neutral">Waiting for a reply</span>
-                <?php elseif ($row['unread_count'] > 0): ?>
-                  <span class="badge badge-due"><?= e($row['unread_count']) ?> new</span>
                 <?php endif; ?>
               </span>
             </a>
@@ -174,7 +181,7 @@ include __DIR__ . '/../includes/header.php';
     </nav>
 
     <?php if ($problem): ?>
-      <section class="panel chat">
+      <section class="chat">
         <?php partial('empty-state', [
             'title'   => $problem[0],
             'text'    => $problem[1],
@@ -182,22 +189,34 @@ include __DIR__ . '/../includes/header.php';
         ]); ?>
       </section>
 
-    <?php elseif ($chat || $compose): ?>
-      <section class="panel chat" aria-labelledby="chat-title">
-        <a class="back-link chat-back" href="<?= e(url('messages.php')) ?>"><?= icon('arrow-left') ?> All messages</a>
+    <?php elseif ($is_open): ?>
+      <section class="chat" aria-labelledby="chat-title">
         <div class="chat-head">
+          <a class="icon-btn chat-back" href="<?= e(url('messages.php')) ?>" aria-label="All messages"><?= icon('arrow-left') ?></a>
           <?php partial('avatar', ['member' => $other]); ?>
-          <div>
+          <div class="chat-who">
             <h2 class="chat-title" id="chat-title"><?= e($other['full_name']) ?></h2>
             <a class="chat-handle" href="<?= e(query_url('user.php', ['u' => $other['username']])) ?>">@<?= e($other['username']) ?></a>
           </div>
+          <details class="menu" name="site-menu">
+            <summary class="icon-btn" aria-label="More actions for this conversation"><?= icon('ellipsis') ?></summary>
+            <div class="menu-panel menu-panel-right">
+              <a class="menu-item" href="<?= e(query_url('user.php', ['u' => $other['username']])) ?>"><?= icon('user') ?> View profile</a>
+              <a class="menu-item" href="<?= e(url('about.php#guidelines')) ?>"><?= icon('info') ?> Community guidelines</a>
+            </div>
+          </details>
         </div>
 
         <?php if ($listing): ?>
           <a class="chat-listing" href="<?= e(url('listing.php?id=' . $listing['id'])) ?>">
-            <img class="thumb" src="<?= e(photo_small_url($listing['photo'])) ?>" alt="" width="48" height="48">
+            <img class="thumb" src="<?= e(photo_small_url($listing['photo'])) ?>" alt="" width="40" height="40">
             <span class="chat-listing-text"><span class="text-small">About this listing</span> <strong><?= e($listing['title']) ?></strong></span>
-            <?php if ($listing['status'] !== 'open'): ?><span class="badge badge-neutral">Closed</span><?php endif; ?>
+            <?php if ($listing['status'] === 'open'): ?>
+              <span class="badge badge-tag"><?= e(listing_type($listing['type'])['label']) ?></span>
+            <?php else: ?>
+              <span class="badge badge-neutral">Closed</span>
+            <?php endif; ?>
+            <?= icon('chevron-right') ?>
           </a>
         <?php endif; ?>
 
@@ -207,23 +226,38 @@ include __DIR__ . '/../includes/header.php';
             <div>
               <?php if ($history['has_older']): ?>
                 <a class="btn btn-ghost btn-sm chat-older" href="<?= e(url('messages.php?id=' . $chat['id'] . '&before=' . $history['messages'][0]['id'])) ?>">Show earlier messages</a>
-              <?php endif; ?>
-              <?php if (!$history['messages']): ?>
-                <p class="panel-empty">There are no earlier messages.</p>
+              <?php elseif ($history['messages']): ?>
+                <p class="chat-tip"><?= icon('shield') ?> <span>Be careful with phone numbers and addresses. An exchange is agreed on the listing, not here.</span></p>
+              <?php else: ?>
+                <p class="chat-tip">There are no earlier messages.</p>
               <?php endif; ?>
               <ol class="chat-messages">
-                <?php foreach ($history['messages'] as $message): ?>
+                <?php foreach (group_messages($history['messages']) as $message): ?>
                   <?php $is_mine = $message['sender_id'] === $me; ?>
-                  <li class="chat-message<?= $is_mine ? ' is-mine' : '' ?>">
-                    <span class="visually-hidden"><?= $is_mine ? 'You' : e($other_first) ?>:</span>
+                  <?php if ($message['new_day']): ?>
+                    <li class="chat-day"><?= e(chat_day($message['created_at'])) ?></li>
+                  <?php endif; ?>
+                  <li class="chat-message<?= $is_mine ? ' is-mine' : '' ?><?= $message['is_last'] ? ' is-last' : '' ?>">
+                    <?php if ($message['is_first']): ?><span class="visually-hidden"><?= $is_mine ? 'You' : e($other_first) ?>:</span><?php endif; ?>
                     <p class="chat-bubble"><?= e($message['body']) ?></p>
-                    <time class="chat-time" datetime="<?= e(date('c', strtotime($message['created_at']))) ?>"><?= e(date('j M Y, H:i', strtotime($message['created_at']))) ?></time>
+                    <?php if ($message['is_last']): ?>
+                      <time class="chat-time" datetime="<?= e(date('c', strtotime($message['created_at']))) ?>"><?= e(date('H:i', strtotime($message['created_at']))) ?></time>
+                    <?php endif; ?>
                   </li>
                 <?php endforeach; ?>
               </ol>
               <?php if ($before_id !== null): ?>
                 <a class="btn btn-ghost btn-sm chat-older" href="<?= e(url('messages.php?id=' . $chat['id'])) ?>">Back to the latest messages</a>
               <?php endif; ?>
+            </div>
+          </div>
+        <?php else: ?>
+          <?php // The first message: what will happen is said where the messages will be ?>
+          <div class="chat-history chat-intro">
+            <div>
+              <h3 class="chat-intro-title"><?= $listing ? 'Ask ' . e($other_first) . ' about this plant' : 'Say hello to ' . e($other_first) ?></h3>
+              <p id="chat-intro-text">You can send one message. When <?= e($other_first) ?> replies, you can both keep writing.</p>
+              <p class="chat-tip"><?= icon('shield') ?> <span>Be careful with phone numbers and addresses. An exchange is agreed on the listing, not here.</span></p>
             </div>
           </div>
         <?php endif; ?>
@@ -234,29 +268,28 @@ include __DIR__ . '/../includes/header.php';
           <?php else: ?>
             <?php if ($is_request): ?>
               <p class="alert"><?= icon('info') ?> <span><?= e($other_first) ?> wrote to you for the first time. They can write again only after you reply.</span></p>
-            <?php elseif ($compose): ?>
-              <p class="alert"><?= icon('info') ?> <span>You can send one message. When <?= e($other_first) ?> replies, you can both keep writing.</span></p>
             <?php endif; ?>
-            <form method="post" action="<?= e($form_url) ?>#write">
+            <form class="chat-form" method="post" action="<?= e($form_url) ?>#write">
               <?= csrf_field() ?>
-              <div class="field">
-                <label class="field-label" for="chat-body">Message to <?= e($other_first) ?></label>
-                <textarea class="input" id="chat-body" name="body" rows="3" maxlength="<?= e(MESSAGE_MAX) ?>" required
-                          aria-describedby="chat-body-hint<?= $body_error ? ' chat-body-error' : '' ?>"<?= $body_error ? ' aria-invalid="true"' : '' ?>><?= e($body) ?></textarea>
-                <?php if ($body_error): ?>
-                  <p class="field-error" id="chat-body-error"><?= e($body_error) ?></p>
-                <?php endif; ?>
-                <p class="field-hint" id="chat-body-hint">Be careful with phone numbers and addresses. An exchange is agreed on the listing, not here.</p>
-              </div>
-              <button class="btn btn-primary" type="submit">Send message</button>
+              <label class="visually-hidden" for="chat-body">Message to <?= e($other_first) ?></label>
+              <textarea class="input" id="chat-body" name="body" rows="2" maxlength="<?= e(MESSAGE_MAX) ?>" required placeholder="Write to <?= e($other_first) ?>"
+                        aria-describedby="chat-body-left<?= $compose ? ' chat-intro-text' : '' ?><?= $body_error ? ' chat-body-error' : '' ?>"<?= $body_error ? ' aria-invalid="true"' : '' ?>><?= e($body) ?></textarea>
+              <button class="btn btn-primary" type="submit">Send</button>
+              <?php if ($body_error): ?>
+                <p class="field-error" id="chat-body-error"><?= e($body_error) ?></p>
+              <?php endif; ?>
+              <?php // Filled by messages.js near the limit; empty and invisible until then ?>
+              <p class="field-hint" id="chat-body-left"></p>
             </form>
           <?php endif; ?>
         </div>
       </section>
 
     <?php else: ?>
-      <section class="panel chat chat-none">
-        <p class="panel-empty"><?= icon('message-circle') ?> Choose a conversation to read it.</p>
+      <section class="chat chat-none">
+        <span class="chat-none-icon"><?= icon('message-circle') ?></span>
+        <h2 class="chat-none-title">Choose a conversation</h2>
+        <p>To start a new one, ask about a plant on its listing or press Message on a member’s profile.</p>
       </section>
     <?php endif; ?>
   </div>

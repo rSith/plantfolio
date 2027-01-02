@@ -1,31 +1,22 @@
-/* Messages (COM-20): the list of conversations and one chat. A phone shows one of the two, a wider screen both. */
+/* Messages (COM-20): the list of conversations and one chat. A phone shows one of the two, a wider screen both.
+   The two share one white box of a fixed height: the list and the history scroll inside it, so the box to write in
+   always stays at the bottom. */
 
 .messages-title {
   margin: 0 0 var(--space-16);
 }
 
 .messages-layout {
-  display: grid;
-  gap: var(--space-16);
+  overflow: hidden;   /* keeps the rows and the history inside the round corners */
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-white);
 }
 
 /* ── The list ───────────────────────────────────────── */
 .messages.is-detail .chat-list,
-.chat-none {
+.chat.chat-none {
   display: none;
-}
-
-/* On a phone the chat needs the height; the heading stays for screen readers */
-.messages.is-detail .messages-title {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-.chat-list {
-  padding: var(--space-8);
 }
 
 .chat-list ul {
@@ -34,34 +25,54 @@
   list-style: none;
 }
 
+.chat-list li + li {
+  border-top: 1px solid var(--color-line);
+}
+
+.chat-list-empty {
+  margin: 0;
+  padding: var(--space-24) var(--space-16);
+  color: var(--color-muted);
+  font-size: var(--text-body-sm);
+}
+
 .chat-row {
   display: flex;
   gap: var(--space-12);
-  padding: var(--space-12);
-  border-radius: var(--radius-input);
+  padding: var(--space-16);
   color: var(--color-ink);
   text-decoration: none;
+  transition: background-color var(--transition-fast);
 }
 
 .chat-row:hover {
   background: var(--color-cream);
+  color: var(--color-ink);
 }
 
+.chat-row:active,
 .chat-row[aria-current="page"] {
   background: var(--color-sage);
 }
 
-/* min-width: 0 lets a long name or title be cut with "…" instead of stretching the page */
+/* Inside the edge: the box around the list cuts off anything drawn outside it */
+.chat-row:focus-visible {
+  outline-offset: -3px;
+}
+
+/* min-width: 0 and minmax(0, …) let a long name or title be cut with "…" instead of stretching the list */
 .chat-row-text {
   display: grid;
   flex: 1;
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
   justify-items: start;
   min-width: 0;
 }
 
-.chat-row-head {
+.chat-row-line {
   display: flex;
+  align-items: center;
   gap: var(--space-8);
   justify-content: space-between;
   width: 100%;
@@ -94,7 +105,12 @@
 .chat-row-listing .icon {
   width: 14px;
   height: 14px;
+  color: var(--color-leaf);
   vertical-align: -2px;
+}
+
+.chat-row .badge {
+  margin-top: var(--space-4);
 }
 
 .chat-row.is-unread .chat-row-name,
@@ -103,8 +119,24 @@
   font-weight: var(--weight-semibold);
 }
 
+.chat-row-count {
+  flex-shrink: 0;
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-leaf);
+  color: var(--color-white);
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  line-height: 22px;
+  text-align: center;
+}
+
 /* ── One chat ───────────────────────────────────────── */
+/* A column: name, listing, history, box to write in. Only the history grows and scrolls. */
 .chat {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
@@ -112,74 +144,139 @@
   display: flex;
   align-items: center;
   gap: var(--space-12);
+  padding: var(--space-8) var(--space-12);
+  border-bottom: 1px solid var(--color-line);
 }
 
-.chat-head > div {
+.chat-who {
+  flex: 1;
   min-width: 0;
+  line-height: 1.3;
 }
 
 .chat-title {
+  overflow: hidden;
   margin: 0;
-  overflow-wrap: anywhere;
   font-family: var(--font-body);
-  font-size: var(--text-h3);
+  font-size: var(--text-base);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+/* The padding makes a small line of text tall enough for a finger; the margin gives the room back */
 .chat-handle {
+  display: inline-block;
+  overflow: hidden;
+  max-width: 100%;
+  margin-bottom: calc(-1 * var(--space-12));
+  padding: 2px 0 var(--space-12);
   font-size: var(--text-small);
+  text-overflow: ellipsis;
+  vertical-align: top;
+  white-space: nowrap;
 }
 
 .chat-listing {
   display: flex;
   align-items: center;
   gap: var(--space-12);
-  margin-top: var(--space-12);
-  padding: var(--space-8);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-input);
+  padding: var(--space-8) var(--space-12);
+  border-bottom: 1px solid var(--color-line);
   color: var(--color-ink);
   text-decoration: none;
+  transition: background-color var(--transition-fast);
 }
 
 .chat-listing:hover {
-  border-color: var(--color-leaf);
+  background: var(--color-cream);
+  color: var(--color-ink);
+}
+
+.chat-listing:focus-visible,
+.chat-history:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: -3px;
+}
+
+.chat-listing .thumb {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+}
+
+.chat-listing > .icon {
+  flex-shrink: 0;
+  color: var(--color-leaf);
 }
 
 .chat-listing-text {
   display: grid;
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.chat-listing-text strong {
+  overflow: hidden;
+  font-size: var(--text-body-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* column-reverse starts the box scrolled to its end, at the newest message, without JavaScript. The messages are one
    child inside it, so their own order stays normal. */
 .chat-history {
   display: flex;
+  flex: 1;
   flex-direction: column-reverse;
-  max-height: max(240px, 50vh);
-  margin-top: var(--space-12);
-  padding: var(--space-12);
+  min-height: 120px;
+  padding: var(--space-16) var(--space-12);
   overflow-y: auto;
-  border-radius: var(--radius-input);
+  overscroll-behavior: contain;   /* the end of the history does not start scrolling the page */
   background: var(--color-cream);
-}
-
-.chat-history:focus-visible {
-  outline: var(--focus-outline);
 }
 
 .chat-older {
   display: flex;
-  margin-inline: auto;
+  width: fit-content;
+  margin: 0 auto var(--space-8);
+}
+
+.chat-messages + .chat-older {
+  margin: var(--space-16) auto 0;
+}
+
+/* The safety tip stands where the conversation begins, and scrolls away with it */
+.chat-tip {
+  display: flex;
+  gap: var(--space-8);
+  justify-content: center;
+  max-width: 46ch;
+  margin: 0 auto var(--space-8);
+  color: var(--color-neutral-text);
+  font-size: var(--text-small);
+}
+
+.chat-tip .icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--color-leaf);
 }
 
 .chat-messages {
   display: grid;
-  gap: var(--space-12);
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.chat-day {
+  margin: var(--space-16) 0 var(--space-4);
+  color: var(--color-neutral-text);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  text-align: center;
 }
 
 .chat-message {
@@ -192,65 +289,222 @@
   justify-items: end;
 }
 
+/* A little more room between two groups than inside one */
+.chat-message.is-last:not(:last-child) {
+  margin-bottom: var(--space-12);
+}
+
 /* pre-line keeps the line breaks that were typed; anywhere breaks a very long word or link */
 .chat-bubble {
-  max-width: 85%;
+  max-width: min(82%, 48ch);
   margin: 0;
   padding: var(--space-8) var(--space-12);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-card);
   background: var(--color-white);
+  font-size: var(--text-body);
+  line-height: 1.5;
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
 
 .chat-message.is-mine .chat-bubble {
-  border-color: transparent;
+  border-color: var(--color-sage);
   background: var(--color-sage);
 }
 
+/* The last bubble of a group points at whoever wrote it */
+.chat-message.is-last .chat-bubble {
+  border-bottom-left-radius: var(--space-4);
+}
+
+.chat-message.is-mine.is-last .chat-bubble {
+  border-bottom-left-radius: var(--radius-card);
+  border-bottom-right-radius: var(--space-4);
+}
+
 .chat-time {
-  margin-top: var(--space-4);
+  margin-top: 2px;
   color: var(--color-neutral-text);
   font-size: var(--text-label);
 }
 
+/* Before the first message */
+.chat-intro {
+  text-align: center;
+}
+
+.chat-intro > div {
+  margin-block: auto;
+}
+
+.chat-intro-title {
+  margin-bottom: var(--space-4);
+}
+
+.chat-intro p:not(.chat-tip) {
+  max-width: 46ch;
+  margin: 0 auto var(--space-16);
+}
+
+/* ── Writing ────────────────────────────────────────── */
 .chat-write {
   display: grid;
-  gap: var(--space-12);
-  margin-top: var(--space-16);
+  gap: var(--space-8);
+  padding: var(--space-12);
+  border-top: 1px solid var(--color-line);
+  /* The address after sending ends in #write, so Tab continues here. This margin is as tall as the screen, so
+     following it never scrolls the page: the box is always in view already. */
+  scroll-margin-top: 100vh;
 }
 
 .chat-write .alert {
   margin: 0;
 }
 
-@media (min-width: 768px) {
+.chat-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-4) var(--space-8);
+  align-items: end;
+}
+
+/* One line that grows with the text. field-sizing does it alone; messages.js helps browsers that do not know it. */
+.chat-form .input {
+  min-height: 44px;
+  max-height: 140px;
+  field-sizing: content;
+  resize: none;
+}
+
+/* Both words keep the same width, so nothing moves while sending */
+.chat-form .btn {
+  min-width: 104px;
+}
+
+.chat-form .btn:active {
+  transform: scale(0.97);
+}
+
+.chat-form .btn[aria-busy="true"] {
+  cursor: progress;
+}
+
+.chat-form p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.chat-form p:empty {
+  display: none;
+}
+
+/* ── Phone: an open chat fills the screen ───────────── */
+@media (max-width: 767.98px) {
+  body:has(.messages.is-open) {
+    min-height: 0;
+  }
+
+  body:has(.messages.is-open) .site-header,
+  body:has(.messages.is-open) .site-footer {
+    display: none;
+  }
+
+  .messages.is-open {
+    padding: 0;
+  }
+
+  .messages.is-open .messages-layout {
+    border: 0;
+    border-radius: 0;
+  }
+
+  /* dvh follows the browser's address bar as it comes and goes; vh is for browsers that do not know dvh */
+  .messages.is-open .chat {
+    height: 100vh;
+    height: max(100dvh, 360px);
+  }
+
+  /* The heading stays for screen readers */
   .messages.is-detail .messages-title {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* ── Tablet and up: both side by side ───────────────── */
+@media (min-width: 768px) {
+  .messages {
+    padding-bottom: var(--space-32);
   }
 
+  /* The screen without the top bar, the heading and the space around them */
   .messages-layout {
-    grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
-    align-items: start;
-    gap: var(--gutter);
+    display: grid;
+    grid-template-columns: min(320px, 36%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    height: 600px;
+    height: clamp(460px, 100dvh - var(--header-height) - 140px, 780px);
   }
 
-  .messages.is-detail .chat-list,
-  .chat-none {
+  .messages.is-detail .chat-list {
     display: block;
   }
 
   .chat-list {
-    max-height: 75vh;
     overflow-y: auto;
+    border-right: 1px solid var(--color-line);
+  }
+
+  .chat.chat-none {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-24);
+    background: var(--color-cream);
+    text-align: center;
+  }
+
+  .chat-none p {
+    max-width: 42ch;
+    margin: 0;
+    color: var(--color-neutral-text);
+  }
+
+  .chat-none-icon {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    margin-bottom: var(--space-16);
+    border-radius: 50%;
+    background: var(--color-sage);
+    color: var(--color-leaf);
+  }
+
+  .chat-none-icon .icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .chat-none-title {
+    margin-bottom: var(--space-4);
   }
 
   .chat-back {
     display: none;
+  }
+
+  .chat-head,
+  .chat-listing,
+  .chat-write {
+    padding-inline: var(--space-16);
+  }
+
+  .chat-history {
+    padding: var(--space-16) var(--space-24);
   }
 }

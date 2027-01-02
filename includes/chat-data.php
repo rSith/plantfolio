@@ -8,6 +8,7 @@ require_once __DIR__ . '/db.php';
 
 const MESSAGE_MAX       = 1000;   // letters; messages.body is VARCHAR(1000)
 const MESSAGES_PER_PAGE = 30;
+const GROUP_MINUTES     = 5;      // messages of one member this close together are shown as one group, with one time
 
 /** What is wrong with a message, as words for the form, or null when it can be sent. Expects it already trimmed. */
 function message_problem(string $body): ?string
@@ -54,7 +55,7 @@ function member_chats(int $member_id, ?int $chat_id = null): array
     $stmt = db()->prepare(
         'SELECT c.id, c.listing_id, c.starter_id, c.status, c.starter_id = :me1 AS is_starter,
                 u.id AS other_id, u.username, u.full_name, u.avatar,
-                l.title AS listing_title, l.photo AS listing_photo, l.status AS listing_status,
+                l.title AS listing_title, l.photo AS listing_photo, l.status AS listing_status, l.type AS listing_type,
                 m.body AS last_body, m.sender_id AS last_sender_id, m.created_at AS last_at,
                 (SELECT COUNT(*) FROM messages n
                  WHERE n.conversation_id = c.id AND n.sender_id <> :me2
@@ -98,6 +99,46 @@ function chat_messages(int $member_id, int $chat_id, ?int $before_id = null): ar
         'messages'  => array_reverse(array_slice($rows, 0, MESSAGES_PER_PAGE)),
         'has_older' => count($rows) > MESSAGES_PER_PAGE,
     ];
+}
+
+/**
+ * How a page of messages is drawn: each row gets 'new_day' (the first message of its day), 'is_first' and 'is_last' (of
+ * its group). A group is what one member wrote with no more than GROUP_MINUTES between one message and the next.
+ */
+function group_messages(array $messages): array
+{
+    foreach ($messages as $i => $message) {
+        $before  = $messages[$i - 1] ?? null;
+        $new_day = !$before || substr($before['created_at'], 0, 10) !== substr($message['created_at'], 0, 10);
+        $follows = !$new_day && $before['sender_id'] === $message['sender_id']
+                   && strtotime($message['created_at']) - strtotime($before['created_at']) <= GROUP_MINUTES * 60;
+        $messages[$i] += ['new_day' => $new_day, 'is_first' => !$follows, 'is_last' => true];
+        if ($follows) {
+            $messages[$i - 1]['is_last'] = false;
+        }
+    }
+    return $messages;
+}
+
+/** When the last message of a conversation was written, short enough for the list: "12:25", "Yesterday", "28 Dec". */
+function chat_time(string $datetime): string
+{
+    $days = -days_until($datetime);
+    if ($days <= 0) {
+        return date('H:i', strtotime($datetime));
+    }
+    // The year only once "28 Dec" could mean two different days
+    return $days === 1 ? 'Yesterday' : date($days < 330 ? 'j M' : 'j M Y', strtotime($datetime));
+}
+
+/** The heading above a day's messages: "Today", "Yesterday", "Monday 28 December". */
+function chat_day(string $datetime): string
+{
+    $days = -days_until($datetime);
+    if ($days <= 1) {
+        return $days === 1 ? 'Yesterday' : 'Today';
+    }
+    return date($days < 330 ? 'l j F' : 'j F Y', strtotime($datetime));
 }
 
 /** The member has now seen the messages up to $message_id. GREATEST: an older page never makes read messages unread. */
