@@ -179,7 +179,7 @@ if ($shared_words === '') {
 // "Ask about this plant" opens messages.php. A question is not a request: nothing here changes the exchange. A chat that
 // exists stays reachable after the listing closes; a new one needs an open listing and no declined request.
 $chat_id  = ($current_user && !$is_owner) ? find_chat($current_user['id'], $listing['user_id'], $listing['id']) : null;
-$can_ask  = !$is_owner && ($chat_id || ($is_open && ($my_interest['status'] ?? '') !== 'declined'));
+$can_ask  = !$is_owner && ($chat_id || ($current_user ? may_ask_about($current_user['id'], $listing['id']) : $is_open));
 
 // ── Words for the page ──────────────────────────────────
 

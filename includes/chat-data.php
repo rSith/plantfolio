@@ -10,6 +10,13 @@ const MESSAGE_MAX       = 1000;   // letters; messages.body is VARCHAR(1000)
 const MESSAGES_PER_PAGE = 30;
 const GROUP_MINUTES     = 5;      // messages of one member this close together are shown as one group, with one time
 
+/**
+ * Who may start a chat about the listing l: it is open, it is not their own, and its owner has not declined their request.
+ * One copy of the rule, used by the button on listing.php, the page that writes the message and the INSERT itself.
+ */
+const MAY_ASK_SQL = "l.status = 'open' AND l.user_id <> :asker1 AND NOT EXISTS (
+    SELECT 1 FROM listing_interests i WHERE i.listing_id = l.id AND i.user_id = :asker2 AND i.status = 'declined')";
+
 /** What is wrong with a message, as words for the form, or null when it can be sent. Expects it already trimmed. */
 function message_problem(string $body): ?string
 {
@@ -48,14 +55,20 @@ function find_chat(int $member_id, int $other_id, ?int $listing_id): ?int
 /**
  * The member's conversations, the latest message first; with $chat_id only that one (none when it is not theirs).
  * Each row: the conversation, the other member's public columns (never email or phone), the listing it is about, the
- * last message and how many are unread.
+ * last message and how many are unread. exchange_status: how far the exchange of this listing between these two is, or
+ * null when its owner has not accepted a request. It is only shown; exchange-data.php alone changes it.
  */
 function member_chats(int $member_id, ?int $chat_id = null): array
 {
     $stmt = db()->prepare(
-        'SELECT c.id, c.listing_id, c.starter_id, c.status, c.starter_id = :me1 AS is_starter,
+        "SELECT c.id, c.listing_id, c.starter_id, c.status, c.starter_id = :me1 AS is_starter,
                 u.id AS other_id, u.username, u.full_name, u.avatar,
                 l.title AS listing_title, l.photo AS listing_photo, l.status AS listing_status, l.type AS listing_type,
+                CASE WHEN l.exchanged_with = c.starter_id AND l.status = 'closed'
+                          THEN IF(l.exchanged_at IS NULL, 'handed_over', 'exchanged')
+                     WHEN l.status = 'open' AND EXISTS (SELECT 1 FROM listing_interests i WHERE i.listing_id = l.id
+                                                        AND i.user_id = c.starter_id AND i.status = 'accepted')
+                          THEN 'reserved' END AS exchange_status,
                 m.body AS last_body, m.sender_id AS last_sender_id, m.created_at AS last_at,
                 (SELECT COUNT(*) FROM messages n
                  WHERE n.conversation_id = c.id AND n.sender_id <> :me2
@@ -64,7 +77,7 @@ function member_chats(int $member_id, ?int $chat_id = null): array
          JOIN users u ON u.id = IF(c.starter_id = :me4, c.recipient_id, c.starter_id)
          JOIN messages m ON m.id = (SELECT MAX(x.id) FROM messages x WHERE x.conversation_id = c.id)
          LEFT JOIN exchange_listings l ON l.id = c.listing_id
-         WHERE (c.starter_id = :me5 OR c.recipient_id = :me6)' . ($chat_id !== null ? ' AND c.id = :chat_id' : '') . '
+         WHERE (c.starter_id = :me5 OR c.recipient_id = :me6)" . ($chat_id !== null ? ' AND c.id = :chat_id' : '') . '
          ORDER BY m.id DESC'
     );
     $stmt->execute(array_fill_keys(['me1', 'me2', 'me3', 'me4', 'me5', 'me6'], $member_id)
@@ -72,10 +85,57 @@ function member_chats(int $member_id, ?int $chat_id = null): array
     return $stmt->fetchAll();
 }
 
-/** Whether the member has to wait: they wrote first and the other one has not replied yet. */
-function chat_is_waiting(array $chat): bool
+/**
+ * What a conversation is for the member: 'open', 'request' (someone wrote to them first), 'ignored' (a request they set
+ * aside) or 'waiting' (they wrote first). The one who waits gets the same answer whether they are ignored or not.
+ */
+function chat_state(array $chat): string
 {
-    return $chat['is_starter'] && $chat['status'] !== 'open';
+    if ($chat['status'] === 'open') {
+        return 'open';
+    }
+    if ($chat['is_starter']) {
+        return 'waiting';
+    }
+    return $chat['status'] === 'ignored' ? 'ignored' : 'request';
+}
+
+/** The label of a state, the same in the list and in the chat: its words and its .badge class. Null for an open chat. */
+function chat_label(string $state): ?array
+{
+    return [
+        'request' => ['New request', 'badge-warning'],
+        'waiting' => ['Waiting for a reply', 'badge-neutral'],
+        'ignored' => ['Ignored', 'badge-neutral'],
+    ][$state] ?? null;
+}
+
+/** The words and the icon for an exchange_status of member_chats(). */
+function exchange_label(string $status): array
+{
+    return ['reserved' => ['Reserved', 'lock'], 'handed_over' => ['Handed over', 'repeat'], 'exchanged' => ['Exchanged', 'check']][$status];
+}
+
+/** The conversations of one filter: all, unread, requests or ignored. An ignored request is only in the last one. */
+function filter_chats(array $chats, string $filter): array
+{
+    return array_values(array_filter($chats, function (array $chat) use ($filter): bool {
+        $state = chat_state($chat);
+        return match ($filter) {
+            'unread'   => $state !== 'ignored' && $chat['unread_count'] > 0,
+            'requests' => $state === 'request',
+            'ignored'  => $state === 'ignored',
+            default    => $state !== 'ignored',
+        };
+    }));
+}
+
+/** Whether the member may start a chat about this listing (MAY_ASK_SQL). */
+function may_ask_about(int $member_id, int $listing_id): bool
+{
+    $stmt = db()->prepare('SELECT 1 FROM exchange_listings l WHERE l.id = :listing_id AND ' . MAY_ASK_SQL);
+    $stmt->execute(['listing_id' => $listing_id, 'asker1' => $member_id, 'asker2' => $member_id]);
+    return (bool) $stmt->fetchColumn();
 }
 
 /**
@@ -154,25 +214,48 @@ function mark_chat_read(int $member_id, int $chat_id, int $message_id): void
                     'm1' => $message_id, 'm2' => $message_id, 'chat_id' => $chat_id]);
 }
 
-/** How many conversations have something new for the member: the dot on the header's Messages icon. */
+/** How many conversations have something new for the member: the number on the header's Messages icon. Not ignored ones. */
 function unread_chat_count(int $member_id): int
 {
     $stmt = db()->prepare(
-        'SELECT COUNT(*) FROM conversations c
-         WHERE (c.starter_id = :a OR c.recipient_id = :b)
+        "SELECT COUNT(*) FROM conversations c
+         WHERE (c.starter_id = :a OR (c.recipient_id = :b AND c.status <> 'ignored'))
            AND EXISTS (SELECT 1 FROM messages m
                        WHERE m.conversation_id = c.id AND m.sender_id <> :c
-                         AND m.id > IF(c.starter_id = :d, c.starter_read_id, c.recipient_read_id))'
+                         AND m.id > IF(c.starter_id = :d, c.starter_read_id, c.recipient_read_id))"
     );
     $stmt->execute(['a' => $member_id, 'b' => $member_id, 'c' => $member_id, 'd' => $member_id]);
     return (int) $stmt->fetchColumn();
+}
+
+/** Ignore a request: it leaves the inbox and the unread number. Only its recipient, and only before they reply. */
+function ignore_request(int $member_id, int $chat_id): bool
+{
+    return set_request_status($member_id, $chat_id, 'pending', 'ignored');
+}
+
+/** Undo that: the request is new again. */
+function restore_request(int $member_id, int $chat_id): bool
+{
+    return set_request_status($member_id, $chat_id, 'ignored', 'pending');
+}
+
+/** For the two functions above. False when it is not the member's request, or it is not in the state $from any more. */
+function set_request_status(int $member_id, int $chat_id, string $from, string $to): bool
+{
+    $stmt = db()->prepare(
+        'UPDATE conversations SET status = :to WHERE id = :id AND recipient_id = :member_id AND status = :from'
+    );
+    $stmt->execute(['to' => $to, 'id' => $chat_id, 'member_id' => $member_id, 'from' => $from]);
+    return $stmt->rowCount() === 1;
 }
 
 /**
  * Write the first message. $listing_id null: to the member $other_id; otherwise to the owner of that open listing, and
  * the owner is read from the listing, never from the form. Both are saved or neither, so no conversation is empty.
  * When the conversation exists already (a second tab, a double click), the rules of send_message() apply.
- * Returns the conversation's id, or null when nothing was sent: no such member or open listing, yourself, or waiting.
+ * Returns the conversation's id, or null when nothing was sent: no such member, a listing they may not ask about
+ * (MAY_ASK_SQL), yourself, or waiting.
  */
 function start_chat(int $member_id, int $other_id, ?int $listing_id, string $body): ?int
 {
@@ -182,12 +265,13 @@ function start_chat(int $member_id, int $other_id, ?int $listing_id, string $bod
         // The unique key makes a second click wait here until the first one is saved. It then changes nothing (id = id).
         if ($listing_id !== null) {
             $stmt = db()->prepare(
-                "INSERT INTO conversations (context_key, listing_id, starter_id, recipient_id)
+                'INSERT INTO conversations (context_key, listing_id, starter_id, recipient_id)
                  SELECT :context_key, l.id, :member_id, l.user_id FROM exchange_listings l
-                 WHERE l.id = :listing_id AND l.status = 'open' AND l.user_id <> :member_id2
-                 ON DUPLICATE KEY UPDATE id = conversations.id"
+                 WHERE l.id = :listing_id AND ' . MAY_ASK_SQL . '
+                 ON DUPLICATE KEY UPDATE id = conversations.id'
             );
-            $stmt->execute(['context_key' => $key, 'member_id' => $member_id, 'listing_id' => $listing_id, 'member_id2' => $member_id]);
+            $stmt->execute(['context_key' => $key, 'member_id' => $member_id, 'listing_id' => $listing_id,
+                            'asker1' => $member_id, 'asker2' => $member_id]);
         } else {
             $stmt = db()->prepare(
                 'INSERT INTO conversations (context_key, starter_id, recipient_id)
@@ -226,7 +310,7 @@ function send_message(int $member_id, int $chat_id, string $body): bool
 
 /**
  * The rules of sending, for the two functions above, which open the transaction. First contact is one message: the one
- * who wrote first waits until the other replies, and that reply opens the conversation for both.
+ * who wrote first waits until the other replies, and that reply opens the conversation for both, also an ignored one.
  * FOR UPDATE locks the conversation, so two messages at the same moment are checked one after the other.
  */
 function write_message(int $member_id, int $chat_id, string $body, bool $is_first): bool

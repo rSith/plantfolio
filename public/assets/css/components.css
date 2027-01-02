@@ -287,6 +287,23 @@ img {
   background: var(--color-terracotta);
 }
 
+/* The same with a number. It sits on the button's edge, so the icon stays visible. */
+.icon-btn-count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 22px;
+  padding: 0 4px;
+  border: 2px solid var(--color-white);
+  border-radius: var(--radius-pill);
+  background: var(--color-terracotta);
+  color: var(--color-white);
+  font-size: 0.6875rem;
+  font-weight: var(--weight-semibold);
+  line-height: 18px;
+  text-align: center;
+}
+
 /* ── Dropdown menu ──────────────────────────────────── */
 /* <details class="menu"> with a <summary> to click and a .menu-panel of .menu-item links.
    The browser opens and closes <details> itself, so the menu needs no JavaScript. */

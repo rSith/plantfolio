@@ -310,7 +310,7 @@ A private chat of exactly two members (`includes/chat-data.php`). For a listing,
 | listing_id | INT UNSIGNED | Yes | NULL | FK → exchange_listings.id | NULL = started from a profile |
 | starter_id | INT UNSIGNED | No | | FK → users.id | Who wrote first |
 | recipient_id | INT UNSIGNED | No | | FK → users.id | |
-| status | ENUM('pending','open','ignored') | No | pending | | `open` once the recipient replies; `ignored` is for step 2 |
+| status | ENUM('pending','open','ignored') | No | pending | | `open` once the recipient replies; `ignored` when they set the request aside (the starter is not told) |
 | starter_read_id | INT UNSIGNED | No | 0 | | Id of the last message the starter has seen; no foreign key |
 | recipient_read_id | INT UNSIGNED | No | 0 | | The same for the recipient |
 | created_at | DATETIME | No | CURRENT_TIMESTAMP | | |

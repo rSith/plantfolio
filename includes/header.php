@@ -141,9 +141,10 @@ $preview_image    = !empty($page_image) && !str_starts_with($page_image, 'mock/'
             <?= icon('bell') ?>
             <?php if ($bell_count > 0): ?><span class="icon-btn-dot"></span><?php endif; ?>
           </a>
-          <a class="icon-btn" href="<?= e(url('messages.php')) ?>" aria-label="Messages<?= $chat_count > 0 ? ': ' . e($chat_count) . ' unread' : '' ?>"<?= nav_current($area === 'messages', 'messages.php') ?>>
+          <a class="icon-btn" href="<?= e(url('messages.php')) ?>" aria-label="Messages<?= $chat_count > 0 ? ': ' . e(count_words($chat_count, 'unread conversation', 'unread conversations')) : '' ?>"<?= nav_current($area === 'messages', 'messages.php') ?>>
             <?= icon('message-circle') ?>
-            <?php if ($chat_count > 0): ?><span class="icon-btn-dot"></span><?php endif; ?>
+            <?php // Conversations, not messages. The label above says the exact number, so the short one is hidden from it ?>
+            <?php if ($chat_count > 0): ?><span class="icon-btn-count" aria-hidden="true"><?= e($chat_count > 9 ? '9+' : $chat_count) ?></span><?php endif; ?>
           </a>
           <details class="menu" name="site-menu">
             <?php // The name starts with the initials people see, so "click NP" works with voice control (WCAG 2.5.3) ?>

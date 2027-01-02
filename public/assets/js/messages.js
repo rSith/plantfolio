@@ -6,6 +6,7 @@ if (chatForm) {
   const textarea = chatForm.querySelector('textarea');
   const button   = chatForm.querySelector('button');
   const left     = document.getElementById('chat-body-left');
+  const verb     = button.textContent;   // "Send", or "Reply" for a request
 
   // The box grows with the text. Newer browsers do this in CSS (field-sizing in messages.css).
   const grow = () => {
@@ -42,7 +43,7 @@ if (chatForm) {
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) {
       button.removeAttribute('aria-busy');
-      button.textContent = 'Send';
+      button.textContent = verb;
     }
   });
 
