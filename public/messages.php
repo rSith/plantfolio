@@ -3,6 +3,7 @@
 //   messages.php               the list
 //   messages.php?filter=unread the list, only unread conversations; also requests, and ignored (the link under Requests)
 //   messages.php?id=5          one conversation (only for its two members; for anyone else it does not exist)
+//   messages.php?id=5&confirm=block   the Block or Report form in the page; with JavaScript it is a popup instead
 //   messages.php?to=dinesh.greens · ?listing=12   write the first message, from a profile or a listing
 // First contact is one message: the sender waits until the other member replies (write_message() in chat-data.php). Until
 // then it is a request, and its recipient can reply (which accepts it) or ignore it. The sender is not told.
@@ -10,6 +11,7 @@
 
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';   // also chat-data.php
+require_once __DIR__ . '/../includes/limits.php';
 require_login();
 
 $me = $current_user['id'];
@@ -35,7 +37,8 @@ $chat    = null;
 $compose = false;
 $other   = null;   // the other member: username, full_name, avatar
 $listing = null;   // id, title, photo, status, type of the listing it is about; exchange: see member_chats()
-$problem = null;   // title and text when there is nothing to show
+$problem = null;   // title and text when there is nothing to show, and optionally a link: [label, href, icon]
+$existing = null;  // the chat that "write to" found already there
 
 if (get_text('id') !== '') {
     $chat_id = id_param('id');
@@ -80,6 +83,11 @@ if (get_text('id') !== '') {
             $problem = ['This listing is closed', 'It no longer takes questions. There are other plants looking for a home.'];
         } elseif ($listing && !$existing && !may_ask_about($me, $listing['id'])) {
             $problem = ['You can’t ask about this listing', first_name($other['full_name']) . ' chose someone else. There are other plants looking for a home.'];
+        } elseif (!$existing && ($who = blocked_by($me, $other['id'])) !== null) {
+            // The blocked member learns only that it does not work, not why
+            $problem = $who === 'me'
+                ? ['You blocked ' . first_name($other['full_name']), 'To write to each other again, unblock this member in Settings.', ['Blocked members', 'settings.php#blocked', 'settings']]
+                : ['You can’t message this member', 'Messages between the two of you are not available.'];
         } else {
             $compose = true;
         }
@@ -103,6 +111,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $chat && in_array(post_text('action
     header('Location: ' . query_url('messages.php', ['id' => $chat['id'], 'filter' => in_array($filter, ['all', 'ignored'], true) ? '' : $filter]));
     exit;
 }
+
+// ── Block, Unblock and Report ───────────────────────────
+
+$confirm      = null;   // 'block' or 'report': show its form in the page
+$report_error = null;
+if ($chat) {
+    $chat_address = $page(['id' => $chat['id']]);
+    $may_report   = can_report_chat($chat) && !has_reported_chat($me, $chat['id']);
+    $action       = $_SERVER['REQUEST_METHOD'] === 'POST' ? post_text('action') : '';
+    if (in_array($action, ['block', 'unblock', 'report'], true)) {
+        check_csrf();
+        if ($action === 'report' && !isset(chat_report_reasons()[post_text('reason')])) {
+            $report_error = 'Choose what is wrong.';
+        } else {
+            // The other member is read from the conversation, never from the form
+            if ($action === 'block') {
+                block_member($me, $chat['other_id']);
+            } elseif ($action === 'unblock') {
+                unblock_member($me, $chat['other_id']);
+            } else {
+                $note = mb_substr(trim(post_text('note')), 0, 300);
+                report_chat($me, $chat['id'], post_text('reason'), $note === '' ? null : $note);
+                $_SESSION['chat_toast'] = ['id' => null, 'message' => 'Report sent. The project team will look at it.'];
+            }
+            header('Location: ' . $chat_address);
+            exit;
+        }
+    }
+    $confirm = $report_error ? 'report' : get_text('confirm');
+    if (!($confirm === 'block' && !$chat['i_blocked']) && !($confirm === 'report' && $may_report)) {
+        $confirm = null;
+    }
+}
 $toast = $_SESSION['chat_toast'] ?? null;   // shown once
 unset($_SESSION['chat_toast']);
 
@@ -111,17 +152,27 @@ unset($_SESSION['chat_toast']);
 
 $body       = '';
 $body_error = null;
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$report_error) {
     check_csrf();
     // The browser sends a line break as two characters (\r\n) but its maxlength counts one
     $body = trim(str_replace("\r\n", "\n", post_text('body')));
     if ($chat || $compose) {
+        $is_new     = $compose && !$existing;
         $body_error = message_problem($body);
+        if ($body_error === null && ($is_new || ($chat && can_write(chat_state($chat))))) {
+            $body_error = chat_limit_message($me, $is_new);   // the text stays in the box, to send later
+        }
         if ($body_error === null) {
             $sent_id = $chat
                 ? (send_message($me, $chat['id'], $body) ? $chat['id'] : null)
                 : start_chat($me, $other['id'], $listing['id'] ?? null, $body);
-            // Not sent (still waiting for a reply, or the listing closed a moment ago): the chat or the page says why
+            if ($sent_id !== null) {
+                limit_count('message', limit_who($me));
+                if ($is_new) {
+                    limit_count('chat', limit_who($me));
+                }
+            }
+            // Not sent (waiting for a reply, blocked, or the listing closed a moment ago): the chat or the page says why
             $sent_id = $sent_id ?? $chat['id'] ?? find_chat($me, $other['id'], $listing['id'] ?? null);
             header('Location: ' . ($sent_id ? $page(['id' => $sent_id]) . '#write' : query_url('messages.php', ['listing' => $listing['id'] ?? '', 'to' => $listing ? '' : $other['username']])));
             exit;
@@ -249,7 +300,10 @@ include __DIR__ . '/../includes/header.php';
         <?php partial('empty-state', [
             'title'   => $problem[0],
             'text'    => $problem[1],
-            'actions' => [['label' => 'All messages', 'href' => 'messages.php', 'icon' => 'message-circle']],
+            'actions' => array_merge(
+                isset($problem[2]) ? [['label' => $problem[2][0], 'href' => $problem[2][1], 'icon' => $problem[2][2]]] : [],
+                [['label' => 'All messages', 'href' => 'messages.php', 'icon' => 'message-circle']]
+            ),
         ]); ?>
       </section>
 
@@ -267,6 +321,23 @@ include __DIR__ . '/../includes/header.php';
             <div class="menu-panel menu-panel-right">
               <a class="menu-item" href="<?= e(query_url('user.php', ['u' => $other['username']])) ?>"><?= icon('user') ?> View profile</a>
               <a class="menu-item" href="<?= e(url('about.php#guidelines')) ?>"><?= icon('info') ?> Community guidelines</a>
+              <?php if ($chat): ?>
+                <hr class="menu-divider">
+                <?php if ($may_report): ?>
+                  <a class="menu-item" href="<?= e($chat_address . '&confirm=report') ?>" data-dialog="chat-report" aria-haspopup="dialog"><?= icon('flag') ?> Report conversation</a>
+                <?php elseif (can_report_chat($chat)): ?>
+                  <p class="chat-menu-note"><?= icon('check') ?> You reported this conversation</p>
+                <?php endif; ?>
+                <?php if ($chat['i_blocked']): ?>
+                  <form method="post" action="<?= e($chat_address) ?>">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="action" value="unblock">
+                    <button class="menu-item" type="submit"><?= icon('user') ?> Unblock <?= e($other_first) ?></button>
+                  </form>
+                <?php else: ?>
+                  <a class="menu-item menu-item-danger" href="<?= e($chat_address . '&confirm=block') ?>" data-dialog="chat-block" aria-haspopup="dialog"><?= icon('shield') ?> Block <?= e($other_first) ?></a>
+                <?php endif; ?>
+              <?php endif; ?>
             </div>
           </details>
         </div>
@@ -287,7 +358,12 @@ include __DIR__ . '/../includes/header.php';
           </a>
         <?php endif; ?>
 
-        <?php if ($chat): ?>
+        <?php if ($confirm): ?>
+          <div class="chat-confirm">
+            <?php partial('chat-confirm', ['kind' => $confirm, 'name' => $other_first, 'action' => $chat_address, 'back' => $chat_address, 'in_dialog' => false,
+                                           'error' => $report_error, 'reason' => post_text('reason'), 'note' => post_text('note')]); ?>
+          </div>
+        <?php elseif ($chat): ?>
           <?php // tabindex: the history scrolls inside its own box, so a keyboard must be able to reach it ?>
           <div class="chat-history" tabindex="0" role="region" aria-label="Messages with <?= e($other['full_name']) ?>">
             <div>
@@ -329,7 +405,11 @@ include __DIR__ . '/../includes/header.php';
           </div>
         <?php endif; ?>
 
+        <?php if (!$confirm): ?>
         <div class="chat-write" id="write">
+          <?php if ($state === 'closed'): ?>
+            <p class="chat-state">You can’t send messages in this conversation.</p>
+          <?php endif; ?>
           <?php // What this conversation is waiting for, with the same label as in the list ?>
           <?php if ($label = chat_label($state)): ?>
             <div class="chat-state">
@@ -337,6 +417,8 @@ include __DIR__ . '/../includes/header.php';
                 <span class="badge <?= e($label[1]) ?>"><?= e($label[0]) ?></span>
                 <?php if ($state === 'waiting'): ?>
                   You can write again when <?= e($other_first) ?> replies.
+                <?php elseif ($state === 'blocked'): ?>
+                  Neither of you can write here until you unblock <?= e($other_first) ?>.
                 <?php elseif ($state === 'request'): ?>
                   Your first reply accepts the request. Then you can both keep writing.
                 <?php else: ?>
@@ -344,15 +426,19 @@ include __DIR__ . '/../includes/header.php';
                 <?php endif; ?>
               </p>
               <?php if ($state !== 'waiting'): ?>
-                <form method="post" action="<?= e($form_url) ?>">
+                <?php [$state_action, $state_button] = ['request' => ['ignore', 'Ignore'], 'ignored' => ['restore', 'Move back to requests'], 'blocked' => ['unblock', 'Unblock']][$state]; ?>
+                <form class="chat-state-actions" method="post" action="<?= e($form_url) ?>">
                   <?= csrf_field() ?>
-                  <input type="hidden" name="action" value="<?= $state === 'request' ? 'ignore' : 'restore' ?>">
-                  <button class="btn btn-secondary btn-sm" type="submit"><?= $state === 'request' ? 'Ignore' : 'Move back to requests' ?></button>
+                  <input type="hidden" name="action" value="<?= e($state_action) ?>">
+                  <button class="btn btn-secondary btn-sm" type="submit"><?= e($state_button) ?></button>
+                  <?php if ($state === 'request'): ?>
+                    <a class="btn btn-danger btn-sm" href="<?= e($chat_address . '&confirm=block') ?>" data-dialog="chat-block" aria-haspopup="dialog">Block</a>
+                  <?php endif; ?>
                 </form>
               <?php endif; ?>
             </div>
           <?php endif; ?>
-          <?php if ($state !== 'waiting'): ?>
+          <?php if (can_write($state)): ?>
             <form class="chat-form" method="post" action="<?= e($form_url) ?>#write">
               <?= csrf_field() ?>
               <label class="visually-hidden" for="chat-body">Message to <?= e($other_first) ?></label>
@@ -367,6 +453,15 @@ include __DIR__ . '/../includes/header.php';
             </form>
           <?php endif; ?>
         </div>
+        <?php endif; ?>
+
+        <?php // The popups of the links above (app.js, data-dialog) ?>
+        <?php foreach ($chat && !$confirm ? array_keys(array_filter(['block' => !$chat['i_blocked'], 'report' => $may_report])) : [] as $kind): ?>
+          <dialog class="modal" id="chat-<?= e($kind) ?>" aria-labelledby="chat-<?= e($kind) ?>-title">
+            <?php partial('chat-confirm', ['kind' => $kind, 'name' => $other_first, 'action' => $chat_address, 'back' => $chat_address, 'in_dialog' => true,
+                                           'error' => null, 'reason' => '', 'note' => '']); ?>
+          </dialog>
+        <?php endforeach; ?>
       </section>
 
     <?php else: ?>
@@ -384,12 +479,14 @@ include __DIR__ . '/../includes/header.php';
       <div class="toast" role="status">
         <?= icon('check') ?>
         <span class="toast-message"><?= e($toast['message']) ?></span>
-        <form method="post" action="<?= e($page(['id' => $toast['id']])) ?>">
-          <?= csrf_field() ?>
-          <input type="hidden" name="action" value="restore">
-          <button class="toast-action" type="submit">Undo</button>
-        </form>
-        <a class="toast-close" href="<?= e($page()) ?>" data-toast-close aria-label="Close message"><?= icon('x') ?></a>
+        <?php if ($toast['id'] !== null): ?>
+          <form method="post" action="<?= e($page(['id' => $toast['id']])) ?>">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="restore">
+            <button class="toast-action" type="submit">Undo</button>
+          </form>
+        <?php endif; ?>
+        <a class="toast-close" href="<?= e($chat ? $chat_address : $page()) ?>" data-toast-close aria-label="Close message"><?= icon('x') ?></a>
       </div>
     </div>
   <?php endif; ?>

@@ -278,6 +278,30 @@
 
 /* ── Phone number, inside the Privacy card ──────────── */
 
+/* Blocked members: one row each, with Unblock at the end */
+.settings-blocked {
+  display: grid;
+  gap: var(--space-12);
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-blocked li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.settings-blocked-name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-body-sm);
+  line-height: 1.4;
+}
+
 .settings-phone {
   margin-top: var(--space-16);
   padding-top: var(--space-16);

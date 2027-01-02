@@ -51,7 +51,7 @@ Ollama is approved (11 Nov 2026) only for the AI care guide. No paid LLM APIs an
 ```
 Browser ──HTTP──▶ PHP pages (public/*.php)
                      │  require includes/  (db, auth, header, flash)  ·  render partials/
-                     ├──PDO──▶ MySQL (23 tables)
+                     ├──PDO──▶ MySQL (25 tables)
                      ├──saves──▶ public/uploads/  (resized photos)
                      ├──cURL──▶ Flask ML service (localhost:5000)  /predict/species · /predict/disease
                      └──cURL──▶ Ollama LLM (localhost:11434)  /api/generate  → AI care guide

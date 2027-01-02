@@ -30,6 +30,7 @@ Each partial expects one row-shaped array (e.g. `$plant`, `$listing`) so it work
 | `town-picker.php` | Where someone is, on a form: "Nearest town" (the towns list) and "How far from the town" (a 0–30 km slider; 0 = in the town), fields `location` and `km_from_town`. Takes `'town_names'`, `'town'`, `'km'`, and optional `'label'`, `'km_label'`, `'required'`, `'hint'`, `'error'` | P02 Sign up, P15 Settings, P12 Create Listing (pick-up place) | CORE-08, COM-06 |
 | `modal.php` | Dialog shell for S4 Rate, S5 Log update, S6 Confirm delete | P05, P13, all deletes | Week 5 · COM-12, CORE-19, CORE-20 (built with its JavaScript, as in the roadmap) |
 | `contact-list.php` | The owner's shared email and phone as links, for the one member they accepted | P11 Listing Detail | COM-09 |
+| `chat-confirm.php` | The Block and Report forms of a conversation: in a popup, or in the page without JavaScript (`messages.php?id=5&confirm=block`). Expects `$kind`, `$name`, `$action`, `$back`, `$in_dialog`; for a report also `$error`, `$reason`, `$note` | Messages | COM-20 |
 | `photo-notice.php` | Where an AI photo goes and when it is deleted | P06, P07, P08 | ML-11 |
 | `share-button.php` | Share or copy link; hidden until app.js knows the browser can do it | P05, P11 | COM-16 |
 

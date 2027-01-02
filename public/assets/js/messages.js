@@ -54,6 +54,17 @@ if (chatForm) {
   }
 }
 
+// Block and Report open from the ⋯ menu. When their popup closes, the menu closes too and its button has the focus again.
+document.querySelectorAll('.chat-head .menu [data-dialog]').forEach((link) => {
+  const menu = link.closest('.menu');
+  document.getElementById(link.dataset.dialog)?.addEventListener('close', () => {
+    if (menu.open) {
+      menu.open = false;
+      menu.querySelector('summary').focus();
+    }
+  });
+});
+
 // A long list: bring the open conversation into view. Only the list scrolls, never the page.
 const chatList   = document.querySelector('.chat-list');
 const currentRow = chatList?.querySelector('[aria-current="page"]');

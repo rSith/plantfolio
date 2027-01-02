@@ -1,6 +1,6 @@
 # Data dictionary (DES-08)
 
-Every column of the 23 tables in the [table plan](README.md#table-plan-des-07-31-oct-2026-updated-11-nov-2026). It follows
+Every column of the 25 tables in the [table plan](README.md#table-plan-des-07-31-oct-2026-updated-11-nov-2026). It follows
 `docs/PlantFolio — Database Design Document.pdf` with the seven [DES-07 decisions](README.md#decisions-des-07-31-oct-2026)
 applied, marked **(DES-07)**, and the seven [stage F close changes](README.md#stage-f-close-11-nov-2026), marked **(F)**. `schema.sql` (CORE-01, week 8) must match
 this file.
@@ -295,7 +295,7 @@ How often someone did something in the current hour (`includes/limits.php`). Row
 
 | Column | Type | Null | Default | Key | Notes |
 |---|---|---|---|---|---|
-| action | VARCHAR(20) | No | | PK | `signup`, `ai` or `guide` |
+| action | VARCHAR(20) | No | | PK | `signup`, `ai`, `guide`, `message` or `chat` |
 | who | VARCHAR(70) | No | | PK | `u` + member id, or a hash of a visitor's address; no foreign key |
 | window_start | DATETIME | No | | | When the hour started |
 | hits | SMALLINT UNSIGNED | No | 0 | | |
@@ -325,7 +325,28 @@ A private chat of exactly two members (`includes/chat-data.php`). For a listing,
 | body | VARCHAR(1000) | No | | | Plain text, escaped with `e()` when shown |
 | created_at | DATETIME | No | CURRENT_TIMESTAMP | | |
 
-## Foreign keys (30)
+## 24. member_blocks
+Who blocked whom (`includes/chat-data.php`). While a row exists, in either direction, neither of the two can send the other a message. Exchange requests are not affected.
+
+| Column | Type | Null | Default | Key | Notes |
+|---|---|---|---|---|---|
+| blocker_id | INT UNSIGNED | No | | PK, FK → users.id | Who blocked |
+| blocked_id | INT UNSIGNED | No | | PK, FK → users.id | Who is blocked; is not told |
+| created_at | DATETIME | No | CURRENT_TIMESTAMP | | |
+
+## 25. conversation_reports
+"Report conversation": read by the project team in phpMyAdmin. The other member is never told.
+
+| Column | Type | Null | Default | Key | Notes |
+|---|---|---|---|---|---|
+| id | INT UNSIGNED | No | AUTO_INCREMENT | PK | |
+| conversation_id | INT UNSIGNED | No | | FK → conversations.id | The report goes with its conversation |
+| reporter_id | INT UNSIGNED | No | | FK → users.id | One of its two members |
+| reason | ENUM('money','rude','unsafe','other') | No | | | `chat_report_reasons()` |
+| note | VARCHAR(300) | Yes | NULL | | Optional |
+| created_at | DATETIME | No | CURRENT_TIMESTAMP | | |
+
+## Foreign keys (39)
 
 CASCADE removes the child rows with the parent; SET NULL keeps them and clears the link; RESTRICT refuses to delete
 a parent that is still in use.
@@ -363,6 +384,8 @@ a parent that is still in use.
 | conversations.starter_id · conversations.recipient_id · messages.sender_id | users.id | CASCADE |
 | conversations.listing_id | exchange_listings.id | SET NULL |
 | messages.conversation_id | conversations.id | CASCADE |
+| member_blocks.blocker_id · member_blocks.blocked_id · conversation_reports.reporter_id | users.id | CASCADE |
+| conversation_reports.conversation_id | conversations.id | CASCADE |
 
 ## Unique keys and checks
 
@@ -380,6 +403,8 @@ a parent that is still in use.
 | uq_interests_listing_user | listing_interests | One interest row per member per listing |
 | uq_reports_listing_reporter | listing_reports | One report per member per listing |
 | uq_conversations_context | conversations | One direct chat per pair; one chat per listing and asking member |
+| PRIMARY KEY | member_blocks | One block per pair and direction |
+| uq_chat_reports_once | conversation_reports | One report per member per conversation |
 | uq_ratings_rater_listing | user_ratings | One rating per member per exchange (several NULLs are allowed) |
 | chk_reminders_interval | care_reminders | `interval_days > 0` (NULL passes) |
 | chk_users_km · chk_listings_km | users, exchange_listings | `km_from_town BETWEEN 0 AND 30` |

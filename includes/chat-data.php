@@ -57,6 +57,7 @@ function find_chat(int $member_id, int $other_id, ?int $listing_id): ?int
  * Each row: the conversation, the other member's public columns (never email or phone), the listing it is about, the
  * last message and how many are unread. exchange_status: how far the exchange of this listing between these two is, or
  * null when its owner has not accepted a request. It is only shown; exchange-data.php alone changes it.
+ * i_blocked and blocked_me: whether one of the two blocked the other. Ignored and blocked ones never count as unread.
  */
 function member_chats(int $member_id, ?int $chat_id = null): array
 {
@@ -64,6 +65,8 @@ function member_chats(int $member_id, ?int $chat_id = null): array
         "SELECT c.id, c.listing_id, c.starter_id, c.status, c.starter_id = :me1 AS is_starter,
                 u.id AS other_id, u.username, u.full_name, u.avatar,
                 l.title AS listing_title, l.photo AS listing_photo, l.status AS listing_status, l.type AS listing_type,
+                EXISTS (SELECT 1 FROM member_blocks b WHERE b.blocker_id = :me7 AND b.blocked_id = u.id) AS i_blocked,
+                EXISTS (SELECT 1 FROM member_blocks b WHERE b.blocker_id = u.id AND b.blocked_id = :me8) AS blocked_me,
                 CASE WHEN l.exchanged_with = c.starter_id AND l.status = 'closed'
                           THEN IF(l.exchanged_at IS NULL, 'handed_over', 'exchanged')
                      WHEN l.status = 'open' AND EXISTS (SELECT 1 FROM listing_interests i WHERE i.listing_id = l.id
@@ -80,24 +83,46 @@ function member_chats(int $member_id, ?int $chat_id = null): array
          WHERE (c.starter_id = :me5 OR c.recipient_id = :me6)" . ($chat_id !== null ? ' AND c.id = :chat_id' : '') . '
          ORDER BY m.id DESC'
     );
-    $stmt->execute(array_fill_keys(['me1', 'me2', 'me3', 'me4', 'me5', 'me6'], $member_id)
+    $stmt->execute(array_fill_keys(['me1', 'me2', 'me3', 'me4', 'me5', 'me6', 'me7', 'me8'], $member_id)
                    + ($chat_id !== null ? ['chat_id' => $chat_id] : []));
-    return $stmt->fetchAll();
+    $rows = $stmt->fetchAll();
+    foreach ($rows as $i => $row) {
+        if ($row['i_blocked'] || is_set_aside($row)) {
+            $rows[$i]['unread_count'] = 0;
+        }
+    }
+    return $rows;
+}
+
+/** Whether this is a request the member ignored: it is kept behind the "Ignored requests" link. */
+function is_set_aside(array $chat): bool
+{
+    return !$chat['is_starter'] && $chat['status'] === 'ignored';
 }
 
 /**
  * What a conversation is for the member: 'open', 'request' (someone wrote to them first), 'ignored' (a request they set
- * aside) or 'waiting' (they wrote first). The one who waits gets the same answer whether they are ignored or not.
+ * aside), 'waiting' (they wrote first), 'blocked' (they blocked the other member) or 'closed' (the other member blocked
+ * them). The one who waits gets the same answer whether they are waiting, ignored or blocked.
  */
 function chat_state(array $chat): string
 {
-    if ($chat['status'] === 'open') {
-        return 'open';
+    if ($chat['i_blocked']) {
+        return 'blocked';
     }
-    if ($chat['is_starter']) {
+    if ($chat['is_starter'] && $chat['status'] !== 'open') {
         return 'waiting';
     }
-    return $chat['status'] === 'ignored' ? 'ignored' : 'request';
+    if ($chat['blocked_me']) {
+        return 'closed';
+    }
+    return ['open' => 'open', 'pending' => 'request', 'ignored' => 'ignored'][$chat['status']];
+}
+
+/** Whether the member can write in a conversation of this state. write_message() checks it again in the database. */
+function can_write(string $state): bool
+{
+    return in_array($state, ['open', 'request', 'ignored'], true);
 }
 
 /** The label of a state, the same in the list and in the chat: its words and its .badge class. Null for an open chat. */
@@ -107,6 +132,7 @@ function chat_label(string $state): ?array
         'request' => ['New request', 'badge-warning'],
         'waiting' => ['Waiting for a reply', 'badge-neutral'],
         'ignored' => ['Ignored', 'badge-neutral'],
+        'blocked' => ['Blocked', 'badge-neutral'],
     ][$state] ?? null;
 }
 
@@ -120,12 +146,11 @@ function exchange_label(string $status): array
 function filter_chats(array $chats, string $filter): array
 {
     return array_values(array_filter($chats, function (array $chat) use ($filter): bool {
-        $state = chat_state($chat);
         return match ($filter) {
-            'unread'   => $state !== 'ignored' && $chat['unread_count'] > 0,
-            'requests' => $state === 'request',
-            'ignored'  => $state === 'ignored',
-            default    => $state !== 'ignored',
+            'unread'   => $chat['unread_count'] > 0,
+            'requests' => chat_state($chat) === 'request',
+            'ignored'  => is_set_aside($chat),
+            default    => !is_set_aside($chat),
         };
     }));
 }
@@ -214,7 +239,7 @@ function mark_chat_read(int $member_id, int $chat_id, int $message_id): void
                     'm1' => $message_id, 'm2' => $message_id, 'chat_id' => $chat_id]);
 }
 
-/** How many conversations have something new for the member: the number on the header's Messages icon. Not ignored ones. */
+/** How many conversations have something new for the member: the number on the header's Messages icon. Not ignored or blocked ones. */
 function unread_chat_count(int $member_id): int
 {
     $stmt = db()->prepare(
@@ -222,9 +247,11 @@ function unread_chat_count(int $member_id): int
          WHERE (c.starter_id = :a OR (c.recipient_id = :b AND c.status <> 'ignored'))
            AND EXISTS (SELECT 1 FROM messages m
                        WHERE m.conversation_id = c.id AND m.sender_id <> :c
-                         AND m.id > IF(c.starter_id = :d, c.starter_read_id, c.recipient_read_id))"
+                         AND m.id > IF(c.starter_id = :d, c.starter_read_id, c.recipient_read_id))
+           AND NOT EXISTS (SELECT 1 FROM member_blocks b
+                           WHERE b.blocker_id = :e AND b.blocked_id = IF(c.starter_id = :f, c.recipient_id, c.starter_id))"
     );
-    $stmt->execute(['a' => $member_id, 'b' => $member_id, 'c' => $member_id, 'd' => $member_id]);
+    $stmt->execute(array_fill_keys(['a', 'b', 'c', 'd', 'e', 'f'], $member_id));
     return (int) $stmt->fetchColumn();
 }
 
@@ -250,12 +277,107 @@ function set_request_status(int $member_id, int $chat_id, string $from, string $
     return $stmt->rowCount() === 1;
 }
 
+// ── Block and report ────────────────────────────────────────────────────────
+
+/**
+ * Block a member: from now on neither of the two can write to the other, in any conversation. Everything written stays,
+ * and exchanges are not touched. A request of theirs that is still waiting is set aside, like with Ignore.
+ */
+function block_member(int $member_id, int $other_id): void
+{
+    db()->beginTransaction();
+    try {
+        $stmt = db()->prepare(
+            'INSERT IGNORE INTO member_blocks (blocker_id, blocked_id) SELECT :member_id, id FROM users WHERE id = :other_id AND id <> :member_id2'
+        );
+        $stmt->execute(['member_id' => $member_id, 'other_id' => $other_id, 'member_id2' => $member_id]);
+        $stmt = db()->prepare(
+            "UPDATE conversations SET status = 'ignored' WHERE recipient_id = :member_id AND starter_id = :other_id AND status = 'pending'"
+        );
+        $stmt->execute(['member_id' => $member_id, 'other_id' => $other_id]);
+        db()->commit();
+    } catch (Throwable $error) {
+        db()->rollBack();
+        throw $error;
+    }
+}
+
+/** Take the member's own block back. If the other one blocked them too, that block stays. */
+function unblock_member(int $member_id, int $other_id): void
+{
+    $stmt = db()->prepare('DELETE FROM member_blocks WHERE blocker_id = :member_id AND blocked_id = :other_id');
+    $stmt->execute(['member_id' => $member_id, 'other_id' => $other_id]);
+}
+
+/** Everyone the member blocked, for Settings: id and public columns, the latest first. */
+function blocked_members(int $member_id): array
+{
+    $stmt = db()->prepare(
+        'SELECT u.id, u.username, u.full_name, u.avatar FROM member_blocks b JOIN users u ON u.id = b.blocked_id
+         WHERE b.blocker_id = :member_id ORDER BY b.created_at DESC, u.full_name'
+    );
+    $stmt->execute(['member_id' => $member_id]);
+    return $stmt->fetchAll();
+}
+
+/** Who stands between two members: 'me' (the member blocked the other), 'them' (the other way round) or null. */
+function blocked_by(int $member_id, int $other_id): ?string
+{
+    $stmt = db()->prepare(
+        "SELECT IF(blocker_id = :a, 'me', 'them') AS who FROM member_blocks
+         WHERE (blocker_id = :b AND blocked_id = :c) OR (blocker_id = :d AND blocked_id = :e) ORDER BY who LIMIT 1"
+    );
+    $stmt->execute(['a' => $member_id, 'b' => $member_id, 'c' => $other_id, 'd' => $other_id, 'e' => $member_id]);
+    return $stmt->fetchColumn() ?: null;
+}
+
+/** What a member can report about a conversation: conversation_reports.reason => the words on the form. */
+function chat_report_reasons(): array
+{
+    return [
+        'money'  => 'It asks for money or is spam',
+        'rude'   => 'It is rude or threatening',
+        'unsafe' => 'It looks unsafe or not allowed',
+        'other'  => 'Something else',
+    ];
+}
+
+/** Whether there is anything to report: the other member has written. */
+function can_report_chat(array $chat): bool
+{
+    return !$chat['is_starter'] || $chat['status'] === 'open';
+}
+
+/** Whether this member has reported the conversation already. */
+function has_reported_chat(int $member_id, int $chat_id): bool
+{
+    $stmt = db()->prepare('SELECT 1 FROM conversation_reports WHERE conversation_id = :chat_id AND reporter_id = :member_id');
+    $stmt->execute(['chat_id' => $chat_id, 'member_id' => $member_id]);
+    return (bool) $stmt->fetchColumn();
+}
+
+/**
+ * Report a conversation, once per member (UNIQUE key): only one of its two members, and only when the other one has
+ * written something. The project team reads the table; the other member is never told.
+ */
+function report_chat(int $member_id, int $chat_id, string $reason, ?string $note): void
+{
+    $stmt = db()->prepare(
+        "INSERT IGNORE INTO conversation_reports (conversation_id, reporter_id, reason, note)
+         SELECT c.id, :member_id, :reason, :note FROM conversations c
+         WHERE c.id = :chat_id AND (c.recipient_id = :a OR (c.starter_id = :b AND c.status = 'open'))"
+    );
+    $stmt->execute(['member_id' => $member_id, 'reason' => $reason, 'note' => $note, 'chat_id' => $chat_id, 'a' => $member_id, 'b' => $member_id]);
+}
+
+// ── Sending ─────────────────────────────────────────────────────────────────
+
 /**
  * Write the first message. $listing_id null: to the member $other_id; otherwise to the owner of that open listing, and
  * the owner is read from the listing, never from the form. Both are saved or neither, so no conversation is empty.
  * When the conversation exists already (a second tab, a double click), the rules of send_message() apply.
  * Returns the conversation's id, or null when nothing was sent: no such member, a listing they may not ask about
- * (MAY_ASK_SQL), yourself, or waiting.
+ * (MAY_ASK_SQL), yourself, a block between the two, or waiting.
  */
 function start_chat(int $member_id, int $other_id, ?int $listing_id, string $body): ?int
 {
@@ -294,7 +416,7 @@ function start_chat(int $member_id, int $other_id, ?int $listing_id, string $bod
     }
 }
 
-/** Send a message in one of the member's own conversations. Returns false when it is not theirs or they have to wait. */
+/** Send a message in one of the member's own conversations. False when it is not theirs, one blocked the other, or they wait. */
 function send_message(int $member_id, int $chat_id, string $body): bool
 {
     db()->beginTransaction();
@@ -316,11 +438,11 @@ function send_message(int $member_id, int $chat_id, string $body): bool
 function write_message(int $member_id, int $chat_id, string $body, bool $is_first): bool
 {
     $stmt = db()->prepare(
-        'SELECT starter_id, status FROM conversations WHERE id = :id AND (starter_id = :a OR recipient_id = :b) FOR UPDATE'
+        'SELECT starter_id, recipient_id, status FROM conversations WHERE id = :id AND (starter_id = :a OR recipient_id = :b) FOR UPDATE'
     );
     $stmt->execute(['id' => $chat_id, 'a' => $member_id, 'b' => $member_id]);
     $chat = $stmt->fetch();
-    if (!$chat || message_problem($body) !== null) {
+    if (!$chat || message_problem($body) !== null || blocked_by($chat['starter_id'], $chat['recipient_id']) !== null) {
         return false;
     }
     if ($chat['status'] !== 'open' && !$is_first) {

@@ -11,3 +11,4 @@ file and press Go. Run the files in number order, each one once. The SQL that un
 | `002_saved_listings.sql` | Members can save listings |
 | `003_safety.sql` | Report a listing, limits on sign-ups and AI requests, log out everywhere after a password change |
 | `004_private_chat.sql` | Private messages between two members |
+| `005_chat_safety.sql` | Block a member, report a conversation |

@@ -1,4 +1,4 @@
--- PlantFolio database schema: creates all 21 tables, 30 foreign keys, unique keys, checks and indexes (CORE-01).
+-- PlantFolio database schema: creates all 25 tables, 39 foreign keys, unique keys, checks and indexes (CORE-01).
 -- Source of truth: database/data-dictionary.md. If the two disagree, fix this file to match the dictionary.
 --
 -- Run it on the `plantfolio` database (select it first in phpMyAdmin, or: mysql -u root plantfolio < database/schema.sql).
@@ -11,7 +11,7 @@ SET NAMES utf8mb4;
 
 -- Foreign key checks are switched off only while dropping, so tables can be dropped in any order.
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS messages, conversations, request_limits, listing_reports, saved_listings, care_guides, listing_categories, user_ratings, listing_interests, listing_photos,
+DROP TABLE IF EXISTS conversation_reports, member_blocks, messages, conversations, request_limits, listing_reports, saved_listings, care_guides, listing_categories, user_ratings, listing_interests, listing_photos,
     exchange_listings, disease_guides, plant_likes, care_reminders, health_logs, ml_predictions,
     plant_photos, plants, plant_species, collections, remember_tokens, users, towns;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -450,4 +450,34 @@ CREATE TABLE messages (
     KEY idx_messages_sender (sender_id),
     CONSTRAINT fk_messages_conversation FOREIGN KEY (conversation_id) REFERENCES conversations (id) ON DELETE CASCADE,
     CONSTRAINT fk_messages_sender       FOREIGN KEY (sender_id)       REFERENCES users (id)         ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 24. member_blocks: who blocked whom. While a row exists, neither of the two can write to the other
+-- ─────────────────────────────────────────────────────────────────────────────
+CREATE TABLE member_blocks (
+    blocker_id INT UNSIGNED NOT NULL,
+    blocked_id INT UNSIGNED NOT NULL,
+    created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (blocker_id, blocked_id),
+    KEY idx_blocks_blocked (blocked_id),
+    CONSTRAINT fk_blocks_blocker FOREIGN KEY (blocker_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_blocks_blocked FOREIGN KEY (blocked_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 25. conversation_reports: "Report conversation", once per member and conversation. The team reads it in phpMyAdmin
+-- ─────────────────────────────────────────────────────────────────────────────
+CREATE TABLE conversation_reports (
+    id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    conversation_id INT UNSIGNED NOT NULL,
+    reporter_id     INT UNSIGNED NOT NULL,
+    reason          ENUM('money','rude','unsafe','other') NOT NULL,
+    note            VARCHAR(300) NULL DEFAULT NULL,
+    created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_chat_reports_once (conversation_id, reporter_id),
+    KEY idx_chat_reports_reporter (reporter_id),
+    CONSTRAINT fk_chat_reports_conversation FOREIGN KEY (conversation_id) REFERENCES conversations (id) ON DELETE CASCADE,
+    CONSTRAINT fk_chat_reports_reporter     FOREIGN KEY (reporter_id)     REFERENCES users (id)         ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

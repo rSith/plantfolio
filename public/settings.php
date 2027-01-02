@@ -30,10 +30,11 @@ $saved_messages = [
     'password'  => 'Password updated.',
     'privacy'   => 'Privacy saved.',
     'phone'     => 'Phone number saved.',
+    'unblock'   => 'Member unblocked.',
     'reminders' => 'Reminder settings saved.',
 ];
 $card_of = ['profile' => 'profile', 'email' => 'account', 'password' => 'account',
-            'privacy' => 'privacy', 'phone' => 'privacy', 'reminders' => 'reminders'];
+            'privacy' => 'privacy', 'phone' => 'privacy', 'unblock' => 'blocked', 'reminders' => 'reminders'];
 
 $errors = [];   // field name => message, printed under that field
 
@@ -202,6 +203,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt->execute(['id' => $me['id']]);
             }
         }
+    } elseif ($form === 'unblock') {
+        unblock_member($me['id'], (int) post_text('member'));   // deletes only the member's own block (chat-data.php)
     } elseif ($form === 'reminders') {
         $stmt = db()->prepare('UPDATE users SET dashboard_reminders = :value WHERE id = :id');
         $stmt->execute(['value' => post_text('dashboard_reminders') === '1' ? 1 : 0, 'id' => $me['id']]);
@@ -517,6 +520,31 @@ include __DIR__ . '/../includes/header.php';
             </div>
             <button class="btn btn-secondary btn-sm settings-save" type="submit">Save phone number</button>
           </form>
+
+          <?php // Members this member blocked in Messages (COM-20). Each has its own small form, so it works without JavaScript ?>
+          <div class="settings-phone" id="blocked">
+            <h3 class="field-label">Blocked members</h3>
+            <?= saved_message(['unblock'], $saved, $saved_messages) ?>
+            <?php $blocked = blocked_members($me['id']); ?>
+            <?php if (!$blocked): ?>
+              <p class="field-hint">You have not blocked anyone. You can block someone from a conversation in Messages.</p>
+            <?php else: ?>
+              <ul class="settings-blocked">
+                <?php foreach ($blocked as $member): ?>
+                  <li>
+                    <?php partial('avatar', ['member' => $member]); ?>
+                    <span class="settings-blocked-name"><?= e($member['full_name']) ?> <span class="field-hint">@<?= e($member['username']) ?></span></span>
+                    <form method="post" action="<?= e(url('settings.php#blocked')) ?>">
+                      <?= csrf_field() ?>
+                      <input type="hidden" name="form" value="unblock">
+                      <input type="hidden" name="member" value="<?= e($member['id']) ?>">
+                      <button class="btn btn-secondary btn-sm" type="submit">Unblock<span class="visually-hidden"> <?= e($member['full_name']) ?></span></button>
+                    </form>
+                  </li>
+                <?php endforeach; ?>
+              </ul>
+            <?php endif; ?>
+          </div>
         </section>
       </div>
 

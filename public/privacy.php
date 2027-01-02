@@ -60,7 +60,11 @@ include __DIR__ . '/../includes/header.php';
         </div>
         <div>
           <dt>Reports and limits</dt>
-          <dd>A report you send about a listing, with your name, so the team can ask you about it. To stop floods of new accounts, a scrambled form of your internet address is kept for up to a day.</dd>
+          <dd>A report you send about a listing or a conversation, with your name, so the team can ask you about it. To stop floods, we count how many messages you send and how often you use the AI tools, and we keep a scrambled form of your internet address when you sign up. Both are deleted after about a day.</dd>
+        </div>
+        <div>
+          <dt>Blocked members</dt>
+          <dd>Who you blocked in Messages, and when.</dd>
         </div>
         <div>
           <dt>Cookies</dt>
@@ -73,8 +77,8 @@ include __DIR__ . '/../includes/header.php';
       <h2 id="sees-title">Who can see it</h2>
       <ul>
         <li><strong>Everyone:</strong> your username, name, photo, bio, town, ratings, open listings, and the plants and collections you mark as public.</li>
-        <li><strong>Only you:</strong> private plants and collections, your reminders, the listings you saved and your AI results.</li>
-        <li><strong>The two people in a conversation:</strong> its messages. Other members cannot open them. They are not encrypted, so the project team could read them in the database.</li>
+        <li><strong>Only you:</strong> private plants and collections, your reminders, the listings you saved, the members you blocked and your AI results.</li>
+        <li><strong>The two people in a conversation:</strong> its messages. Other members cannot open them. They are not encrypted, so the project team could read them in the database, and does so when one of you reports the conversation. The other person is not told about a report.</li>
         <li><strong>One person at a time:</strong> your email or phone number, when you accept that member’s request for one of your listings, and only if you chose to share it. They stop seeing it when the swap is finished.</li>
       </ul>
     </section>
@@ -93,7 +97,7 @@ include __DIR__ . '/../includes/header.php';
       <ul>
         <li><strong>AI photos you don’t save:</strong> deleted after <?= e(SCAN_KEEP_DAYS) ?> days, together with the answer.</li>
         <li><strong>Everything else:</strong> until you delete it, or your account.</li>
-        <li><strong>After you delete your account:</strong> your plants, photos, stories, listings, the ratings you received and your conversations are gone at once. A conversation disappears for the other person too. Ratings you wrote about other members stay, without your name, because they are part of someone else’s record.</li>
+        <li><strong>After you delete your account:</strong> your plants, photos, stories, listings, the ratings you received and your conversations are gone at once. A conversation disappears for the other person too, with any report about it. Ratings you wrote about other members stay, without your name, because they are part of someone else’s record.</li>
       </ul>
     </section>
 
@@ -102,6 +106,7 @@ include __DIR__ . '/../includes/header.php';
       <ul>
         <li><strong>Change it:</strong> your name, photo, bio, town, email, phone number and password are in <a href="<?= e(url('settings.php')) ?>">Settings</a>.</li>
         <li><strong>Hide it:</strong> make a plant or a collection private.</li>
+        <li><strong>Stop messages:</strong> block a member from your conversation with them. You can unblock them there or in <a href="<?= e(url('settings.php#blocked')) ?>">Settings</a>.</li>
         <li><strong>Take it back:</strong> withdraw a request, close a listing, or delete a plant at any time.</li>
         <li><strong>Delete it all:</strong> <a href="<?= e(url('settings.php#delete')) ?>">Delete account</a> is at the bottom of Settings. It needs only your password.</li>
       </ul>

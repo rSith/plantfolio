@@ -1,11 +1,12 @@
 <?php
 // Limits on how often something may be done, so that one person or program cannot flood the site with accounts or use up
-// the free AI services (CMIS 3124 lesson 13.09). One row per action and person in request_limits, counted per hour.
+// the free AI services, or other members with messages (CMIS 3124 lesson 13.09). One row per action and person in request_limits, counted per hour.
 
 require_once __DIR__ . '/db.php';
 
 // Per hour. Sign-ups are counted per internet address, and a whole computer lab can share one: 30 lets a class join.
-const LIMITS = ['signup' => 30, 'ai' => 20, 'guide' => 10];
+// 'message' is every chat message a member sends; 'chat' is the conversations they start.
+const LIMITS = ['signup' => 30, 'ai' => 20, 'guide' => 10, 'message' => 60, 'chat' => 10];
 
 /**
  * Who is asking: a member by id, a visitor by internet address. The address is stored only as a hash, and rows older
@@ -42,4 +43,17 @@ function limit_count(string $action, string $who): void
 function ai_limit_message(): string
 {
     return 'You have sent ' . LIMITS['ai'] . ' photos in the last hour. That is the limit, because the service is free and shared. Please try again in a while.';
+}
+
+/** What stops a member from sending a message now, as words for the form, or null. $is_new: it starts a conversation. */
+function chat_limit_message(int $user_id, bool $is_new): ?string
+{
+    $who = limit_who($user_id);
+    if (limit_reached('message', $who)) {
+        return 'You have sent ' . LIMITS['message'] . ' messages in the last hour. That is the limit. Please try again in a while.';
+    }
+    if ($is_new && limit_reached('chat', $who)) {
+        return 'You have started ' . LIMITS['chat'] . ' conversations in the last hour. That is the limit. Please try again in a while.';
+    }
+    return null;
 }
