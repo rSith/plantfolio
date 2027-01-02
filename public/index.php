@@ -1,7 +1,7 @@
 <?php
 // Landing page (P01, wireframe p8): what PlantFolio is, on one screen, and one way in, "Start your garden" (CORE-27).
-// Public page. The counts, the avatar row, the collage and the tool examples are read live from the database
-// (includes/garden-data.php), from public rows only: only visitors see this page.
+// Public page. The plant in the hero is one fixed example, so its photo, name and care always belong together. The tool
+// examples and the listings are read live from the database (includes/garden-data.php), from public rows only.
 
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';   // also loads garden-data.php (the queries below)
@@ -13,24 +13,19 @@ if ($current_user) {
     exit;
 }
 
-// "1,200+": rounded down to the hundred, so the claim stays true however many members there are.
-$counts         = site_counts();
-$member_count   = (int) $counts['member_count'];
-$recent_members = recent_members(4);
-$member_text  = $member_count >= 100
-    ? number_format(intdiv($member_count, 100) * 100) . '+'
-    : number_format($member_count);
+$counts = site_counts();
 
-// The collage previews the three core features with real public rows: a plant with its soonest reminder, the most
-// liked plant and an AI result. Any piece the database cannot fill (a new site with no plants yet) is left out.
-$collage_care   = public_care_sample();   // the plant and its reminder, e.g. "Water Monty today"
-$featured_plant = featured_plant();
-if ($collage_care) {
-    $collage_due  = care_due($collage_care['next_due']);
-    $collage_when = $collage_due['state'] === 'due' ? 'today' : '· ' . $collage_due['text'];
-}
+// The example plant in the hero. Fixed, not a member's plant: light, water and pets are its row in plant_species.
+$example = [
+    'nickname' => 'Penny', 'common_name' => 'Chinese money plant', 'scientific_name' => 'Pilea peperomioides',
+    'facts' => [
+        ['icon' => 'droplet',   'label' => 'Water', 'value' => 'Every 7 days'],
+        ['icon' => 'sun',       'label' => 'Light', 'value' => 'Bright, indirect'],
+        ['icon' => 'paw-print', 'label' => 'Pets',  'value' => 'Safe'],
+    ],
+];
 
-// One ML result of each type on a public plant: the species result feeds the collage chip, both feed the teaser.
+// One ML result of each type on a public plant: they fill the two Smart tools cards.
 $species_result = latest_public_prediction('species');
 $disease_result = latest_public_diagnosis();
 
@@ -39,15 +34,21 @@ $disease_result = latest_public_diagnosis();
 $open_listings  = array_filter($mock_listings, fn ($listing) => $listing['status'] === 'open');
 $fresh_listings = array_slice($open_listings, 0, 4);
 
-// "How it works": three steps that mirror the product, add → track → swap (wireframe p8, element 4).
+// "How it works": three steps in the order of the headline, know → care → share (wireframe p8, element 4).
 $steps = [
-    ['icon' => 'camera',  'title' => 'Add your plants',
-     'text' => 'Snap a photo and PlantFolio suggests the species and fills in its care guide.'],
-    ['icon' => 'droplet', 'title' => 'Track their care',
-     'text' => 'See what to water today and keep a health story for every plant.'],
-    ['icon' => 'repeat',  'title' => 'Share and swap',
-     'text' => 'Show off your collection and trade cuttings with people nearby.'],
+    ['photo' => 'step-add',   'title' => 'Add your plants', 'alt' => 'A hand photographing red flowers with a phone',
+     'text' => 'Take a photo to get species suggestions, or type the name yourself.'],
+    ['photo' => 'step-care',  'title' => 'Care for them',   'alt' => 'A succulent being watered with a green watering can',
+     'text' => 'See what needs water today and keep a health story for every plant.'],
+    ['photo' => 'step-share', 'title' => 'Share and swap',  'alt' => 'Two hands holding out a small potted plant',
+     'text' => 'Show your collection and swap cuttings with people near you.'],
 ];
+
+/** The two sizes of a landing photo for srcset: the browser picks the smaller one on a small screen. */
+function landing_srcset(string $name): string
+{
+    return asset_url("assets/img/landing/$name-360.webp") . ' 360w, ' . asset_url("assets/img/landing/$name-720.webp") . ' 720w';
+}
 
 $page_title = 'Plant care & exchange community';
 $structured = ['@type' => 'WebSite', 'name' => 'PlantFolio', 'url' => url(),
@@ -60,63 +61,44 @@ include __DIR__ . '/../includes/header.php';
   <div class="container hero-inner">
     <div class="hero-text">
       <p class="hero-tag"><?= icon('leaf') ?> Plant care &amp; exchange community</p>
-      <h1 class="display hero-title">Where your plants tell their <em>story</em></h1>
-      <p class="hero-lead">Give every plant its own profile, never miss a watering, and swap cuttings with plant lovers near you.</p>
+      <h1 class="display hero-title"><span>Know your plants.</span> <span>Care for them.</span> <em>Share them.</em></h1>
+      <p class="hero-lead">Give every plant its own profile, see what needs water today, and swap cuttings with plant lovers near you.</p>
 
       <div class="hero-actions">
         <a class="btn btn-primary btn-lg" href="<?= e(url('register.php')) ?>">Start your garden, it's free</a>
         <a class="btn btn-secondary btn-lg" href="<?= e(url('community.php?tab=plants')) ?>">Explore plants</a>
       </div>
+      <p class="hero-note">Free to join. Plants are swapped or given away.</p>
+    </div>
 
-      <div class="hero-proof">
-        <span class="avatar-stack">
-          <?php foreach ($recent_members as $member): ?>
-            <?php partial('avatar', ['member' => $member, 'size' => 'sm']); ?>
-          <?php endforeach; ?>
-        </span>
-        <p>Join <strong><?= e($member_text) ?></strong> plant lovers sharing their gardens</p>
+    <?php // One plant profile as a member sees it, and up to three labels for what PlantFolio does with it ?>
+    <figure class="hero-plant">
+      <div class="card hero-card">
+        <div class="card-media">
+          <img src="<?= e(asset_url('assets/img/landing/hero-pilea-720.webp')) ?>" srcset="<?= e(landing_srcset('hero-pilea')) ?>"
+               sizes="320px" width="720" height="540" alt="<?= e($example['common_name']) ?> with round green leaves in a terracotta pot" fetchpriority="high">
+          <?php partial('status-badge', ['status' => 'thriving']); ?>
+        </div>
+        <div class="card-body">
+          <p class="hero-card-name"><?= e($example['nickname']) ?></p>
+          <p class="hero-card-species"><?= e($example['common_name']) ?> · <i class="scientific-name"><?= e($example['scientific_name']) ?></i></p>
+          <dl class="hero-facts">
+            <?php foreach ($example['facts'] as $fact): ?>
+              <div>
+                <dt><?= icon($fact['icon']) ?> <?= e($fact['label']) ?></dt>
+                <dd><?= e($fact['value']) ?></dd>
+              </div>
+            <?php endforeach; ?>
+          </dl>
+        </div>
       </div>
-    </div>
-
-    <?php // A picture made of real components. Hidden from screen readers: "How it works" says the same in words. ?>
-    <div class="collage" aria-hidden="true">
-      <?php if ($collage_care): ?>
-        <div class="card collage-card collage-card-main">
-          <div class="card-media">
-            <img src="<?= e(photo_url($collage_care['photo'])) ?>" alt="">
-            <?php partial('status-badge', ['status' => $collage_care['health_status']]); ?>
-          </div>
-          <div class="card-body">
-            <p class="plant-card-name"><?= e($collage_care['nickname']) ?></p>
-            <p class="scientific-name"><?= e($collage_care['scientific_name']) ?></p>
-          </div>
-        </div>
-      <?php endif; ?>
-
-      <?php if ($featured_plant): ?>
-        <div class="card collage-card collage-card-side">
-          <div class="card-media">
-            <img src="<?= e(photo_url($featured_plant['photo'])) ?>" alt="">
-          </div>
-          <div class="collage-card-owner">
-            <?php partial('avatar', ['member' => $featured_plant, 'size' => 'sm']); ?>
-            <span class="collage-username">@<?= e($featured_plant['username']) ?></span>
-            <span class="collage-likes"><?= icon('heart') ?> <?= e($featured_plant['like_count']) ?></span>
-          </div>
-        </div>
-      <?php endif; ?>
-
-      <?php if ($species_result): ?>
-        <p class="collage-chip collage-chip-ai">
-          <?= icon('sparkles') ?> Identified: <?= e(prediction_name($species_result)) ?> · <?= e(round($species_result['confidence'] * 100)) ?>%
-        </p>
-      <?php endif; ?>
-      <?php if ($collage_care): ?>
-        <p class="collage-chip collage-chip-care collage-chip-<?= e($collage_due['state']) ?>">
-          <?= icon(task_icon($collage_care['task'])) ?> <?= e(task_label($collage_care['task'])) ?> <?= e($collage_care['nickname']) ?> <?= e($collage_when) ?>
-        </p>
-      <?php endif; ?>
-    </div>
+      <ul class="hero-labels">
+        <li class="hero-label hero-label-care"><?= icon('droplet') ?> Water <?= e($example['nickname']) ?> in 2 days</li>
+        <li class="hero-label hero-label-identify"><?= icon('sparkles') ?> Identified from a photo</li>
+        <li class="hero-label hero-label-swap"><?= icon('repeat') ?> Cuttings to swap</li>
+      </ul>
+      <figcaption>An example plant profile</figcaption>
+    </figure>
   </div>
 </section>
 
@@ -129,10 +111,13 @@ include __DIR__ . '/../includes/header.php';
     </div>
     <ol class="steps">
       <?php foreach ($steps as $number => $step): ?>
-        <li class="step">
-          <span class="step-icon"><?= icon($step['icon']) ?></span>
-          <h3><?= e($number + 1) ?> · <?= e($step['title']) ?></h3>
-          <p><?= e($step['text']) ?></p>
+        <li class="step <?= e($step['photo']) ?>">
+          <img src="<?= e(asset_url('assets/img/landing/' . $step['photo'] . '-720.webp')) ?>" srcset="<?= e(landing_srcset($step['photo'])) ?>"
+               sizes="(min-width: 768px) 330px, 180px" width="720" height="480" alt="<?= e($step['alt']) ?>" loading="lazy">
+          <div class="step-text">
+            <h3><?= e($number + 1) ?>. <?= e($step['title']) ?></h3>
+            <p><?= e($step['text']) ?></p>
+          </div>
         </li>
       <?php endforeach; ?>
     </ol>
