@@ -1,7 +1,7 @@
 <?php
 // Who took the photos of the demo members and their plants (database/demo-members.sql, demo-community.sql): title on Wikimedia Commons, author, licence (CORE-02).
 // The Creative Commons licences ask for this; about.php shows the list. Each photo was cropped and made smaller.
-// The key is the file's name in public/assets/img/mock/.
+// The key is the file's name in public/assets/img/mock/, unless a comment says otherwise.
 const PHOTO_CREDITS = [
     'monstera-leaf'=> ['HK_SW_Leaves_with_holes.JPG', 'Princesleaf', 'CC BY-SA 3.0'],
     'pothos-pot'   => ['Epipremnum_aureum_(Golden_Pothos).jpg', 'Slyronit', 'CC BY-SA 4.0'],
@@ -30,6 +30,8 @@ const PHOTO_CREDITS = [
     'anthurium'    => ['Anthurium_andraeanum_Flamingo_flower_Barbados_0987.jpg', 'ImagePerson', 'CC BY 4.0'],
     'aglaonema'    => ["Aglaonema_commutatum_'Silver_Queen',_Kew_Gardens_2026_01.jpg", 'Shuvaev', 'CC BY 4.0'],
     'spider-plant' => ['Chlorophytum_comosum_in_Palm_House_Schoenbrunn_(1).jpg', 'Tournasol7', 'CC BY 4.0'],
+    // Landing page, the Health Check example: public/assets/img/landing/tool-health-*.webp
+    'tool-health'  => ['Late_blight_on_tomato_leaf_(7871756748).jpg', 'Dwight Sipler', 'CC BY 2.0'],
     // Profile pictures: hands at work in a garden. No face is visible, because these accounts belong to nobody real.
     'member-sanduni'  => ["Gardener's_hands_planting_closeup.jpg", 'Shixart1985', 'CC BY 2.0'],
     'member-tharindu' => ['Hands_shaping_a_potted_plant_against_a_dark_background_during_indoor_gardening_session.jpg', 'Shixart1985', 'CC BY 2.0'],

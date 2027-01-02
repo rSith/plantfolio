@@ -1,7 +1,7 @@
 <?php
 // Landing page (P01, wireframe p8): what PlantFolio is, on one screen, and one way in, "Start your garden" (CORE-27).
-// Public page. The plant in the hero is one fixed example, so its photo, name and care always belong together. The tool
-// examples and the listings are read live from the database (includes/garden-data.php), from public rows only.
+// Public page. The hero plant and the two tool results are fixed examples, so each photo always belongs to its words.
+// Only the listings are read live from the database (includes/garden-data.php).
 
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/mock-data.php';   // also loads garden-data.php (the queries below)
@@ -13,8 +13,6 @@ if ($current_user) {
     exit;
 }
 
-$counts = site_counts();
-
 // The example plant in the hero. Fixed, not a member's plant: light, water and pets are its row in plant_species.
 $example = [
     'nickname' => 'Penny', 'common_name' => 'Chinese money plant', 'scientific_name' => 'Pilea peperomioides',
@@ -25,13 +23,16 @@ $example = [
     ],
 ];
 
-// One ML result of each type on a public plant: they fill the two Smart tools cards.
-$species_result = latest_public_prediction('species');
-$disease_result = latest_public_diagnosis();
+// The two Smart tools examples: the real answers of our own tools (Pl@ntNet, 2 Jan 2027) for exactly these two photos.
+// The words (High, Not sure) come from the same functions as on the tool pages, so the examples follow the same rules.
+$species_example = [['label' => 'Ficus lyrata', 'confidence' => 0.9235], ['label' => 'Ficus pandurata', 'confidence' => 0.0074]];
+$disease_example = [['label' => 'PHYTIN___Phytophthora infestans - Late blight of potato', 'confidence' => 0.1255],
+                    ['label' => 'FULVFU___Fulvia fulva - Leaf mould of tomato', 'confidence' => 0.0642]];
 
 // "Fresh on the exchange": the four newest open listings (wireframe p8, UX notes). A closed listing is never
 // offered again. (The listing cards still read $mock_listings until the exchange is wired in Phase 4.)
 $open_listings  = array_filter($mock_listings, fn ($listing) => $listing['status'] === 'open');
+$open_count     = count($open_listings);
 $fresh_listings = array_slice($open_listings, 0, 4);
 
 // "How it works": three steps in the order of the headline, know → care → share (wireframe p8, element 4).
@@ -129,47 +130,44 @@ include __DIR__ . '/../includes/header.php';
     <div class="section-head">
       <p class="label"><?= icon('sparkles') ?> Smart tools</p>
       <h2 id="tools-title">A second opinion when you need one</h2>
-      <p class="section-lead">Two helpers built on machine learning. They suggest, you decide: nothing joins your garden until you save it,
-        and when the match is not clear, they say so.</p>
+      <p class="section-lead">They suggest, you decide. Nothing joins your garden until you save it, and when a match is not clear, they say so.</p>
     </div>
     <div class="tool-grid">
       <article class="tool-card">
-        <span class="step-icon"><?= icon('sparkles') ?></span>
         <h3>Plant Identifier</h3>
-        <p>Not sure what you brought home? Take a photo and get the three most likely species, each with how sure the model is.</p>
-        <?php if ($species_result): ?>
-          <div class="tool-example">
-            <p class="tool-example-name">
-              <?= e($species_result['plant_nickname']) ?> looks like a <strong><?= e(prediction_name($species_result)) ?></strong>
-              <span class="scientific-name"><?= e($species_result['predicted_label']) ?></span>
-            </p>
-            <?php partial('confidence-meter', ['prediction' => $species_result]); ?>
+        <p>Not sure what you brought home? Take a photo and get the most likely species, each with how sure the tool is.</p>
+        <figure class="tool-example">
+          <div class="tool-example-photo">
+            <img src="<?= e(asset_url('assets/img/landing/tool-identify-720.webp')) ?>" srcset="<?= e(landing_srcset('tool-identify')) ?>"
+                 sizes="(min-width: 1024px) 200px, (min-width: 768px) 300px, 85vw" width="720" height="480" alt="Large, violin-shaped green leaves" loading="lazy">
+            <span class="badge badge-neutral">Example</span>
           </div>
-        <?php endif; ?>
+          <figcaption class="tool-example-result">
+            <p class="tool-example-name">Fiddle-leaf fig <span class="scientific-name"><?= e($species_example[0]['label']) ?></span></p>
+            <?php partial('confidence-meter', ['prediction' => $species_example[0]]); ?>
+          </figcaption>
+        </figure>
         <a class="tool-link" href="<?= e(url('identify.php')) ?>">Try Plant Identifier <?= icon('arrow-right') ?></a>
       </article>
 
       <article class="tool-card">
-        <span class="step-icon"><?= icon('activity') ?></span>
         <h3>Health Check</h3>
-        <p>Spots or yellow leaves? Get the likely cause and simple care steps, then add the result to your plant's story.</p>
-        <?php if ($disease_result): ?>
-          <div class="tool-example">
-            <p class="tool-example-name">
-              <?= e($disease_result['plant_nickname']) ?> the <?= e(mb_strtolower((string) $disease_result['plant_common_name'])) ?>: <strong><?= e(prediction_name($disease_result)) ?></strong> found
-            </p>
-            <?php partial('confidence-meter', ['prediction' => $disease_result, 'level' => $disease_result['level']]); ?>
+        <p>Spots or yellow leaves? Take a photo of one leaf. A possible problem is named only when it clearly stands out.</p>
+        <figure class="tool-example">
+          <div class="tool-example-photo">
+            <img src="<?= e(asset_url('assets/img/landing/tool-health-720.webp')) ?>" srcset="<?= e(landing_srcset('tool-health')) ?>"
+                 sizes="(min-width: 1024px) 200px, (min-width: 768px) 300px, 85vw" width="720" height="480" alt="A tomato leaf with a brown spot" loading="lazy">
+            <span class="badge badge-neutral">Example</span>
           </div>
-        <?php else: ?>
-          <?php // No saved answer to show yet: say what an answer looks like instead of inventing one ?>
-          <ul class="tool-example tool-answers">
-            <li><strong>Possible match</strong> when one problem clearly stands out</li>
-            <li><strong>Not sure</strong> when nothing does, so no problem is named</li>
-          </ul>
-        <?php endif; ?>
+          <figcaption class="tool-example-result">
+            <p class="tool-example-name">No clear answer yet <span>Try a sharper photo in daylight.</span></p>
+            <?php partial('confidence-meter', ['prediction' => $disease_example[0], 'level' => disease_level($disease_example)]); ?>
+          </figcaption>
+        </figure>
         <a class="tool-link" href="<?= e(url('health-check.php')) ?>">Try Health Check <?= icon('arrow-right') ?></a>
       </article>
     </div>
+    <p class="tools-note">Both tools are free. You need an account to use them.</p>
   </div>
 </section>
 
@@ -181,12 +179,35 @@ include __DIR__ . '/../includes/header.php';
         <p class="label">Fresh on the exchange</p>
         <h2 id="fresh-title">Plants looking for a new home</h2>
       </div>
-      <a class="tool-link" href="<?= e(url('community.php?tab=exchange')) ?>">See all <?= e($counts['open_listing_count']) ?> listings <?= icon('arrow-right') ?></a>
+      <?php if ($open_count > 0): ?>
+        <a class="tool-link" href="<?= e(url('community.php?tab=exchange')) ?>"><?= $open_count === 1 ? 'See the exchange' : 'See all ' . e($open_count) . ' listings' ?> <?= icon('arrow-right') ?></a>
+      <?php endif; ?>
     </div>
-    <div class="fresh-grid">
+    <div class="fresh-grid<?= $open_count === 0 ? ' is-empty' : '' ?>">
       <?php foreach ($fresh_listings as $listing): ?>
         <?php partial('listing-card', ['listing' => $listing]); ?>
       <?php endforeach; ?>
+      <?php // Fewer than four listings: an invitation fills the gap. With none, it is the whole section. ?>
+      <?php if ($open_count < 4): ?>
+        <div class="fresh-invite">
+          <?= icon('sprout') ?>
+          <h3><?= $open_count === 0 ? 'No plants are listed right now' : 'Have a cutting to spare?' ?></h3>
+          <p><?= $open_count === 0 ? 'Have a cutting to spare? Yours could be the first.' : 'List it, and say what you would like in return.' ?></p>
+          <a class="btn btn-secondary" href="<?= e(url('listing-form.php')) ?>">List a plant</a>
+        </div>
+      <?php endif; ?>
+    </div>
+  </div>
+</section>
+
+<section class="landing-section closing" aria-labelledby="closing-title">
+  <div class="container">
+    <div class="closing-panel">
+      <div>
+        <h2 id="closing-title">Start with one plant</h2>
+        <p>Give it a name and a photo. Its care and its story grow from there.</p>
+      </div>
+      <a class="btn btn-primary btn-lg" href="<?= e(url('register.php')) ?>">Start your garden, it's free</a>
     </div>
   </div>
 </section>

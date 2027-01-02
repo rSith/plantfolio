@@ -314,7 +314,7 @@
 }
 
 .tool-card h3 {
-  margin: var(--space-16) 0 var(--space-4);
+  margin: 0 0 var(--space-4);
 }
 
 .step p,
@@ -322,19 +322,6 @@
   margin: 0;
   color: var(--color-muted);
   font-size: var(--text-body-sm);
-}
-
-/* Icon on a sage circle, in the tool cards */
-.step-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--color-sage);
-  color: var(--color-leaf);
-  font-size: var(--text-h3);
 }
 
 /* Smart tools: a sage band, so the AI features read as their own part of the page */
@@ -356,29 +343,56 @@
   background: var(--color-white);
 }
 
-/* A sample result, framed like the real result panel on p14 and p15 */
+/* An example: the photo and the answer our tool gave for it, in one frame. Phone and tablet: photo on top. */
 .tool-example {
-  margin: var(--space-16) 0;
-  padding: var(--space-16);
+  display: grid;
+  margin: var(--space-16) 0 var(--space-8);
+  overflow: hidden;
   border-radius: var(--radius-input);
   background: var(--color-cream);
 }
 
-.tool-example-name {
-  margin-bottom: var(--space-12);
-  font-size: var(--text-body-sm);
+.tool-example-photo {
+  position: relative;
 }
 
-.tool-example-name .scientific-name {
+.tool-example-photo img {
   display: block;
-  font-size: var(--text-small);
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
 }
 
-/* The two answers a Health Check can give */
-.tool-answers {
-  display: grid;
-  gap: var(--space-8);
-  list-style: none;
+.tool-example-photo .badge {
+  position: absolute;
+  top: var(--space-8);
+  left: var(--space-8);
+}
+
+.tool-example-result {
+  align-self: center;
+  padding: var(--space-16);
+}
+
+.tool-example-name {
+  margin: 0 0 var(--space-12);
+  color: var(--color-ink);
+  font-weight: var(--weight-semibold);
+}
+
+.tool-example-name span {
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--text-small);
+  font-weight: var(--weight-regular);
+}
+
+.tools-note {
+  margin: var(--space-16) 0 0;
+  color: var(--color-ink);   /* the muted grey is too light on sage (below 4.5:1) */
+  font-size: var(--text-small);
+  text-align: center;
 }
 
 /* margin-top: auto pushes the link to the bottom, so both halves' links line up */
@@ -461,5 +475,105 @@
 @media (min-width: 1024px) {
   .fresh-grid {
     grid-template-columns: repeat(4, 1fr);
+  }
+
+  .tool-example {
+    grid-template-columns: 200px 1fr;
+  }
+
+  .tool-example-photo img {
+    aspect-ratio: 1;
+  }
+}
+
+/* Four stacked cards make a phone page long: flatter photos there */
+@media (max-width: 767px) {
+  .fresh .card-media,
+  .fresh .card-media img {
+    aspect-ratio: 16 / 9;
+  }
+}
+
+/* On this page a new member's "No ratings yet" says nothing useful; real ratings still show */
+.fresh .rating-none {
+  display: none;
+}
+
+/* The invitation beside one to three listings; alone, it takes the full width */
+.fresh-invite {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  padding: var(--space-24);
+  border: 1.5px dashed var(--color-line-strong);
+  border-radius: var(--radius-card);
+  text-align: center;
+}
+
+.fresh-invite > .icon {
+  width: 28px;
+  height: 28px;
+  color: var(--color-leaf);
+}
+
+.fresh-invite h3,
+.fresh-invite p {
+  margin: 0;
+}
+
+.fresh-invite p {
+  color: var(--color-muted);
+  font-size: var(--text-body-sm);
+}
+
+/* After one or two listings on a desktop, it also fills the empty columns; the same after two on a tablet */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .fresh-invite:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .fresh-invite:nth-child(2) {
+    grid-column: 2 / -1;
+  }
+
+  .fresh-invite:nth-child(3) {
+    grid-column: 3 / -1;
+  }
+}
+
+.fresh-grid.is-empty {
+  grid-template-columns: 1fr;
+}
+
+/* Closing call to action: the page's one main button again, for who has read this far */
+.closing {
+  padding-top: 0;
+}
+
+.closing-panel {
+  display: grid;
+  gap: var(--space-16);
+  align-items: center;
+  padding: var(--space-24);
+  border-radius: var(--radius-card);
+  background: var(--color-sage);
+}
+
+.closing-panel h2 {
+  margin: 0 0 var(--space-4);
+}
+
+.closing-panel p {
+  margin: 0;
+}
+
+@media (min-width: 768px) {
+  .closing-panel {
+    grid-template-columns: 1fr auto;
+    padding: var(--space-32) var(--space-48);
   }
 }
