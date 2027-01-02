@@ -270,6 +270,17 @@ Until `docs/conventions.md` (task DES-11) is written, follow these:
 
 ---
 
+## Skills (use them without being asked)
+
+Before acting on any request, choose the matching skills from the guide below and load them with the Skill tool, even when
+I don't mention a skill or plugin. Say in one line which ones you use. This file wins if a skill disagrees with it.
+
+If the guide is not already loaded, read `docs/claude-skills.md` first.
+
+@docs/claude-skills.md
+
+---
+
 ## Obsidian notes (my study vault)
 
 I keep a progress log and study notes for PlantFolio in my Obsidian vault, so I can review what I built and
