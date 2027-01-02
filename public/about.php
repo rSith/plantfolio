@@ -3,6 +3,7 @@
 // An extra public page (not in the wireframes) that the footer and the sign-up form link to. No task ID yet.
 
 require_once __DIR__ . '/../includes/helpers.php';
+require_once __DIR__ . '/../includes/photo-credits.php';
 require_once __DIR__ . '/../includes/mock-data.php';
 
 // The sections of this page; the footer links jump straight to them (about.php#guidelines).
@@ -51,6 +52,20 @@ include __DIR__ . '/../includes/header.php';
       <p>Members swap cuttings and spare plants with people nearby, and two smart tools help along the way:
         one suggests the species from a photo, the other looks for signs of disease on a leaf.</p>
       <p>The site is a group project by Computer Science students at Wayamba University of Sri Lanka.</p>
+      <?php // The photos' Creative Commons licences ask for title, author, source and licence. <details> opens without JavaScript. ?>
+      <details class="photo-credits">
+        <summary>Photo credits</summary>
+        <p class="text-small">Sample plant photos from Wikimedia Commons, cropped and made smaller:</p>
+        <ul class="text-small">
+          <?php foreach (PHOTO_CREDITS as [$title, $author, $licence]): ?>
+            <li>
+              <a href="https://commons.wikimedia.org/wiki/File:<?= e(rawurlencode($title)) ?>"><?= e(str_replace('_', ' ', pathinfo($title, PATHINFO_FILENAME))) ?></a>
+              by <?= e($author) ?>,
+              <?php if (isset(LICENCE_PAGES[$licence])): ?><a href="<?= e(LICENCE_PAGES[$licence]) ?>"><?= e($licence) ?></a><?php else: ?><?= e(strtolower($licence)) ?><?php endif; ?>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+      </details>
     </section>
 
     <section id="guidelines" aria-labelledby="guidelines-title">
