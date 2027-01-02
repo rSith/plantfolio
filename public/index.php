@@ -24,10 +24,11 @@ $example = [
 ];
 
 // The two Smart tools examples: the real answers of our own tools (Pl@ntNet, 2 Jan 2027) for exactly these two photos.
-// The words (High, Not sure) come from the same functions as on the tool pages, so the examples follow the same rules.
+// The words (High, Possible match) come from the same functions as on the tool pages, so the examples follow the same rules.
 $species_example = [['label' => 'Ficus lyrata', 'confidence' => 0.9235], ['label' => 'Ficus pandurata', 'confidence' => 0.0074]];
-$disease_example = [['label' => 'PHYTIN___Phytophthora infestans - Late blight of potato', 'confidence' => 0.1255],
-                    ['label' => 'FULVFU___Fulvia fulva - Leaf mould of tomato', 'confidence' => 0.0642]];
+$disease_example = [['type' => 'disease', 'label' => 'CERCBE___Cercospora beticola - Leaf spot of beet', 'confidence' => 0.2004],
+                    ['label' => 'PEROPA___Hyaloperonospora parasitica - Downy mildew of crucifers', 'confidence' => 0.0369]];
+$disease_example[0]['predicted_label'] = $disease_example[0]['label'];   // the column name prediction_name() reads
 
 // "Fresh on the exchange": the four newest open listings (wireframe p8, UX notes). A closed listing is never
 // offered again. (The listing cards still read $mock_listings until the exchange is wired in Phase 4.)
@@ -156,11 +157,11 @@ include __DIR__ . '/../includes/header.php';
         <figure class="tool-example">
           <div class="tool-example-photo">
             <img src="<?= e(asset_url('assets/img/landing/tool-health-720.webp')) ?>" srcset="<?= e(landing_srcset('tool-health')) ?>"
-                 sizes="(min-width: 1024px) 200px, (min-width: 768px) 300px, 85vw" width="720" height="480" alt="A tomato leaf with a brown spot" loading="lazy">
+                 sizes="(min-width: 1024px) 200px, (min-width: 768px) 300px, 85vw" width="720" height="480" alt="Green leaves with many dark, round spots" loading="lazy">
             <span class="badge badge-neutral">Example</span>
           </div>
           <figcaption class="tool-example-result">
-            <p class="tool-example-name">No clear answer yet <span>Try a sharper photo in daylight.</span></p>
+            <p class="tool-example-name"><?= e(prediction_name($disease_example[0])) ?> <span class="scientific-name"><?= e(disease_scientific_name($disease_example[0]['label'])) ?></span></p>
             <?php partial('confidence-meter', ['prediction' => $disease_example[0], 'level' => disease_level($disease_example)]); ?>
           </figcaption>
         </figure>
