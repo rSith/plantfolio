@@ -19,6 +19,8 @@ START TRANSACTION;
 
 -- Empty every table, children first, so no foreign key is ever broken. (DELETE, not TRUNCATE: phpMyAdmin switches
 -- foreign key checks back on before each statement, and TRUNCATE refuses a table that others point at.)
+DELETE FROM messages;
+DELETE FROM conversations;
 DELETE FROM request_limits;
 DELETE FROM listing_reports;
 DELETE FROM saved_listings;

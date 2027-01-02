@@ -69,8 +69,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // member being deleted, and InnoDB refuses that (error 1452). Clearing rater_id first leaves one path.
             // The transaction makes the two statements all-or-nothing.
             $files = member_photo_files($me['id']);
+            // Their conversations go first too, for both people (delete_member_chats() says why).
             db()->beginTransaction();
             try {
+                delete_member_chats($me['id']);
                 $stmt = db()->prepare('UPDATE user_ratings SET rater_id = NULL WHERE rater_id = :id');
                 $stmt->execute(['id' => $me['id']]);
                 $stmt = db()->prepare('DELETE FROM users WHERE id = :id');
@@ -561,7 +563,7 @@ include __DIR__ . '/../includes/header.php';
         <button class="icon-btn" formmethod="dialog" formnovalidate aria-label="Close"><?= icon('x') ?></button>
       </div>
       <div class="modal-body">
-        <p>Your plants, photos, stories, listings and the ratings you received are deleted too. Ratings you wrote about others stay, without your name. This can’t be undone.</p>
+        <p>Your plants, photos, stories, listings, conversations and the ratings you received are deleted too. Conversations disappear for the other person as well. Ratings you wrote about others stay, without your name. This can’t be undone.</p>
         <div class="field">
           <label class="field-label" for="delete-password">Your password</label>
           <input class="input" type="password" id="delete-password" name="current_password" autocomplete="current-password" required<?= $field_attributes('delete_password') ?>>

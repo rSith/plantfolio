@@ -11,7 +11,7 @@ SET NAMES utf8mb4;
 
 -- Foreign key checks are switched off only while dropping, so tables can be dropped in any order.
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS request_limits, listing_reports, saved_listings, care_guides, listing_categories, user_ratings, listing_interests, listing_photos,
+DROP TABLE IF EXISTS messages, conversations, request_limits, listing_reports, saved_listings, care_guides, listing_categories, user_ratings, listing_interests, listing_photos,
     exchange_listings, disease_guides, plant_likes, care_reminders, health_logs, ml_predictions,
     plant_photos, plants, plant_species, collections, remember_tokens, users, towns;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -411,4 +411,43 @@ CREATE TABLE request_limits (
     window_start DATETIME          NOT NULL,
     hits         SMALLINT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (action, who)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 22. conversations: a private chat of two members, about one listing or started from a profile
+-- ─────────────────────────────────────────────────────────────────────────────
+CREATE TABLE conversations (
+    id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    context_key       VARCHAR(40)  NOT NULL,                -- 'direct:3:8' (smaller id first) or 'listing:12:8'
+    listing_id        INT UNSIGNED NULL DEFAULT NULL,       -- NULL = started from a profile
+    starter_id        INT UNSIGNED NOT NULL,                -- who wrote first
+    recipient_id      INT UNSIGNED NOT NULL,
+    status            ENUM('pending','open','ignored') NOT NULL DEFAULT 'pending',   -- open once the recipient replies
+    starter_read_id   INT UNSIGNED NOT NULL DEFAULT 0,      -- the last message each of the two has seen
+    recipient_read_id INT UNSIGNED NOT NULL DEFAULT 0,
+    created_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_conversations_context (context_key),
+    KEY idx_conversations_listing (listing_id),
+    KEY idx_conversations_starter (starter_id),
+    KEY idx_conversations_recipient (recipient_id),
+    CONSTRAINT fk_conversations_listing   FOREIGN KEY (listing_id)   REFERENCES exchange_listings (id) ON DELETE SET NULL,
+    CONSTRAINT fk_conversations_starter   FOREIGN KEY (starter_id)   REFERENCES users (id)             ON DELETE CASCADE,
+    CONSTRAINT fk_conversations_recipient FOREIGN KEY (recipient_id) REFERENCES users (id)             ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 23. messages: what they wrote, oldest first by id
+-- ─────────────────────────────────────────────────────────────────────────────
+CREATE TABLE messages (
+    id              INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+    conversation_id INT UNSIGNED  NOT NULL,
+    sender_id       INT UNSIGNED  NOT NULL,
+    body            VARCHAR(1000) NOT NULL,
+    created_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_messages_conversation (conversation_id, id),
+    KEY idx_messages_sender (sender_id),
+    CONSTRAINT fk_messages_conversation FOREIGN KEY (conversation_id) REFERENCES conversations (id) ON DELETE CASCADE,
+    CONSTRAINT fk_messages_sender       FOREIGN KEY (sender_id)       REFERENCES users (id)         ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -66,10 +66,15 @@
   grid-area: actions;
   align-items: center;
   align-self: start;
+  flex-wrap: wrap;   /* a phone has no room for two buttons and the menu beside the photo */
   justify-content: flex-end;
   gap: var(--space-8);
   min-width: 0;
   padding-top: var(--space-12);
+}
+
+.profile-actions .btn {
+  white-space: nowrap;
 }
 
 /* The panel hangs from the 44px "⋯" button, so its width would shrink to the 220px minimum and break

@@ -54,7 +54,7 @@ start_session();
 $session_user = current_user();
 $current_user = $session_user === null ? null : $session_user + [
     'plant_count' => 0, 'collection_count' => 0, 'swap_count' => 0,
-    'rating_avg' => 0, 'rating_count' => 0, 'exchange_todos' => [],
+    'rating_avg' => 0, 'rating_count' => 0, 'exchange_todos' => [], 'unread_chats' => 0,
 ];
 
 // Nimali's plants — rows of `plants` (wireframe p11), each joined with:
@@ -834,6 +834,7 @@ if ($viewer_id) {
 // Every member, so any public plant finds its owner (Community cards, the Plant Profile's owner card), with their
 // trader numbers (ratings received, finished swaps) from the database (exchange-data.php, step 4.1).
 require_once __DIR__ . '/exchange-data.php';
+require_once __DIR__ . '/chat-data.php';
 $trader_numbers = trader_numbers();
 $mock_users     = [];
 foreach (public_members() as $member_id => $member) {
@@ -841,7 +842,7 @@ foreach (public_members() as $member_id => $member) {
 }
 if ($viewer_id) {
     $current_user = array_merge($current_user, $trader_numbers[$viewer_id] ?? [],
-                                ['exchange_todos' => exchange_todos($viewer_id)]);
+                                ['exchange_todos' => exchange_todos($viewer_id), 'unread_chats' => unread_chat_count($viewer_id)]);
 }
 
 // ── Stage B, step 4.1: the exchange comes from the database ─────────────────

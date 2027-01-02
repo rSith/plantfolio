@@ -408,6 +408,13 @@ body {
   bottom: calc(var(--bottom-bar-height) + var(--space-32));
 }
 
+/* The smallest phones (320 px): three round buttons leave no room for the name, so the logo mark stands alone */
+@media (max-width: 359px) {
+  .site-header-member .logo-text {
+    display: none;
+  }
+}
+
 /* ── Tablet and up ──────────────────────────────────── */
 /* The top bar has room for the navigation, so the bottom bar is no longer needed */
 

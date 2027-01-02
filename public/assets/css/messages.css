@@ -1,0 +1,256 @@
+/* Messages (COM-20): the list of conversations and one chat. A phone shows one of the two, a wider screen both. */
+
+.messages-title {
+  margin: 0 0 var(--space-16);
+}
+
+.messages-layout {
+  display: grid;
+  gap: var(--space-16);
+}
+
+/* ── The list ───────────────────────────────────────── */
+.messages.is-detail .chat-list,
+.chat-none {
+  display: none;
+}
+
+/* On a phone the chat needs the height; the heading stays for screen readers */
+.messages.is-detail .messages-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.chat-list {
+  padding: var(--space-8);
+}
+
+.chat-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-row {
+  display: flex;
+  gap: var(--space-12);
+  padding: var(--space-12);
+  border-radius: var(--radius-input);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.chat-row:hover {
+  background: var(--color-cream);
+}
+
+.chat-row[aria-current="page"] {
+  background: var(--color-sage);
+}
+
+/* min-width: 0 lets a long name or title be cut with "…" instead of stretching the page */
+.chat-row-text {
+  display: grid;
+  flex: 1;
+  gap: var(--space-4);
+  justify-items: start;
+  min-width: 0;
+}
+
+.chat-row-head {
+  display: flex;
+  gap: var(--space-8);
+  justify-content: space-between;
+  width: 100%;
+}
+
+.chat-row-name,
+.chat-row-listing,
+.chat-row-last {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-row-name {
+  font-weight: var(--weight-medium);
+}
+
+.chat-row-time,
+.chat-row-listing,
+.chat-row-last {
+  color: var(--color-neutral-text);
+  font-size: var(--text-small);
+}
+
+.chat-row-time {
+  flex-shrink: 0;
+}
+
+.chat-row-listing .icon {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+}
+
+.chat-row.is-unread .chat-row-name,
+.chat-row.is-unread .chat-row-last {
+  color: var(--color-ink);
+  font-weight: var(--weight-semibold);
+}
+
+/* ── One chat ───────────────────────────────────────── */
+.chat {
+  min-width: 0;
+}
+
+.chat-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.chat-head > div {
+  min-width: 0;
+}
+
+.chat-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-body);
+  font-size: var(--text-h3);
+}
+
+.chat-handle {
+  font-size: var(--text-small);
+}
+
+.chat-listing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin-top: var(--space-12);
+  padding: var(--space-8);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-input);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.chat-listing:hover {
+  border-color: var(--color-leaf);
+}
+
+.chat-listing-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* column-reverse starts the box scrolled to its end, at the newest message, without JavaScript. The messages are one
+   child inside it, so their own order stays normal. */
+.chat-history {
+  display: flex;
+  flex-direction: column-reverse;
+  max-height: max(240px, 50vh);
+  margin-top: var(--space-12);
+  padding: var(--space-12);
+  overflow-y: auto;
+  border-radius: var(--radius-input);
+  background: var(--color-cream);
+}
+
+.chat-history:focus-visible {
+  outline: var(--focus-outline);
+}
+
+.chat-older {
+  display: flex;
+  margin-inline: auto;
+}
+
+.chat-messages {
+  display: grid;
+  gap: var(--space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-message {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+}
+
+.chat-message.is-mine {
+  justify-items: end;
+}
+
+/* pre-line keeps the line breaks that were typed; anywhere breaks a very long word or link */
+.chat-bubble {
+  max-width: 85%;
+  margin: 0;
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-white);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.chat-message.is-mine .chat-bubble {
+  border-color: transparent;
+  background: var(--color-sage);
+}
+
+.chat-time {
+  margin-top: var(--space-4);
+  color: var(--color-neutral-text);
+  font-size: var(--text-label);
+}
+
+.chat-write {
+  display: grid;
+  gap: var(--space-12);
+  margin-top: var(--space-16);
+}
+
+.chat-write .alert {
+  margin: 0;
+}
+
+@media (min-width: 768px) {
+  .messages.is-detail .messages-title {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .messages-layout {
+    grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--gutter);
+  }
+
+  .messages.is-detail .chat-list,
+  .chat-none {
+    display: block;
+  }
+
+  .chat-list {
+    max-height: 75vh;
+    overflow-y: auto;
+  }
+
+  .chat-back {
+    display: none;
+  }
+}

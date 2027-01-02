@@ -239,6 +239,11 @@ include __DIR__ . '/../includes/header.php';
           <a class="btn btn-primary" href="<?= e($tab_url('plants')) ?>"><?= icon('leaf') ?> See plants (<?= e($member['plant_count']) ?>)</a>
         <?php endif; ?>
 
+        <?php if (!$is_owner): ?>
+          <?php // A private chat (COM-20). A visitor logs in first and comes straight back to it (require_login()). ?>
+          <a class="btn btn-secondary" href="<?= e(query_url('messages.php', ['to' => $member['username']])) ?>"><?= icon('message-circle') ?> Message</a>
+        <?php endif; ?>
+
         <details class="menu profile-menu">
           <summary class="icon-btn" aria-label="More actions for <?= e($handle) ?>"><?= icon('ellipsis') ?></summary>
           <div class="menu-panel menu-panel-right">

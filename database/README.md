@@ -30,10 +30,11 @@ rows, so they are smaller. Nimali's four older swaps (listings 1–4) were added
 
 ## Table plan (DES-07, accepted 31 Oct 2026, updated 1 Jan 2027)
 
-**21 tables, 30 foreign keys.** The proposal's 10 tables, plus 4 that the built pages rely on (`plant_photos`,
+**23 tables, 35 foreign keys.** The proposal's 10 tables, plus 4 that the built pages rely on (`plant_photos`,
 `plant_likes`, `listing_photos`, `disease_guides`), 2 added by the 31 Oct decisions (`towns`, `remember_tokens`) and
 2 added when stage F closed (`listing_categories`, `care_guides`, see [below](#stage-f-close-11-nov-2026)) and
-3 from the CMIS 3124 improvements (`saved_listings`, `listing_reports`, `request_limits`, see [below](#cmis-3124-improvements-1-jan-2027)).
+3 from the CMIS 3124 improvements (`saved_listings`, `listing_reports`, `request_limits`, see [below](#cmis-3124-improvements-1-jan-2027)),
+and 2 for the private chat (`conversations`, `messages`).
 Column types, nulls, defaults and keys are in [`data-dictionary.md`](data-dictionary.md).
 
 | # | Table | Purpose | Columns |
@@ -59,6 +60,8 @@ Column types, nulls, defaults and keys are in [`data-dictionary.md`](data-dictio
 | 19 | `saved_listings` | Listings a member keeps for later | user_id, listing_id, created_at |
 | 20 | `listing_reports` | "Report this listing", read by the team | id, listing_id, reporter_id, reason, note, created_at |
 | 21 | `request_limits` | How often someone did something in the current hour | action, who, window_start, hits |
+| 22 | `conversations` | A private chat of two members, about one listing or started from a profile | id, context_key, listing_id, starter_id, recipient_id, status, starter_read_id, recipient_read_id, created_at |
+| 23 | `messages` | What they wrote | id, conversation_id, sender_id, body, created_at |
 
 **Pages keep their mock keys.** Queries return `towns.name AS location`, so `location` in `includes/mock-data.php`
 stays as it is. Counts and averages (`plant_count`, `rating_avg`, `interest_count`, `like_count`, `distance_km`) are
@@ -110,6 +113,7 @@ Each change is one file in [`migrations/`](migrations/README.md) for databases t
 | 001 | `listing_interests.status` adds `accepted` and `declined`; new `responded_at`. `exchanged_at` is now set only when the receiver confirms | Contact details go to one accepted member, not to everyone who asks; nobody can be rated for a swap they did not agree to |
 | 002 | New `saved_listings`, PK (user_id, listing_id) | Keep a listing for later |
 | 003 | New `users.session_version`, `listing_reports`, `request_limits` | A password change ends other sessions; members can report a listing; floods are stopped |
+| 004 | New `conversations`, `messages` (2 Jan 2027, COM-20) | Members can write to each other; `context_key` is unique, so two people never get the same chat twice |
 
 ## Rules
 - `plants.health_status`, `health_logs.status` and `disease_guides.status` use exactly: `thriving`, `stable`, `needs_attention`, `sick`. `health_logs.status` is NULL for entries that say nothing about health (care, milestone without a check).

@@ -175,6 +175,12 @@ if ($shared_words === '') {
     $shared_words = 'contact details';   // the listing form requires one; this only guards against an old row
 }
 
+// ── Private chat (COM-20) ───────────────────────────────
+// "Ask about this plant" opens messages.php. A question is not a request: nothing here changes the exchange. A chat that
+// exists stays reachable after the listing closes; a new one needs an open listing and no declined request.
+$chat_id  = ($current_user && !$is_owner) ? find_chat($current_user['id'], $listing['user_id'], $listing['id']) : null;
+$can_ask  = !$is_owner && ($chat_id || ($is_open && ($my_interest['status'] ?? '') !== 'declined'));
+
 // ── Words for the page ──────────────────────────────────
 
 $type          = listing_type($listing['type']);
@@ -392,6 +398,10 @@ include __DIR__ . '/../includes/header.php';
             <button type="submit" class="btn btn-primary listing-interest-btn">I'm interested</button>
           </form>
           <p class="listing-privacy"><?= icon('lock') ?> <span>Your contact is not shared. When <?= e($owner_first) ?> accepts, you see the <?= e($shared_words) ?> to arrange <?= e($arrange) ?>.</span></p>
+        <?php endif; ?>
+
+        <?php if ($can_ask): ?>
+          <a class="btn btn-secondary listing-interest-btn listing-ask" href="<?= e(url('messages.php?' . ($chat_id ? 'id=' . $chat_id : 'listing=' . $listing['id']))) ?>"><?= icon('message-circle') ?> <?= $chat_id ? 'Open your chat with ' . e($owner_first) : 'Ask about this plant' ?></a>
         <?php endif; ?>
       </section>
     </div>

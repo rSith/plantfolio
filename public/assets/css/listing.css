@@ -232,6 +232,10 @@
   width: 100%;
 }
 
+.listing-ask {
+  margin-top: var(--space-12);
+}
+
 /* "Did you receive this plant?": two answers side by side, one under the other where they do not fit */
 .listing-confirm {
   display: flex;

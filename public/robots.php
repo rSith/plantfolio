@@ -9,7 +9,7 @@ require_once __DIR__ . '/../includes/helpers.php';
 header('Content-Type: text/plain; charset=utf-8');
 
 $private = ['dashboard.php', 'garden.php', 'plant-form.php', 'identify.php', 'health-check.php', 'listing-form.php',
-            'my-exchanges.php', 'settings.php', 'logout.php', 'api/', 'uploads/scans/'];
+            'my-exchanges.php', 'messages.php', 'settings.php', 'logout.php', 'api/', 'uploads/scans/'];
 $folder  = rtrim((string) parse_url(url(), PHP_URL_PATH), '/');
 
 echo "User-agent: *\n";

@@ -51,7 +51,7 @@ Ollama is approved (11 Nov 2026) only for the AI care guide. No paid LLM APIs an
 ```
 Browser ──HTTP──▶ PHP pages (public/*.php)
                      │  require includes/  (db, auth, header, flash)  ·  render partials/
-                     ├──PDO──▶ MySQL (21 tables)
+                     ├──PDO──▶ MySQL (23 tables)
                      ├──saves──▶ public/uploads/  (resized photos)
                      ├──cURL──▶ Flask ML service (localhost:5000)  /predict/species · /predict/disease
                      └──cURL──▶ Ollama LLM (localhost:11434)  /api/generate  → AI care guide
@@ -120,6 +120,7 @@ Don't add top-level folders or move files without asking — teammates' READMEs 
 | P13 | My Exchanges | `my-exchanges.php` | Login | p20 | Functional |
 | P14 | Public Profile | `user.php?u=` | Public | p21 | Warm |
 | P15 | Settings | `settings.php` | Login | p22 | Functional |
+| — | Messages (private chat, 2 Jan 2027) | `messages.php?id=` · `?to=` · `?listing=` | Login · only its two members | not in the wireframes | Functional |
 | — | About · Community guidelines · Help | `about.php` | Public | not in the wireframes | Warm |
 | — | Privacy · Terms | `privacy.php`, `terms.php` | Public | not in the wireframes | Warm |
 | — | For search engines | `sitemap.php` (`/sitemap.xml`), `robots.php` (`/robots.txt`) | Public | — | — |

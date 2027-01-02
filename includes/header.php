@@ -45,6 +45,7 @@ if ($is_member) {
     // What waits in the exchange (exchange_todos()): new requests, an accepted one, a hand-over to confirm
     $bell_todos  = $current_user['exchange_todos'] ?? [];
     $bell_count  = array_sum(array_column($bell_todos, 'total'));
+    $chat_count  = $current_user['unread_chats'] ?? 0;   // conversations with something new (chat-data.php)
     // Requests are answered on "Interests received"; everything else is about requests the member sent
     $bell_url    = url('my-exchanges.php' . ($bell_todos && !in_array('request', array_column($bell_todos, 'kind'), true) ? '?tab=sent' : ''));
 }
@@ -139,6 +140,10 @@ $preview_image    = !empty($page_image) && !str_starts_with($page_image, 'mock/'
           <a class="icon-btn" href="<?= e($bell_url) ?>" aria-label="Notifications<?= $bell_count > 0 ? ': ' . e($bell_count) . ' new' : '' ?>">
             <?= icon('bell') ?>
             <?php if ($bell_count > 0): ?><span class="icon-btn-dot"></span><?php endif; ?>
+          </a>
+          <a class="icon-btn" href="<?= e(url('messages.php')) ?>" aria-label="Messages<?= $chat_count > 0 ? ': ' . e($chat_count) . ' unread' : '' ?>"<?= nav_current($area === 'messages', 'messages.php') ?>>
+            <?= icon('message-circle') ?>
+            <?php if ($chat_count > 0): ?><span class="icon-btn-dot"></span><?php endif; ?>
           </a>
           <details class="menu" name="site-menu">
             <?php // The name starts with the initials people see, so "click NP" works with voice control (WCAG 2.5.3) ?>

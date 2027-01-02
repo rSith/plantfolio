@@ -1,6 +1,6 @@
 # Data dictionary (DES-08)
 
-Every column of the 21 tables in the [table plan](README.md#table-plan-des-07-31-oct-2026-updated-11-nov-2026). It follows
+Every column of the 23 tables in the [table plan](README.md#table-plan-des-07-31-oct-2026-updated-11-nov-2026). It follows
 `docs/PlantFolio — Database Design Document.pdf` with the seven [DES-07 decisions](README.md#decisions-des-07-31-oct-2026)
 applied, marked **(DES-07)**, and the seven [stage F close changes](README.md#stage-f-close-11-nov-2026), marked **(F)**. `schema.sql` (CORE-01, week 8) must match
 this file.
@@ -300,6 +300,31 @@ How often someone did something in the current hour (`includes/limits.php`). Row
 | window_start | DATETIME | No | | | When the hour started |
 | hits | SMALLINT UNSIGNED | No | 0 | | |
 
+## 22. conversations
+A private chat of exactly two members (`includes/chat-data.php`). For a listing, the starter is the member who asks and the recipient its owner.
+
+| Column | Type | Null | Default | Key | Notes |
+|---|---|---|---|---|---|
+| id | INT UNSIGNED | No | AUTO_INCREMENT | PK | |
+| context_key | VARCHAR(40) | No | | UQ | `direct:3:8` (smaller member id first) or `listing:12:8` (listing, member who asks) |
+| listing_id | INT UNSIGNED | Yes | NULL | FK → exchange_listings.id | NULL = started from a profile |
+| starter_id | INT UNSIGNED | No | | FK → users.id | Who wrote first |
+| recipient_id | INT UNSIGNED | No | | FK → users.id | |
+| status | ENUM('pending','open','ignored') | No | pending | | `open` once the recipient replies; `ignored` is for step 2 |
+| starter_read_id | INT UNSIGNED | No | 0 | | Id of the last message the starter has seen; no foreign key |
+| recipient_read_id | INT UNSIGNED | No | 0 | | The same for the recipient |
+| created_at | DATETIME | No | CURRENT_TIMESTAMP | | |
+
+## 23. messages
+
+| Column | Type | Null | Default | Key | Notes |
+|---|---|---|---|---|---|
+| id | INT UNSIGNED | No | AUTO_INCREMENT | PK | Also the order of the chat |
+| conversation_id | INT UNSIGNED | No | | FK → conversations.id | Index (conversation_id, id) for paging and unread counts |
+| sender_id | INT UNSIGNED | No | | FK → users.id | One of the two members |
+| body | VARCHAR(1000) | No | | | Plain text, escaped with `e()` when shown |
+| created_at | DATETIME | No | CURRENT_TIMESTAMP | | |
+
 ## Foreign keys (30)
 
 CASCADE removes the child rows with the parent; SET NULL keeps them and clears the link; RESTRICT refuses to delete
@@ -335,6 +360,9 @@ a parent that is still in use.
 | user_ratings.listing_id | exchange_listings.id | SET NULL |
 | saved_listings.user_id · saved_listings.listing_id | users.id · exchange_listings.id | CASCADE |
 | listing_reports.reporter_id · listing_reports.listing_id | users.id · exchange_listings.id | CASCADE |
+| conversations.starter_id · conversations.recipient_id · messages.sender_id | users.id | CASCADE |
+| conversations.listing_id | exchange_listings.id | SET NULL |
+| messages.conversation_id | conversations.id | CASCADE |
 
 ## Unique keys and checks
 
@@ -351,6 +379,7 @@ a parent that is still in use.
 | uq_care_guides_species | care_guides | One AI care guide per species name |
 | uq_interests_listing_user | listing_interests | One interest row per member per listing |
 | uq_reports_listing_reporter | listing_reports | One report per member per listing |
+| uq_conversations_context | conversations | One direct chat per pair; one chat per listing and asking member |
 | uq_ratings_rater_listing | user_ratings | One rating per member per exchange (several NULLs are allowed) |
 | chk_reminders_interval | care_reminders | `interval_days > 0` (NULL passes) |
 | chk_users_km · chk_listings_km | users, exchange_listings | `km_from_town BETWEEN 0 AND 30` |
@@ -372,8 +401,9 @@ These span rows or tables, so a column constraint cannot check them.
 - A rating needs a finished exchange (`exchanged_at` is set); the rater must be its owner or `exchanged_with`, and `rated_id` differs from `rater_id`.
 - Private plants and collections (`is_public` = 0) are never returned to other members.
 - Contact details appear only after the owner accepts a request, and only the fields with `share_email` or `share_phone` = 1.
+- A conversation is read and written only by its two members. Until the recipient replies, it holds one message.
 - An account locks for 15 minutes after 5 failed logins.
-- **Deleting a member** first runs `UPDATE user_ratings SET rater_id = NULL WHERE rater_id = ?`, then `DELETE FROM users`,
+- **Deleting a member** first deletes their conversations (`delete_member_chats()`), then runs `UPDATE user_ratings SET rater_id = NULL WHERE rater_id = ?`, then `DELETE FROM users`,
   in one transaction (CORE-26, found 11 Nov 2026). A review written on the member's *own* listing is reached by two
   foreign-key paths in one DELETE (the listing's CASCADE sets `listing_id` to NULL while `rater_id` still points at the
   member being deleted), and InnoDB refuses that with error 1452. Clearing `rater_id` first leaves one path.

@@ -199,6 +199,7 @@ function current_area()
         // Explore and Exchange became one page, Community; the listing pages and My exchanges belong to it
         'community' => ['community.php', 'listing.php', 'listing-form.php', 'my-exchanges.php'],
         'profile'   => ['user.php', 'settings.php'],
+        'messages'  => ['messages.php'],
     ];
 
     foreach ($areas as $area => $pages) {

@@ -51,6 +51,10 @@ include __DIR__ . '/../includes/header.php';
           <dd>Your listings, the requests you send and how they were answered, the listings you save, and ratings given and received.</dd>
         </div>
         <div>
+          <dt>Messages</dt>
+          <dd>What you write to other members, when you wrote it, and how far each of you has read, so that we can mark new messages.</dd>
+        </div>
+        <div>
           <dt>Photos for the AI tools</dt>
           <dd>The photo you send to Identify a plant or Health check, and the answer that came back.</dd>
         </div>
@@ -70,6 +74,7 @@ include __DIR__ . '/../includes/header.php';
       <ul>
         <li><strong>Everyone:</strong> your username, name, photo, bio, town, ratings, open listings, and the plants and collections you mark as public.</li>
         <li><strong>Only you:</strong> private plants and collections, your reminders, the listings you saved and your AI results.</li>
+        <li><strong>The two people in a conversation:</strong> its messages. Other members cannot open them. They are not encrypted, so the project team could read them in the database.</li>
         <li><strong>One person at a time:</strong> your email or phone number, when you accept that member’s request for one of your listings, and only if you chose to share it. They stop seeing it when the swap is finished.</li>
       </ul>
     </section>
@@ -88,7 +93,7 @@ include __DIR__ . '/../includes/header.php';
       <ul>
         <li><strong>AI photos you don’t save:</strong> deleted after <?= e(SCAN_KEEP_DAYS) ?> days, together with the answer.</li>
         <li><strong>Everything else:</strong> until you delete it, or your account.</li>
-        <li><strong>After you delete your account:</strong> your plants, photos, stories, listings and the ratings you received are gone at once. Ratings you wrote about other members stay, without your name, because they are part of someone else’s record.</li>
+        <li><strong>After you delete your account:</strong> your plants, photos, stories, listings, the ratings you received and your conversations are gone at once. A conversation disappears for the other person too. Ratings you wrote about other members stay, without your name, because they are part of someone else’s record.</li>
       </ul>
     </section>
 
@@ -100,7 +105,7 @@ include __DIR__ . '/../includes/header.php';
         <li><strong>Take it back:</strong> withdraw a request, close a listing, or delete a plant at any time.</li>
         <li><strong>Delete it all:</strong> <a href="<?= e(url('settings.php#delete')) ?>">Delete account</a> is at the bottom of Settings. It needs only your password.</li>
       </ul>
-      <p class="text-small">Last changed on 1 January 2027. This page is written for a university project and is not legal advice.</p>
+      <p class="text-small">Last changed on 2 January 2027. This page is written for a university project and is not legal advice.</p>
     </section>
   </div>
 </div>

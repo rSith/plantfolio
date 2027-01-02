@@ -1,0 +1,224 @@
+<?php
+// Private chat (COM-20): every query of messages.php, one function per question. A conversation belongs to exactly two
+// members. It is about one listing ("Ask about this plant") or direct (the Message button on a profile).
+// Every function takes the id of the logged-in member and puts it in its SQL, so a changed ?id= finds nothing.
+// A message never changes an exchange: accepting, reserving, handing over and confirming stay in exchange-data.php.
+
+require_once __DIR__ . '/db.php';
+
+const MESSAGE_MAX       = 1000;   // letters; messages.body is VARCHAR(1000)
+const MESSAGES_PER_PAGE = 30;
+
+/** What is wrong with a message, as words for the form, or null when it can be sent. Expects it already trimmed. */
+function message_problem(string $body): ?string
+{
+    // At least one character that can be seen: spaces, line breaks and invisible characters alone are an empty message
+    if (!preg_match('/[^\p{Z}\p{C}\s]/u', $body)) {
+        return 'Write a message first.';
+    }
+    if (mb_strlen($body) > MESSAGE_MAX) {
+        return 'Keep your message to ' . MESSAGE_MAX . ' characters or fewer.';
+    }
+    return null;
+}
+
+/**
+ * The one key a conversation can have, kept unique by the database, so two members never get the same chat twice.
+ * (A UNIQUE over listing_id would not do: MySQL allows any number of rows where it is NULL.)
+ */
+function chat_key(int $member_id, int $other_id, ?int $listing_id): string
+{
+    return $listing_id !== null
+        ? 'listing:' . $listing_id . ':' . $member_id   // the member who asks; the other one is always the owner
+        : 'direct:' . min($member_id, $other_id) . ':' . max($member_id, $other_id);
+}
+
+/** The member's conversation with someone, directly or about a listing of theirs: its id, or null when there is none yet. */
+function find_chat(int $member_id, int $other_id, ?int $listing_id): ?int
+{
+    $stmt = db()->prepare(
+        'SELECT id FROM conversations WHERE context_key = :context_key AND (starter_id = :a OR recipient_id = :b)'
+    );
+    $stmt->execute(['context_key' => chat_key($member_id, $other_id, $listing_id), 'a' => $member_id, 'b' => $member_id]);
+    $id = $stmt->fetchColumn();
+    return $id === false ? null : (int) $id;
+}
+
+/**
+ * The member's conversations, the latest message first; with $chat_id only that one (none when it is not theirs).
+ * Each row: the conversation, the other member's public columns (never email or phone), the listing it is about, the
+ * last message and how many are unread.
+ */
+function member_chats(int $member_id, ?int $chat_id = null): array
+{
+    $stmt = db()->prepare(
+        'SELECT c.id, c.listing_id, c.starter_id, c.status, c.starter_id = :me1 AS is_starter,
+                u.id AS other_id, u.username, u.full_name, u.avatar,
+                l.title AS listing_title, l.photo AS listing_photo, l.status AS listing_status,
+                m.body AS last_body, m.sender_id AS last_sender_id, m.created_at AS last_at,
+                (SELECT COUNT(*) FROM messages n
+                 WHERE n.conversation_id = c.id AND n.sender_id <> :me2
+                   AND n.id > IF(c.starter_id = :me3, c.starter_read_id, c.recipient_read_id)) AS unread_count
+         FROM conversations c
+         JOIN users u ON u.id = IF(c.starter_id = :me4, c.recipient_id, c.starter_id)
+         JOIN messages m ON m.id = (SELECT MAX(x.id) FROM messages x WHERE x.conversation_id = c.id)
+         LEFT JOIN exchange_listings l ON l.id = c.listing_id
+         WHERE (c.starter_id = :me5 OR c.recipient_id = :me6)' . ($chat_id !== null ? ' AND c.id = :chat_id' : '') . '
+         ORDER BY m.id DESC'
+    );
+    $stmt->execute(array_fill_keys(['me1', 'me2', 'me3', 'me4', 'me5', 'me6'], $member_id)
+                   + ($chat_id !== null ? ['chat_id' => $chat_id] : []));
+    return $stmt->fetchAll();
+}
+
+/** Whether the member has to wait: they wrote first and the other one has not replied yet. */
+function chat_is_waiting(array $chat): bool
+{
+    return $chat['is_starter'] && $chat['status'] !== 'open';
+}
+
+/**
+ * One page of a conversation, oldest first: the latest messages, or those before message $before_id.
+ * Returns ['messages' => rows, 'has_older' => bool]; no rows when the conversation is not the member's.
+ */
+function chat_messages(int $member_id, int $chat_id, ?int $before_id = null): array
+{
+    // One more than a page holds is read: if it is there, older messages exist
+    $stmt = db()->prepare(
+        'SELECT m.id, m.sender_id, m.body, m.created_at
+         FROM messages m JOIN conversations c ON c.id = m.conversation_id
+         WHERE m.conversation_id = :chat_id AND (c.starter_id = :a OR c.recipient_id = :b)'
+        . ($before_id !== null ? ' AND m.id < :before_id' : '') . '
+         ORDER BY m.id DESC LIMIT ' . (MESSAGES_PER_PAGE + 1)
+    );
+    $stmt->execute(['chat_id' => $chat_id, 'a' => $member_id, 'b' => $member_id]
+                   + ($before_id !== null ? ['before_id' => $before_id] : []));
+    $rows = $stmt->fetchAll();
+    return [
+        'messages'  => array_reverse(array_slice($rows, 0, MESSAGES_PER_PAGE)),
+        'has_older' => count($rows) > MESSAGES_PER_PAGE,
+    ];
+}
+
+/** The member has now seen the messages up to $message_id. GREATEST: an older page never makes read messages unread. */
+function mark_chat_read(int $member_id, int $chat_id, int $message_id): void
+{
+    $stmt = db()->prepare(
+        'UPDATE conversations
+         SET starter_read_id   = IF(starter_id   = :a, GREATEST(starter_read_id,   :m1), starter_read_id),
+             recipient_read_id = IF(recipient_id = :b, GREATEST(recipient_read_id, :m2), recipient_read_id)
+         WHERE id = :chat_id AND (starter_id = :c OR recipient_id = :d)'
+    );
+    $stmt->execute(['a' => $member_id, 'b' => $member_id, 'c' => $member_id, 'd' => $member_id,
+                    'm1' => $message_id, 'm2' => $message_id, 'chat_id' => $chat_id]);
+}
+
+/** How many conversations have something new for the member: the dot on the header's Messages icon. */
+function unread_chat_count(int $member_id): int
+{
+    $stmt = db()->prepare(
+        'SELECT COUNT(*) FROM conversations c
+         WHERE (c.starter_id = :a OR c.recipient_id = :b)
+           AND EXISTS (SELECT 1 FROM messages m
+                       WHERE m.conversation_id = c.id AND m.sender_id <> :c
+                         AND m.id > IF(c.starter_id = :d, c.starter_read_id, c.recipient_read_id))'
+    );
+    $stmt->execute(['a' => $member_id, 'b' => $member_id, 'c' => $member_id, 'd' => $member_id]);
+    return (int) $stmt->fetchColumn();
+}
+
+/**
+ * Write the first message. $listing_id null: to the member $other_id; otherwise to the owner of that open listing, and
+ * the owner is read from the listing, never from the form. Both are saved or neither, so no conversation is empty.
+ * When the conversation exists already (a second tab, a double click), the rules of send_message() apply.
+ * Returns the conversation's id, or null when nothing was sent: no such member or open listing, yourself, or waiting.
+ */
+function start_chat(int $member_id, int $other_id, ?int $listing_id, string $body): ?int
+{
+    $key = chat_key($member_id, $other_id, $listing_id);
+    db()->beginTransaction();
+    try {
+        // The unique key makes a second click wait here until the first one is saved. It then changes nothing (id = id).
+        if ($listing_id !== null) {
+            $stmt = db()->prepare(
+                "INSERT INTO conversations (context_key, listing_id, starter_id, recipient_id)
+                 SELECT :context_key, l.id, :member_id, l.user_id FROM exchange_listings l
+                 WHERE l.id = :listing_id AND l.status = 'open' AND l.user_id <> :member_id2
+                 ON DUPLICATE KEY UPDATE id = conversations.id"
+            );
+            $stmt->execute(['context_key' => $key, 'member_id' => $member_id, 'listing_id' => $listing_id, 'member_id2' => $member_id]);
+        } else {
+            $stmt = db()->prepare(
+                'INSERT INTO conversations (context_key, starter_id, recipient_id)
+                 SELECT :context_key, :member_id, u.id FROM users u WHERE u.id = :other_id AND u.id <> :member_id2
+                 ON DUPLICATE KEY UPDATE id = conversations.id'
+            );
+            $stmt->execute(['context_key' => $key, 'member_id' => $member_id, 'other_id' => $other_id, 'member_id2' => $member_id]);
+        }
+        $is_new = $stmt->rowCount() === 1;   // 0: it was there already, or there is nobody to write to
+
+        $stmt = db()->prepare('SELECT id FROM conversations WHERE context_key = :context_key');
+        $stmt->execute(['context_key' => $key]);
+        $chat_id = (int) $stmt->fetchColumn();
+        $sent    = $chat_id > 0 && write_message($member_id, $chat_id, $body, $is_new);
+        $sent ? db()->commit() : db()->rollBack();
+        return $sent ? $chat_id : null;
+    } catch (Throwable $error) {
+        db()->rollBack();
+        throw $error;
+    }
+}
+
+/** Send a message in one of the member's own conversations. Returns false when it is not theirs or they have to wait. */
+function send_message(int $member_id, int $chat_id, string $body): bool
+{
+    db()->beginTransaction();
+    try {
+        $sent = write_message($member_id, $chat_id, $body, false);
+        $sent ? db()->commit() : db()->rollBack();
+        return $sent;
+    } catch (Throwable $error) {
+        db()->rollBack();
+        throw $error;
+    }
+}
+
+/**
+ * The rules of sending, for the two functions above, which open the transaction. First contact is one message: the one
+ * who wrote first waits until the other replies, and that reply opens the conversation for both.
+ * FOR UPDATE locks the conversation, so two messages at the same moment are checked one after the other.
+ */
+function write_message(int $member_id, int $chat_id, string $body, bool $is_first): bool
+{
+    $stmt = db()->prepare(
+        'SELECT starter_id, status FROM conversations WHERE id = :id AND (starter_id = :a OR recipient_id = :b) FOR UPDATE'
+    );
+    $stmt->execute(['id' => $chat_id, 'a' => $member_id, 'b' => $member_id]);
+    $chat = $stmt->fetch();
+    if (!$chat || message_problem($body) !== null) {
+        return false;
+    }
+    if ($chat['status'] !== 'open' && !$is_first) {
+        if ($chat['starter_id'] === $member_id) {
+            return false;
+        }
+        $stmt = db()->prepare("UPDATE conversations SET status = 'open' WHERE id = :id");
+        $stmt->execute(['id' => $chat_id]);
+    }
+
+    $stmt = db()->prepare('INSERT INTO messages (conversation_id, sender_id, body) VALUES (:chat_id, :sender_id, :body)');
+    $stmt->execute(['chat_id' => $chat_id, 'sender_id' => $member_id, 'body' => $body]);
+    return true;
+}
+
+/**
+ * Delete every conversation of a member who deletes their account, for both people (privacy.php says so). Called inside
+ * the transaction of settings.php, before the users row goes. The foreign keys would delete them too (CASCADE); doing it
+ * first keeps the promise visible in the code, and a chat about the member's own listing is then never reached twice in
+ * one DELETE (as a person and through the listing), the situation that failed with error 1452 for ratings.
+ */
+function delete_member_chats(int $member_id): void
+{
+    $stmt = db()->prepare('DELETE FROM conversations WHERE starter_id = :a OR recipient_id = :b');
+    $stmt->execute(['a' => $member_id, 'b' => $member_id]);   // their messages follow (CASCADE)
+}

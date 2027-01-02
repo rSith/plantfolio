@@ -10,6 +10,7 @@ Shared PHP logic loaded with `require_once`. Not web-accessible (`.htaccess` den
 | `llm-client.php` | `llm_json()`: one prompt to the local LLM (Ollama, `/api/generate`, JSON), with offline/invalid answers told apart. Settings `llm_url`, `llm_model`, `llm_timeout` | AI care guide | B |
 | `garden-data.php` | Every query of the member's garden: plants, collections, reminders, Story, photos, likes, Landing counts; and the writes (collections, plants, Story, reminders, delete, likes), each with its ownership check in the SQL | CORE-13 – CORE-27, COM-15 | B |
 | `exchange-data.php` | Every query of the exchange: listings, interests, ratings, towns, other members' public collections, trader numbers, `listing_contact()`; and the writes (listing, interest, exchange, rating, seen) | COM-05 – COM-13 | B |
+| `chat-data.php` | Every query of the private chat (`messages.php`): the list, one conversation, unread count, sending and its rules. Each function takes the logged-in member and checks them in its SQL | COM-20 | B |
 | `reminder-form.php` | Add a reminder: choices, server-side checks and saving (`reminder_form_save()`), Undo and the toast. Shared by the Dashboard and the Plant Profile | CORE-22, CORE-23 | F, then B |
 | `header.php` / `footer.php` | Public and logged-in top navigation, mobile bottom bar, footer; active page highlight. Session check added in stage B | CORE-06 · MOD-01 | F → B |
 | `db.php` | One shared PDO connection from `config/config.php` (exceptions on, emulated prepares off) | CORE-03 · MOD-01 | B (week 8) |
